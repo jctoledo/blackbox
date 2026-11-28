@@ -87,7 +87,7 @@ test('bundled USB registry recognizes C3 native USB and common bridges',async()=
  assert.equal(findUsbSerialDriver({vendorId:0xffff,productId:0xffff,deviceClass:0,configurations:[]}),undefined);
  assert.ok(usbSerialFilters().length>3);
 });
-async function installer({cancel=false,failWrite=false,corrupt=false,failDrivers=false}={}) {
+async function installer({cancel=false,failWrite=false,corrupt=false,failDrivers=false,failReset=false,failDisconnect=false,resetGate=null}={}) {
  const vm=require('node:vm'),f=await fixture(),events=[],elements=new Map();
  if(corrupt)f.bytes[20]^=1;
  const node=()=>({disabled:false,value:'',textContent:'',className:'',style:{},scrollHeight:0,
@@ -105,7 +105,8 @@ async function installer({cancel=false,failWrite=false,corrupt=false,failDrivers
   connect(){return this.device.connect('esp32c3',{timeout:15000})}
   isConnected(){return selected}
   async flash(opts){events.push(['write',opts]);if(failWrite)throw Error('USB disconnected')}
-  async disconnect(){selected=false;events.push(['disconnect'])}
+  async reset(){events.push(['reset']);if(resetGate)await resetGate;if(failReset)throw Error('USB reset unavailable')}
+  async disconnect(){selected=false;events.push(['disconnect']);if(failDisconnect)throw Error('USB device disappeared')}
   dispose(){}
  }
  const context=vm.createContext({window:{isSecureContext:true,ESPWebFlash:{ESPFlasher:Flasher},addEventListener(){}},
@@ -150,4 +151,42 @@ test('Android installer blocks connection when image verification or USB driver 
  const unavailable=await installer({failDrivers:true});
  assert.equal(unavailable.button.disabled,true);assert.equal(unavailable.get('project-select').disabled,true);
  assert.equal(unavailable.get('.status-text').textContent,'USB support could not load');
+});
+
+test('successful installation resets once after writing and before disconnecting',async()=>{
+ const ui=await installer();await ui.choose();await ui.click();
+ assert.equal(ui.events.filter(e=>e[0]==='reset').length,0);
+ await ui.click();
+ const order=ui.events.map(e=>e[0]);assert.equal(order.filter(e=>e==='reset').length,1);
+ assert.ok(order.indexOf('write')<order.indexOf('reset'));assert.ok(order.indexOf('reset')<order.indexOf('disconnect'));
+ assert.match(ui.get('.status-subtext').textContent,/Restart requested/);
+ await ui.click();assert.equal(ui.events.filter(e=>e[0]==='write').length,1);
+});
+test('reset failure preserves successful flash and gives manual recovery without rewriting',async()=>{
+ const ui=await installer({failReset:true});await ui.choose();await ui.click();await ui.click();
+ assert.equal(ui.events.filter(e=>e[0]==='reset').length,1);
+ assert.equal(ui.get('.status-text').textContent,'Firmware installed');
+ assert.match(ui.get('.status-subtext').textContent,/RESET.*reconnect USB/);
+ assert.equal(ui.button.textContent,'Installation complete');assert.equal(ui.button.disabled,true);
+ assert.ok(ui.events.some(e=>e[0]==='disconnect'));assert.ok(ui.events.some(e=>e[0]==='release-wake-lock'));
+ await ui.click();assert.equal(ui.events.filter(e=>e[0]==='write').length,1);
+});
+test('a USB disconnect error after reset cannot turn a completed write into a flash failure',async()=>{
+ const ui=await installer({failDisconnect:true});await ui.choose();await ui.click();await ui.click();
+ assert.equal(ui.get('.status-text').textContent,'Firmware installed');assert.equal(ui.button.textContent,'Installation complete');
+ assert.equal(ui.events.filter(e=>e[0]==='write').length,1);assert.equal(ui.events.filter(e=>e[0]==='reset').length,1);
+});
+test('reset is never attempted after a failed write',async()=>{
+ const ui=await installer({failWrite:true});await ui.choose();await ui.click();await ui.click();
+ assert.equal(ui.events.filter(e=>e[0]==='reset').length,0);assert.equal(ui.button.disabled,false);
+});
+test('installer waits for reset and prevents another write while restarting',async()=>{
+ let finish;const resetGate=new Promise(resolve=>finish=resolve),ui=await installer({resetGate});
+ await ui.choose();await ui.click();const pending=ui.click();
+ for(let i=0;i<20&&!ui.events.some(e=>e[0]==='reset');i++)await Promise.resolve();
+ assert.ok(ui.events.some(e=>e[0]==='reset'));assert.equal(ui.button.disabled,true);
+ assert.match(ui.get('.status-subtext').textContent,/Restarting/);
+ await ui.click();assert.equal(ui.events.filter(e=>e[0]==='write').length,1);
+ assert.equal(ui.events.some(e=>e[0]==='disconnect'),false);finish();await pending;
+ assert.equal(ui.button.textContent,'Installation complete');assert.ok(ui.events.some(e=>e[0]==='release-wake-lock'));
 });
