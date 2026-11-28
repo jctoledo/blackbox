@@ -100,14 +100,22 @@ async function initializeBlackboxFlasher(prepareTransport=prepareFlashTransport)
                 await flasher.connect();
                 message('Ready to install '+firmware.manifest.version,'Flashing replaces the full device image, including saved device configuration. Browser recordings are unaffected.','connected');
             }else{
-                let wakeLock;
+                let wakeLock,resetRequested=false;
                 try {
                     try {wakeLock=await navigator.wakeLock?.request('screen');} catch (_) { /* Keep-screen-on advice remains visible. */ }
                     await flasher.flash({customFirmware:firmware.blob,firmwareOffset:0});
+                    completed=true;
+                    message('Firmware installed','Restarting device… Keep the unit still.','success');
+                    try {
+                        await flasher.reset();
+                        resetRequested=true;
+                        log('Device restart requested.');
+                    } catch (_) {log('Firmware was written. Automatic restart could not be confirmed; use RESET or reconnect USB.');}
                 } finally {try {await wakeLock?.release();} catch (_) { /* Best effort. */ }}
-                completed=true;
-                message('Firmware installed','Press RESET or reconnect USB. Keep the unit still during calibration.','success');
-                await flasher.disconnect();
+                message('Firmware installed',resetRequested?
+                    'Restart requested. Wait about 15 seconds, then join Blackbox Wi-Fi. Keep the unit still during calibration.':
+                    'Press RESET or reconnect USB to start the installed firmware. Keep the unit still during calibration.','success');
+                try {await flasher.disconnect();} catch (_) {log('USB disconnected after installation. Firmware was written successfully.');}
             }
         }catch(e){
             await flasher.disconnect();
