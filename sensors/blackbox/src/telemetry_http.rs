@@ -119,6 +119,7 @@ pub fn diagnostics_json(d: &DiagnosticsSnapshot) -> String {
         "gps_transport": d.gps_transport,
         "sensor_rates": {
             "imu_hz": d.sensor_rates.imu_hz, "gps_hz": d.sensor_rates.gps_hz,
+            "ekf_prediction_hz": d.sensor_rates.ekf_prediction_hz,
             "loop_hz": d.sensor_rates.loop_hz, "imu_expected": d.sensor_rates.imu_expected_hz,
             "gps_expected": d.sensor_rates.gps_expected_hz, "zupt_per_min": d.sensor_rates.zupt_per_min,
             "ekf_per_gps": d.sensor_rates.ekf_predictions_per_gps
@@ -229,6 +230,28 @@ mod tests {
         assert!(value["fusion"]["gps_accel"].is_null());
         assert!(value["ekf"]["pos_sigma"].is_null());
     }
+    #[test]
+    fn diagnostics_counts_predictions_separately_from_imu_packets() {
+        let diagnostics = crate::diagnostics::DiagnosticsState::new();
+        for _ in 0..10 {
+            diagnostics.record_imu_packet();
+        }
+        for _ in 0..4 {
+            diagnostics.record_ekf_prediction();
+        }
+        diagnostics.record_gps_fix();
+        diagnostics.update_rates(2000);
+
+        let json: serde_json::Value =
+            serde_json::from_str(&diagnostics_json(&diagnostics.snapshot())).unwrap();
+        let rates = &json["sensor_rates"];
+        assert_eq!(rates["ekf_prediction_hz"], 2.0);
+        assert!((rates["ekf_per_gps"].as_f64().unwrap() - 1.2).abs() < 0.000_001);
+
+        diagnostics.update_rates(4000);
+        assert_eq!(diagnostics.snapshot().sensor_rates.ekf_prediction_hz, 0.0);
+    }
+
     #[test]
     fn imu_age_serializes_in_timing_metadata() {
         let status = TimingTelemetry {

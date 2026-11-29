@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.4-rc.23] - 2026-11-29
+
+### Added
+- Diagnostics shows the actual EKF prediction rate in Hz for the last reporting interval, normally five seconds.
+
+### Fixed
+- EKF/GPS counts prediction steps per GPS fix. It previously used IMU packet counts, which can differ from the number of predictions.
+
 ## [0.0.4-rc.22] - 2026-11-27
 
 ### Added

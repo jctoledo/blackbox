@@ -380,7 +380,8 @@ These are estimator tuning values; they do not directly tune the separate force-
 
 | Metric | Healthy | Meaning |
 |--------|---------|---------|
-| IMU Rate | Compare with configured output | Parsed accelerometer packets/sec; processed prediction rate may differ |
+| IMU Rate | Compare with configured output | Parsed accelerometer packets per second |
+| EKF Prediction Rate | Check the actual prediction cadence | Prediction steps per second over the latest reporting interval, normally five seconds |
 | GPS Rate | 5-25 Hz | Position fixes/sec |
 | Position σ | Track trends | Heuristic estimator diagnostic, not a measured error bound |
 | Velocity σ | Track trends | Diagonal model diagnostic |

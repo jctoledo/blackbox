@@ -782,6 +782,7 @@ fn main() {
                         estimator.ekf.yaw(),
                     );
                     estimator.predict(ax_e, ay_e, heading_rate, dt);
+                    diagnostics.record_ekf_prediction();
 
                     // Update yaw from magnetometer
                     if imu_batch.is_some() {

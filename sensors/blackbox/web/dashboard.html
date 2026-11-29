@@ -818,6 +818,7 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
     <section class="bbDiagCard">
         <div class="bbCardHead">Sensors</div>
         <div class="bbRow"><span class="bbLbl">IMU Rate</span><span class="bbVal bbNum" id="imu-rate">--</span></div>
+        <div class="bbRow"><span class="bbLbl">EKF Prediction Rate</span><span class="bbVal bbNum" id="ekf-prediction-rate">--</span></div>
         <div class="bbRow"><span class="bbLbl">GPS Rate</span><span class="bbVal bbNum" id="gps-rate">--</span></div>
         <div class="bbRow"><span class="bbLbl">Loop Rate</span><span class="bbVal bbNum" id="loop-rate">--</span></div>
         <div class="bbRow"><span class="bbLbl">ZUPT Rate</span><span class="bbVal bbNum" id="zupt-rate">--</span></div>
@@ -3819,6 +3820,8 @@ async function updateDiag(){
         const imuEl=$('imu-rate');
         imuEl.textContent=d.sensor_rates.imu_hz.toFixed(0)+'/'+d.sensor_rates.imu_expected.toFixed(0)+' Hz';
         imuEl.className='bbVal bbNum '+rateClass(d.sensor_rates.imu_hz,d.sensor_rates.imu_expected);
+        const predictionHz=d.sensor_rates.ekf_prediction_hz;
+        $('ekf-prediction-rate').textContent=Number.isFinite(predictionHz)?predictionHz.toFixed(1)+' Hz':'--';
         const gpsEl=$('gps-rate');
         gpsEl.textContent=d.sensor_rates.gps_hz.toFixed(1)+'/'+d.sensor_rates.gps_expected.toFixed(0)+' Hz';
         gpsEl.className='bbVal bbNum '+rateClass(d.sensor_rates.gps_hz,d.sensor_rates.gps_expected);
