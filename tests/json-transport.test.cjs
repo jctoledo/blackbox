@@ -51,7 +51,7 @@ test('watchdog gives startup a monotonic grace and marks stale only on transitio
 });
 test('watchdog preserves explicit Offline and Invalid data reasons without repeating invalidation',()=>{
  for(const reason of ['Offline','Invalid data']){
-  let now=0,invalidations=0;const elements=new Map(),c={performance:{now:()=>now},clearForces(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,updateLapProgress(){invalidations++},updateDeltaBar(){},referenceLap:null,currentPos:{},lastGpsState:false,document:{body:{classList:{add(){}}}},$:id=>{if(!elements.has(id))elements.set(id,{dataset:{},classList:{remove(){}}});return elements.get(id)}};vm.createContext(c);
+  let now=0,invalidations=0;const elements=new Map(),c={performance:{now:()=>now},clearForces(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,updateLapProgress(){invalidations++},updateDeltaBar(){},referenceLap:null,currentPos:null,lastGpsState:false,document:{body:{classList:{add(){}}}},$:id=>{if(!elements.has(id))elements.set(id,{dataset:{},classList:{remove(){}}});return elements.get(id)}};vm.createContext(c);
   vm.runInContext(html.slice(html.indexOf('// Receipt freshness watchdog.'),html.indexOf('// End receipt freshness watchdog.'))+html.slice(html.indexOf('function setWarningNotice('),html.indexOf('async function poll(){')),c);
   c.markTelemetryUnavailable(reason);const notice=elements.get('connection-notice-message').textContent;now=5000;c.checkTelemetryFreshness();c.checkTelemetryFreshness();assert.equal(elements.get('stxt').textContent,reason);assert.equal(elements.get('connection-notice-message').textContent,notice);assert.equal(invalidations,1);
  }

@@ -3493,7 +3493,7 @@ function markTelemetryUnavailable(label){
     if(lapTimerActive){$('lap-state').textContent='Timing unconfirmed';$('lap-state').classList.remove('timing');$('lap-section').classList.remove('timing')}
     if(lapTracker)lapTracker.invalidate();updateLapProgress(false);updateDeltaBar({deltaMs:null,hasRef:!!referenceLap});
     $('liveDot').classList.remove('on');$('gpsDot').classList.remove('on');$('stxt').textContent=label;
-    $('gpsHz').textContent='GPS --';$('cluster-link').textContent=label;$('cluster-gps').textContent='GPS —';currentPos.valid=false;lastGpsState=false;
+    $('gpsHz').textContent='GPS --';$('cluster-link').textContent=label;$('cluster-gps').textContent='GPS —';if(currentPos)currentPos.valid=false;lastGpsState=false;
     document.body.classList.add('telemetry-stale');
     const title=label==='Invalid data'?'Invalid telemetry rejected. Values below are from the last accepted sample.':label==='Offline'?'Connection lost. Showing last received values; reconnect to Blackbox Wi-Fi.':'Telemetry paused. Values below are not live.';
     const text=label==='Invalid data'?'Invalid telemetry · values frozen':label==='Offline'?'Disconnected · values frozen':'Telemetry paused · values frozen';
