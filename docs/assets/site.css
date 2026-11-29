@@ -81,11 +81,17 @@ img { display: block; max-width: 100%; height: auto; }
 .hero {
     position: relative;
     isolation: isolate;
-    background: var(--ink) url('circuit-poster.jpg') center 56% / cover no-repeat;
+    background: var(--ink);
+}
+.hero-media { position: absolute; inset: 0; z-index: -2; overflow: clip; pointer-events: none; }
+.hero-plate {
+    position: absolute;
+    inset: -5% 0;
+    background: url('circuit-poster.jpg') center 56% / cover no-repeat;
 }
 .hero::before, .hero-video { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hero::before { content: ''; z-index: -1; background: linear-gradient(90deg, var(--shade), var(--hero-fade)), linear-gradient(0deg, var(--ink), var(--clear) 65%); }
-.hero-video { z-index: -2; object-fit: cover; opacity: .7; }
+.hero-video { object-fit: cover; opacity: .7; }
 .intro-inner {
     display: grid;
     grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
@@ -290,4 +296,79 @@ h1, h2 { text-wrap: balance; }
     html { scroll-padding-top: 150px; }
     .nav-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .nav-links .nav-cta { justify-self: start; }
+}
+
+/* Circuit plate, foreground cockpit, and recorded-lap preview. */
+.recorded-laps {
+    --lap-pin-top: clamp(96px, 17svh, 166px);
+    background: var(--ink);
+}
+.lap-preview-spread {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    gap: var(--gap);
+    align-items: center;
+}
+.lap-preview-copy { margin-bottom: 0; }
+.lap-preview-times { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 20px 0; }
+.lap-preview-times dt { font-size: 13px; color: var(--muted); }
+.lap-preview-times dd { margin: 0; font: 600 clamp(17px, 2vw, 24px)/1.4 var(--mono); }
+.lap-preview { min-width: 0; padding: clamp(12px, 2.5vw, 28px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.lap-preview figcaption, .lap-preview-key, .lap-preview-controls { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.lap-preview figcaption, .lap-preview-controls { justify-content: space-between; }
+.lap-preview figcaption { font-size: 14px; font-weight: 700; }
+.lap-preview-clock { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.lap-preview-map { display: block; width: 100%; max-height: 300px; }
+.lap-preview-route { stroke: var(--field-edge); stroke-width: 2; }
+.lap-preview-start { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 2 3; }
+.lap-preview-one { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.lap-preview-two { fill: var(--signal); }
+.lap-preview-key { font-size: 13px; color: var(--muted); }
+.lap-preview-key > span { min-width: 12ch; }
+.lap-preview-key i { display: inline-block; margin-inline-end: 5px; width: 8px; height: 8px; }
+.lap-key-one { border: 1px solid var(--text); border-radius: 50%; }
+.lap-key-two { background: var(--signal); transform: rotate(45deg); }
+.lap-preview-controls { margin-top: 14px; }
+.lap-preview-controls label { font-size: 13px; }
+.lap-preview-controls input { width: 100%; margin: 0; min-height: 44px; accent-color: var(--signal); }
+.lap-preview-follow { min-height: 36px; padding: 0; border: 0; color: var(--signal); background: none; font-size: 13px; text-decoration: underline; text-underline-offset: .2em; }
+
+@media (min-width: 900px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+    .lap-scroll-active { min-height: 137svh; }
+    .lap-scroll-active .lap-preview-spread { position: sticky; top: var(--lap-pin-top); }
+}
+
+@media (max-width: 760px) {
+    .hero-plate { background-position: 64% 48%; }
+    .hero-video { object-position: 64% 48%; }
+    .lap-preview-spread { grid-template-columns: minmax(0, 1fr); }
+}
+
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        html:not(.site-motion-paused) .hero { view-timeline-name: --hero-travel; }
+        html:not(.site-motion-paused) .hero-plate {
+            animation: circuit-travel linear both;
+            animation-timeline: --hero-travel;
+            animation-range: exit 0% exit 100%;
+        }
+        html:not(.site-motion-paused) .cluster-stage {
+            animation: instrument-travel linear both;
+            animation-timeline: --hero-travel;
+            animation-range: exit 0% exit 100%;
+        }
+        html:not(.site-motion-paused) .replay-preview > img {
+            animation: replay-wipe linear both;
+            animation-timeline: view();
+            animation-range: entry 0% entry 70%;
+        }
+    }
+}
+
+@keyframes circuit-travel { to { transform: translateY(4%); } }
+@keyframes instrument-travel { to { transform: translateY(-24px); } }
+@keyframes replay-wipe { from { clip-path: inset(0 9% 0 0); } to { clip-path: inset(0); } }
+
+@media (max-width: 760px) {
+    @keyframes instrument-travel { to { transform: translateY(-10px); } }
 }

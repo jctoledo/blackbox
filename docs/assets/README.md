@@ -10,7 +10,7 @@ Pexels permits website use and modification without mandatory attribution. This 
 
 Encoded on lat with FFmpeg: source seconds 3–21, resize 1280×720, 24 fps, saturation 0.45, contrast 1.03, brightness −0.02, fade first/last second, remove audio, H.264 CRF 28 and fast-start MP4. Poster is at 7 seconds in the adaptation. A dark CSS overlay keeps text legible. The old city/tunnel assets were removed.
 
-Reduced-motion and data-saving preferences retain a still image. Playback pauses offscreen or in hidden tabs. The footer's Display preferences exposes a manual pause; the hero has no controls or stock-footage links. Both source and poster are hosted with the site.
+Reduced-motion and data-saving preferences retain a still image. Playback pauses offscreen or in hidden tabs. Display preferences below the hero pauses the footage and the scroll effects. Both source and poster are hosted with the site.
 
 ## Instrument fonts
 
