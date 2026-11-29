@@ -4682,8 +4682,10 @@ function timeTextParts(text){
     const ranges=[];
     // Match durations/timing values, not dates, counts or decimal sensor values.
     for(const match of text.matchAll(/(?<![\d.:])(?:[+−\-±]?\d+(?::\d+)+(?:\.\d+)?|[+−\-±]?\d+(?:\.\d+)?\s?(?:ms|s|m|h)\b)/g)){
+        // Signed deltas use the same emphasis for the sign, zero and decimal point.
+        if(/^[+−\-±]/.test(match[0]))continue;
         const integer=match[0].split('.')[0];
-        for(const zero of integer.matchAll(/(^|:|[+−\-±])0+/g)){
+        for(const zero of integer.matchAll(/(^|:)0+/g)){
             const start=match.index+zero.index+zero[1].length;
             ranges.push([start,start+zero[0].length-zero[1].length,false]);
         }
