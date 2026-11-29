@@ -5,7 +5,7 @@
 ## Project
 - [Website and USB installer](https://jctoledo.github.io/blackbox/): project overview and verified published firmware installation.
 - [Source repository](https://github.com/jctoledo/blackbox): maintained code, README, issues, and contribution history.
-- [Releases](https://github.com/jctoledo/blackbox/releases): published firmware; releases can lag main.
+- [Releases](https://github.com/jctoledo/blackbox/releases): published firmware. Releases can lag main.
 
 ## Documentation
 - [Lap timer](https://jctoledo.github.io/blackbox/guides/lap-timer.html): record tracks, arm timing, and troubleshoot missed starts.
@@ -13,18 +13,18 @@
 - [How Blackbox works](https://jctoledo.github.io/blackbox/guides/engineering-review.html): architecture, timing, local data ownership, and verification.
 
 ## Capabilities and evidence
-Blackbox supports circuit/stage timing, interpolated fresh-fix crossings, position-matched references, recording-backed Drive duration/partial GPS distance, saved speed and sustained-force summaries, CSV export, and software-validated backup/restore. Configuration targets are 25 Hz GPS with NEO-M9N (5 Hz with NEO-6M) and configurable WT901 output up to 200 Hz. No project subscription or cloud account is required.
+Blackbox times circuits and stages by interpolating crossings between fresh GPS fixes. It compares reference pace at matching positions. Drive shows recording duration and partial GPS distance. Saved recordings include speed and sustained-force summaries. You can export CSVs and use the backup and restore workflow tested in software. Configuration targets are 25 Hz GPS with NEO-M9N (5 Hz with NEO-6M) and configurable WT901 output up to 200 Hz. No project subscription or cloud account is required.
 
 - [Build or buy comparison](https://jctoledo.github.io/blackbox/guides/comparison.html): documented capabilities alongside RaceBox, RaceChrono Pro, and Performance Box Touch; cost assumptions and proposed features are separate from delivered features.
 
 ## Accuracy and status
-Blackbox is in active development. Millisecond timestamps and interpolated crossings are not millisecond physical-accuracy claims. The estimator uses diagonal covariance, not a full covariance EKF. Synthetic tests and cross-compilation do not substitute for reference-timed driving or a real USB flash/boot test. Rates depend on configured hardware and measured processing cadence.
+Blackbox is in active development. Millisecond timestamps and interpolated crossings are not millisecond physical-accuracy claims. The estimator retains position, velocity and bias covariance within each axis, with independent yaw variance. Synthetic tests and cross-compilation do not substitute for reference-timed driving or a real USB flash/boot test. Rates depend on configured hardware and measured processing cadence.
 
 This file is a convenient reading index, not a crawler directive or a guarantee of search or AI inclusion.
 
 - [Hardware acceptance checklist](https://jctoledo.github.io/blackbox/guides/hardware-validation.html): bench, USB, sensors, crossings, accuracy, and recording tests.
 - [Compatibility and accuracy FAQ](https://jctoledo.github.io/blackbox/guides/faq.html): supported configurations and explicit limits.
-- [Interactive dashboard demo](https://jctoledo.github.io/blackbox/demo.html): synthetic telemetry, not a measurement or accuracy demonstration.
+- [Interactive dashboard demo](https://jctoledo.github.io/blackbox/demo.html): simulated telemetry for trying the dashboard.
 
 - [Experimental mount alignment](https://jctoledo.github.io/blackbox/guides/mount-alignment.html): signed GPS braking evidence, reviewed candidates, persistent save and physical limitations.
 

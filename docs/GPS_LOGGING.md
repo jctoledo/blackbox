@@ -1,8 +1,8 @@
 # GPS timestamp evidence for your drive
 
-Use **Record session** while connected to the device. With firmware supporting `/api/gps-log`, the dashboard also collects a separate GPS event stream. After stopping while parked, open **Saved data** and download both **Session CSV** and **GPS CSV**, plus a full backup and your track/stage export. Older firmware can still record dashboard samples, but cannot provide this GPS log.
+Use **Record session** while connected to the device. With firmware supporting `/api/gps-log`, the dashboard also collects a separate GPS event stream. After stopping while parked, open **Saved data** and download both **Session CSV** and **GPS CSV**, plus a full backup and your track/stage export. Older firmware can still save dashboard samples.
 
-The GPS CSV is the useful new evidence for issue #55. It helps distinguish receiver cadence, duplicate epochs, UART/application batching and phone collection gaps. It does not establish absolute position or crossing accuracy.
+For issue #55, use GPS CSV to check receiver cadence and duplicate epochs, and to distinguish UART or application batching from gaps in phone collection. Absolute position and crossing accuracy need independent measurements.
 
 ## What is actually captured
 

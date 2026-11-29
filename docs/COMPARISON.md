@@ -2,7 +2,7 @@
 
 ## Build the instrument you want to understand
 
-Blackbox brings circuit and stage timing, GPS + inertial telemetry, reference pace feedback, and portable recordings to an ESP32-C3 instrument you can inspect and change. It is a compelling option for an enthusiast who wants to build, experiment, and own the complete software stack. A finished commercial system is a different purchase: hardware integration, mature analysis workflows, and vendor support have value.
+Build Blackbox if you want to assemble an ESP32-C3 lap timer and change how it works. It times circuits and stages, combines GPS and inertial measurements, compares your pace with a saved reference and exports recordings. A packaged timer may suit you better if you need integrated hardware, analysis tools or vendor support.
 
 ## Concrete capabilities, with their evidence
 
@@ -29,16 +29,16 @@ Vendor descriptions checked **2026-11-20**. These are feature comparisons, not a
 | **RaceChrono Pro** | Sector/optimal laps, track library, synchronized graphs/maps/video, predictive timing, external GPS and OBD support, multiple export formats | You want a mature phone analysis workflow or video/vehicle-data integration. Receiver choice matters. [Official feature comparison](https://racechrono.com/?lang=en). |
 | **Performance Box Touch** | Vendor-specified 25 Hz logger, dedicated 4.3-inch display, performance/lap/speed modes, live slope correction for acceleration tests | You want a dedicated display and integrated performance-testing system. [Official product page](https://www.vboxautomotive.co.uk/en/products/data-loggers/performance-box-touch). |
 
-Open interfaces, exports, and DIY integrations also exist in commercial ecosystems. Blackbox's pitch is direct ownership of this implementation, not the claim that other products prevent access to data.
+Commercial products can also offer open interfaces, exports and DIY integrations. With Blackbox, you can read and change the implementation itself.
 
 ## What does it cost?
 
-The software has no project license fee or required subscription. Budget for the ESP32-C3 board, receiver and antenna, WT901, power supply, wiring, enclosure, mount, and your build time. A phone is also needed for the browser workflow. We do not publish a fixed total without a dated, reproducible bill of materials. Compare a complete installed build with the vendor's current regional price, not bare component prices with a complete commercial package.
+The software has no project license fee or required subscription. Budget for the ESP32-C3 board, receiver and antenna, WT901, power supply, wiring, enclosure, mount, and your build time. A phone is also needed for the browser workflow. We do not publish a fixed total without a dated, reproducible bill of materials. Use the cost of a complete installed build when comparing it with the vendor’s current regional price.
 
 ## Measured performance and the next features
 
 Reference-timed hardware error distributions, environmental durability, and commercial-system equivalence are not published yet. The [hardware checklist](HARDWARE_VALIDATION.md) specifies how to collect useful evidence. A normal neighborhood/highway recording can reveal gaps and coordinate problems; it cannot establish lap timing accuracy by itself.
 
-Four rolling presets per unit preference and experimental 0–60 mph / 0–100 km/h and quarter-mile GPS launch estimates are implemented with explicit evidence gates and no rollout; see [Runs](RUNS.md). Physical launch accuracy remains unvalidated. Saved dashboard recordings also have a read-only local speed/force player; [playback contract](REPLAY.md). Configurable rollout, braking-distance tests, slope estimation/correction, section-loss visualization, and adaptive corner analysis are **proposals, not shipped features**. The priority is to retain the necessary evidence and validate each calculation before presenting it as a driver aid. Spatial references establish a foundation for later route-based analysis; they do not by themselves deliver those features.
+Four rolling presets per unit preference and experimental 0–60 mph / 0–100 km/h and quarter-mile GPS launch estimates are implemented with explicit evidence gates and no rollout; see [Runs](RUNS.md). Physical launch accuracy remains unvalidated. Saved dashboard recordings also have a read-only local speed/force player; [playback contract](REPLAY.md). Configurable rollout, braking-distance tests, slope estimation and correction, section-loss visualization and adaptive corner analysis are proposals. Each driver aid needs recorded evidence and validation before release. Spatial references supply positions and elapsed times for future route-based analysis.
 
-Choose Blackbox for the build, the transparency, and the freedom to develop it. Choose against your actual requirements using the [demo](https://jctoledo.github.io/blackbox/demo.html), [timing guide](LAP_TIMER.md), and [architecture guide](ENGINEERING.md).
+Try the [demo](https://jctoledo.github.io/blackbox/demo.html), then check the [timing guide](LAP_TIMER.md) and [architecture guide](ENGINEERING.md) for the features and limits that matter to your setup.

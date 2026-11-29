@@ -1,15 +1,13 @@
 # Blackbox
 
-**Understand your drive. Own the instrument.**
-
-Blackbox is an open-source ESP32-C3 telemetry project: GPS and inertial sensing, circuit and stage timing, optional force analysis, and a phone-friendly dashboard served directly over local Wi-Fi. Rust firmware, inspectable maths, and browser-local recordings—no cloud account required.
+Blackbox is an open-source lap timer and telemetry project for ESP32-C3. It uses GPS and an inertial sensor to time circuits and stages, and can show estimated forces. Open the dashboard on your phone over local Wi-Fi. The Rust firmware and calculations are open, and recordings stay in your browser without a cloud account.
 
 [Project website & USB installer](https://jctoledo.github.io/blackbox/) · [Lap timer guide](docs/LAP_TIMER.md) · [Sensor fusion](docs/SENSOR_FUSION.md) · [Hardware checklist](docs/HARDWARE_VALIDATION.md) · [Try the demo](https://jctoledo.github.io/blackbox/demo.html)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-3b6b3b.svg)](LICENSE)
 [![Full CI on lat](https://github.com/jctoledo/blackbox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jctoledo/blackbox/actions/workflows/ci.yml)
 
-Main CI validates host/browser regressions, documentation, both GPS firmware variants and artifacts on lat. Reviewed pull requests use the separate `lat/reviewed-ci` commit status; [maintainer dispatch procedure](CONTRIBUTING.md#reviewed-pr-validation).
+Main CI validates host and browser regressions, documentation, both GPS firmware variants and artifacts on lat. Reviewed pull requests use a separate commit status, `lat/reviewed-ci`. See the [maintainer dispatch procedure](CONTRIBUTING.md#reviewed-pr-validation).
 
 ### Start here
 
@@ -28,9 +26,9 @@ Main CI validates host/browser regressions, documentation, both GPS firmware var
 
 ### Why build Blackbox?
 
-Own the instrument from sensor input to exported recording. Configure a NEO-M9N for a 25 Hz GPS target (or NEO-6M for 5 Hz), configure WT901 output up to 200 Hz, and inspect the actual delivered rates in Diagnostics. Time circuits and stages with interpolated GPS crossings, compare pace against a position-matched reference, and keep portable CSV/JSON backups. No project subscription or cloud account is required.
+Configure a NEO-M9N for a 25 Hz GPS target (or NEO-6M for 5 Hz), configure WT901 output up to 200 Hz, and inspect the actual delivered rates in Diagnostics. Time circuits and stages with interpolated GPS crossings, compare pace against a position-matched reference, and keep portable CSV/JSON backups. No project subscription or cloud account is required.
 
-These are concrete capabilities and configuration targets. Measured timing accuracy is a separate question. See the [capability and paid-product comparison](docs/COMPARISON.md) for RaceBox, RaceChrono Pro, and Performance Box Touch, including where their packaged hardware and analysis workflows offer more.
+For timing accuracy, check for results from hardware tests against an independent reference. See the [capability and paid-product comparison](docs/COMPARISON.md) for RaceBox, RaceChrono Pro, and Performance Box Touch, including where their packaged hardware and analysis workflows offer more.
 
 ### Project status
 
@@ -125,7 +123,7 @@ pip install pyserial
 python3 configure_wt901.py /dev/ttyUSB0
 ```
 
-Settings save to EEPROM — only needed once per IMU.
+The IMU saves its settings to EEPROM. Configure each IMU once.
 
 </details>
 
@@ -176,16 +174,16 @@ Choose **Menu → Speed units** for mph or km/h; the preference stays in this br
 
 ## Lap Timer
 
-Record tracks anywhere and get real-time lap timing with delta display.
+Record a circuit or stage, then use the dashboard to time laps and compare pace with a saved reference.
 
 **[Full Lap Timer Guide →](docs/LAP_TIMER.md)**
 
 ### Quick Overview
 
-1. **Record a Track** — Open **Tracks**, choose circuit/stage recording, capture the route, then park safely to name and save it.
-2. **Activate Track** — Tap saved track to enable timing
-3. **Drive** — Cross start line, timing begins automatically
-4. **Watch Delta** — Negative/green = ahead; positive/red = behind the saved reference
+1. Open **Tracks** and choose circuit or stage recording. Record the route, then park safely to name and save it.
+2. Tap the saved track to arm timing.
+3. Cross the start line to start the timer.
+4. Check the delta. Negative (green) means you’re ahead of the saved reference. Positive (red) means you’re behind.
 
 ### Delta Bar
 
@@ -486,11 +484,11 @@ The Session report separates phone and device cadence, freshness exclusions, pro
 
 ## Contributing
 
-Contributions welcome — bug fixes, new features, documentation improvements. Open an issue or PR on GitHub.
+Open an issue or pull request on GitHub to report bugs, propose features or improve the docs.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+The project uses the [MIT license](LICENSE).
 
 ---
 
@@ -498,7 +496,7 @@ MIT License — see [LICENSE](LICENSE).
 
 **Ready to build?** [Start with Quick Start ↑](#quick-start)
 
-Website background footage is separately licensed and credited in [media provenance](docs/assets/README.md); the MIT license applies to project code.
+The website footage has a separate license. See the [media credits](docs/assets/README.md).
 
 
 ### Phone display and horizontal mount alignment

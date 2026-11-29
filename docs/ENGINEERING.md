@@ -1,8 +1,6 @@
 # How Blackbox works
 
-Blackbox turns a small sensor box and a phone into an instrument for your drive. It can time a circuit or a point-to-point stage, compare your pace with a saved reference, show estimated forces, and preserve the evidence for review afterwards. The appeal is ownership: you can inspect how a number was produced, change the software, and keep your recordings without a project subscription.
-
-The useful question is not simply “how fast does it update?” It is **what does each number mean, and when should you trust it?** This guide follows a measurement from the car to the screen.
+Blackbox uses a sensor box and your phone to time circuits and stages, compare pace against a saved reference and show estimated forces. Your recordings stay in the browser for later review. You can inspect the calculations and change the software without a project subscription.
 
 [Try the dashboard](https://jctoledo.github.io/blackbox/demo.html) · [Build the hardware](BUILD.md) · [Equations and rate budgets](MATHS_AND_RATES.md)
 
@@ -25,7 +23,7 @@ That split has a practical consequence: losing Wi-Fi is different from losing GP
 
 ### Batched GPS evidence and missing data
 
-The UART reader can receive several RMC sentences during one poll. Timing now replays a bounded queue of individual fix snapshots rather than using only the last parsed position. Invalid fixes remain in that evidence stream so a valid-invalid-valid batch cannot silently bridge the invalid segment. Queue overflow breaks continuity before the retained tail is replayed.
+The UART reader can receive several RMC sentences during one poll. Timing processes the individual fixes from a bounded queue, including those that arrived before the last fix. Invalid fixes remain in that evidence stream so a valid-invalid-valid batch cannot silently bridge the invalid segment. Queue overflow breaks continuity before the retained tail is replayed.
 
 Each snapshot uses its host sentence-completion time. Stale/future evidence, long gaps and timestamps that collapse into the same millisecond invalidate interpolation continuity. The implementation does not spread buffered fixes across invented receiver times; receiver-epoch/PPS synchronization remains future work. These checks fix software evidence handling, while physical missed-crossing rates still need reference tests.
 
@@ -44,15 +42,15 @@ crossing time = first time + 0.75 × 40 ms
 
 This is better than assigning every crossing the time of the next observation, but interpolation cannot remove an erroneous position or variable receiver latency. The current lap timer uses host timestamps associated with the fixes, not a 200 Hz predicted trajectory. A missed crossing during a GPS outage must remain missing rather than becoming an invented lap.
 
-A useful approximation is **timing error ≈ position error perpendicular to the line ÷ speed perpendicular to the line**. A hypothetical 1 m error at 20 m/s corresponds to 50 ms. A shallow crossing angle makes that sensitivity worse. This example explains the geometry; it is not a measured Blackbox accuracy figure. See [line setup and troubleshooting](LAP_TIMER.md).
+A useful approximation is **timing error ≈ position error perpendicular to the line ÷ speed perpendicular to the line**. A hypothetical 1 m error at 20 m/s corresponds to 50 ms. A shallow crossing angle makes that sensitivity worse. This is a geometry example. Blackbox hardware accuracy still needs to be measured. See [line setup and troubleshooting](LAP_TIMER.md).
 
 ## Delta answers “am I ahead at this place?”
 
 A faster or wider path can cover a different distance. Comparing equal distance travelled would then compare different places on the route. Blackbox instead saves a reference containing positions and elapsed times, matches the current position to that route, and compares elapsed time there.
 
-A negative delta means ahead of the reference; positive means behind. Route progress is the matched distance along that reference divided by its total length. It is an estimate of how far through the lap or stage you are, not a precisely known vehicle position.
+A negative delta means ahead of the reference; positive means behind. Route progress is the matched distance along that reference divided by its total length. It estimates how far you are along the reference route.
 
-The matcher checks freshness, travel direction and continuous progress. If two nearby route branches compete, or the car leaves the reference route, it suppresses the comparison. That is preferable to a persuasive number attached to the wrong corner. Automatic turn identification and turn-by-turn coaching are still research work.
+The matcher checks freshness, travel direction and continuous progress. If two nearby route branches compete, or the car leaves the reference route, it suppresses the comparison. Automatic turn identification and turn-by-turn coaching are still research work.
 
 ## Why combine GPS and an IMU?
 

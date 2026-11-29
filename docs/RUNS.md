@@ -1,6 +1,6 @@
 # Performance run estimates
 
-The landscape **Runs** instrument reports the last and best performance estimates from GPS evidence collected while recording. The interval button opens ordinary page buttons with the same readable type as the closed control. Choose a family using the current **Menu → Speed units** preference:
+The landscape **Runs** instrument reports the last and best performance estimates from GPS evidence collected while recording. Tap the interval button to open the list. **Menu → Speed units** controls which set of speeds you see.
 
 | Family | mph preference | km/h preference |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ This is a display-readiness interval, not a new timing gate. A temporary HTTP fa
 - Require accepted active fixes, finite speed/course and UTC with at least two fractional digits. Consecutive receiver intervals must be 20–300 ms, with consecutive sequence numbers in the same boot and date.
 - Reject a capture gap, backwards/duplicate UTC, restart, date boundary, speed change over 15 m/s², heading deviation over 15° from the start, or an attempt lasting over 120 seconds. Identical sequence duplicates add no evidence.
 - Confirm the selected finish crossing with at least 80 ms of subsequent evidence no more than 0.15 m/s below the threshold. This rejects a brief threshold spike. The reported finish time remains the interpolated crossing, not the confirmation time.
-- Returning below the start speed minus 0.44704 m/s aborts an unfinished attempt and permits rearming. A date change is conservatively rejected rather than guessing midnight/leap-second behaviour.
+- Returning below the start speed minus 0.44704 m/s aborts an unfinished attempt and permits rearming. A date change rejects the attempt because the implementation does not resolve midnight or leap-second transitions.
 
 These gates reject some bad data, not every plausible GNSS error. Heading is GPS course, not steering angle. Two displayed decimals describe numerical resolution, not measured timing accuracy.
 
@@ -74,4 +74,4 @@ Check opened and closed chooser readability and touch/keyboard focus on physical
 
 ![Synthetic Runs and Drive preview with receiver timestamp logging unavailable and completed results retained](assets/gps-log-health-v1.jpg)
 
-This synthetic interruption leaves ordinary telemetry live. Runs retains completed estimates; Drive keeps the qualified distance partial rather than guessing across the missing log.
+During this simulated interruption, ordinary telemetry stays live and Runs keeps completed estimates. Drive omits distance through the gap in the GPS log.

@@ -1,12 +1,12 @@
 # Build a DIY GPS lap timer with ESP32-C3
 
-Blackbox is an open-source GPS lap timer and telemetry instrument built around an ESP32-C3, a supported u-blox receiver and a WT901 UART IMU. It serves a local dashboard to your phone over Wi-Fi, times circuits and point-to-point stages, and exports recordings you can inspect. This guide takes a first build from choosing parts to a saved session; the [assembly guide](BUILD.md) and [lap timer guide](LAP_TIMER.md) cover the detailed procedures.
+Blackbox is an open-source GPS lap timer and telemetry instrument built around an ESP32-C3, a supported u-blox receiver and a WT901 UART IMU. It serves a local dashboard to your phone over Wi-Fi, times circuits and point-to-point stages, and exports recordings you can inspect. Follow this guide from choosing parts through saving your first session. The [assembly guide](BUILD.md) and [lap timer guide](LAP_TIMER.md) cover the detailed steps.
 
-Choose this project if understanding and modifying the instrument is part of the appeal. Assembly, mounting and validation are part of the work. There is no published complete-build price or reference-timed accuracy result yet. The [comparison with packaged lap timers](COMPARISON.md) explains the tradeoffs without treating DIY hardware as a tested commercial equivalent.
+You can inspect and modify the instrument. Plan to assemble it, mount it and verify the finished setup yourself. There is no published complete-build price or reference-timed accuracy result yet. The [comparison with packaged lap timers](COMPARISON.md) explains the tradeoffs without treating DIY hardware as a tested commercial equivalent.
 
 ## Choose a compatible build
 
-The implemented firmware target is **ESP32-C3**. The repository's ESP32-S3 schematic is a separate proposal, not a wiring alternative for the current image.
+The implemented firmware target is **ESP32-C3**. The separate ESP32-S3 proposal needs its own wiring and firmware.
 
 | Part | What to establish before buying or wiring |
 | --- | --- |
@@ -17,7 +17,7 @@ The implemented firmware target is **ESP32-C3**. The repository's ESP32-S3 schem
 | Power, enclosure and mounting | Suitable supply, insulation, retained connectors and cable strain relief |
 | Phone and browser | Local Wi-Fi dashboard and browser storage for the recording workflow |
 
-The firmware targets 25 Hz for M9N and 5 Hz for 6M. These are configuration targets, not measured delivery rates for your build. Budget for all the parts, antenna, enclosure and installation, rather than quoting the controller's price as the cost of a complete lap timer.
+The firmware targets 25 Hz for M9N and 5 Hz for 6M. These are configuration targets, not measured delivery rates for your build. Include all parts, the antenna, the enclosure and installation in your budget.
 
 ## Check the signal wiring before flashing
 
@@ -53,11 +53,11 @@ At a suitable controlled site, open **Tracks**, record the route and save it as 
 
 Timing uses the segment between consecutive valid receiver positions, intersects a finite timing line and interpolates host timestamps. It checks direction and continuity rather than triggering merely because the car is nearby. Missing GPS can mean a missed crossing. The estimator and a faster browser display do not supply extra measured GPS positions.
 
-Times are stored in milliseconds, but that is a representation, not a physical accuracy claim. At a shallow crossing angle, a position error can produce a larger timing error. See [the timing mathematics and rate budgets](MATHS_AND_RATES.md) before interpreting a finely printed result.
+Blackbox stores times in milliseconds. Measure the actual timing error against an independent reference. At a shallow crossing angle, a position error can produce a larger timing error. See [the timing mathematics and rate budgets](MATHS_AND_RATES.md) before interpreting a finely printed result.
 
 ## Pending real build photos and timing evidence
 
-No assembly or driving evidence is supplied by this section yet. It reserves a place for documented results, without substituting demo screenshots for hardware proof.
+Assembly photos and driving test results are still pending. Use this table to plan what to collect.
 
 | Pending addition | Evidence and caption to collect |
 | --- | --- |

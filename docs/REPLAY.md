@@ -2,7 +2,7 @@
 
 Recordings stay in this browser's local storage. **Record session** captures dashboard samples plus available receiver timestamp evidence. **Stop recording** saves the remaining samples. In **Saved data**, choose **Replay** next to a recording.
 
-Replay is a separate, read-only viewer. Choose a recording, press Play, pause, or scrub the timeline. Speed follows the current mph/km/h preference. The G-meter shows the combined horizontal acceleration and an occupant-load view: a right turn loads the left side, braking moves forward/up and acceleration rearward/down. The scale is fixed per axis and can be changed deliberately. Numeric values remain unclipped.
+Replay is a separate, read-only viewer. Select a recording and press Play. Drag the timeline to jump to a specific moment. Speed follows the current mph/km/h preference. The G-meter shows the combined horizontal acceleration and an occupant-load view: a right turn loads the left side, braking moves forward/up and acceleration rearward/down. Each axis uses a fixed scale that you can adjust. The numeric readout still shows values beyond that scale.
 
 Playback never starts circuit timing, changes tracks, records replayed samples, or replaces live statistics. Stop an active recording before opening the viewer. Closing it returns to the dashboard or Saved data. Backgrounding the page pauses playback.
 
@@ -14,11 +14,11 @@ The homepage's Play a saved drive button opens that same viewer. Record a sessio
 
 ## Evidence and missing data
 
-Replay reads committed dashboard samples in chunk order; receiver-only GPS rows remain available through GPS CSV. Pending unsaved data is excluded. Device timestamps determine playback spacing when continuous; a restart or incompatible clock falls back to a positive browser-receipt interval and breaks force continuity. The force display reconstructs the 70 ms smoothing filter, resetting at gaps rather than blending across missing evidence.
+Replay reads saved dashboard samples in chunk order. Export GPS CSV to see receiver-only rows. Pending unsaved data is excluded. Replay uses device timestamps when they are continuous. After a restart or an incompatible clock reading, it falls back to a positive interval between browser receipt times and starts a new force segment. The force display reconstructs the 70 ms smoothing filter and resets it at gaps.
 
 GPS and IMU freshness gates still apply. Missing freshness evidence, invalid fixes, gaps, and old samples yield unavailable force values and an empty target, not invented zero acceleration. Seeking into a recording gap does not interpolate a maneuver through it. Replay labels synthetic, real-marked and mixed/unknown provenance separately; it does not certify physical accuracy.
 
-Interactive replay is bounded to 200,000 dashboard samples to keep memory usage explicit. Larger recordings remain exportable through CSV and backup; an oversized replay is refused rather than silently truncated. Browser storage can be cleared by the user or OS; keep portable CSV/JSON backups.
+To limit memory use, the player refuses recordings over 200,000 dashboard samples. You can still export those recordings as CSV or back them up. Browser storage can be cleared by the user or OS; keep portable CSV/JSON backups.
 
 ## Offline use
 

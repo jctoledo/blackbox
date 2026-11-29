@@ -1,6 +1,6 @@
 # Drive recording: duration, GPS distance and recovery
 
-With no selected track, Blackbox shows a Drive recording panel in the timing card. It works in portrait and the right-hand landscape frame. Choose **Record session** to start a browser-local raw recording. Read connection, GPS, IMU and storage readiness before setting off. A missing sensor does not fabricate a value or prevent collecting the other available evidence.
+With no selected track, Blackbox shows a Drive recording panel in the timing card. It works in portrait and the right-hand landscape frame. Choose **Record session** to save raw samples in the browser. Check the connection, GPS, IMU and storage before setting off. If a sensor is unavailable, Blackbox leaves its values missing and continues collecting what it receives.
 
 During recording, the panel prioritizes recording duration and **GPS distance · partial**. Choose **Stop recording** to freeze both immediately. Saving may finish afterward; keep any storage warning visible and use **Saved data** while parked to inspect or export the recording. If ordinary telemetry remains connected but the receiver timestamp log fails or stops delivering new events, Drive shows the same explicit GPS-log warning as Runs; qualified distance stays partial rather than being guessed. Selecting a circuit/stage restores the timing panel while raw recording continues. Clearing the track reveals Drive again. Rotation, reconnect and page reload never start or resume recording.
 
@@ -12,7 +12,7 @@ Speed units in **Menu → Speed units** also select km or mi for Drive distance.
 
 **GPS distance** integrates receiver speed over qualified consecutive receiver epochs using the trapezoidal rule: `0.5 × (previous speed + current speed) × receiver seconds`. It does not accumulate noisy latitude/longitude changes, integrate the displayed speed, infer movement from the IMU, or estimate missing distance. Course and mounting orientation are not inputs to this path-length estimate.
 
-The panel shows known GPS seconds and reasons for excluded evidence. Zero appears only after qualified stationary intervals; before any qualifying interval, distance is unavailable. Every distance remains a **partial observed estimate**, including the conservatively omitted start/end spans. Neither coverage nor the qualification gates establishes measured distance accuracy.
+The panel shows known GPS seconds and reasons for excluded evidence. The panel shows distance as unavailable until it has a qualifying interval. It shows zero only after a qualifying stationary interval. Distance is always a **partial observed estimate**. The calculation leaves out start and end spans that lack enough evidence. Neither coverage nor the qualification gates establishes measured distance accuracy.
 
 The receiver endpoint can initially return 64 events from before Record. Blackbox preserves the entire first successful snapshot as raw evidence but excludes it from Drive distance. An empty successful snapshot establishes a zero-row fence; a failed request does not establish a fence. Only subsequent observations form distance intervals. At Stop, another fence closes Drive immediately; late final GPS rows may be preserved as raw evidence without extending the summary.
 
@@ -22,7 +22,7 @@ Version 1 qualification requires active and accepted GPS, speed between 0 and 10
 
 Raw chunks and their Drive checkpoints commit in one recording-database transaction. The saved checkpoint cannot describe raw evidence beyond that transaction. Firmware/configuration metadata is merged independently into the same owning session without replacing Drive data.
 
-After reload, the latest persisted recording may appear as **Saved recording** or **Interrupted · saved checkpoint**. An interrupted duration is shown with `≥` and is a checkpoint lower bound. Blackbox does not query the currently connected controller to fill a historical summary and never resumes recording automatically. Older recordings without a Drive summary show it as unavailable; their original samples remain available.
+After reload, the latest persisted recording may appear as **Saved recording** or **Interrupted · saved checkpoint**. An interrupted duration is shown with `≥` and is a checkpoint lower bound. Historical summaries use only the saved recording. Blackbox never resumes recording automatically. The panel shows the summary as unavailable for older recordings without one. You can still access their original samples.
 
 If a write fails, capture stops visibly and the unsaved raw tail remains in the current tab with its matching Drive summary. Keep the tab open and download a backup before closing it. An empty-tail backup can retain available summary context for an existing row; context alone never recreates a deleted recording. Browser page-hide writes are best effort and cannot recover observations never received.
 

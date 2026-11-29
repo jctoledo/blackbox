@@ -1,8 +1,8 @@
 # NEO-M9N GPS logging with ESP32-C3
 
-Blackbox combines a NEO-M9N receiver, ESP32-C3 and WT901 IMU with a phone dashboard. Its GPS evidence stream helps answer a practical question: did the receiver epochs reach the firmware and the saved recording at the cadence you expected? This guide covers a first capture and how to interpret its timestamps. For assembly, start with the [DIY lap timer guide](DIY_GPS_LAP_TIMER.md) and [build guide](BUILD.md).
+Blackbox combines a NEO-M9N receiver, ESP32-C3 and WT901 IMU with a phone dashboard. Use the GPS log to check how often receiver epochs made it into the firmware and the saved recording. Start with a short capture, then compare its timestamps. For assembly, start with the [DIY lap timer guide](DIY_GPS_LAP_TIMER.md) and [build guide](BUILD.md).
 
-The current M9N firmware configuration targets **25 Hz**, or a calculated 40 ms between epochs. That target is not a measured result for an assembled logger. Antenna reception, receiver settings, serial traffic, firmware processing and phone collection can all affect the evidence you obtain. Browser update rate is a separate measurement.
+The M9N configuration targets **25 Hz**, which is 40 ms between epochs. Measure the cadence on your assembled logger. Antenna reception and receiver settings affect the fixes available. Serial traffic, firmware processing and phone collection affect which fixes reach the recording. Measure the browser update rate separately.
 
 ## Prepare the receiver and firmware
 
