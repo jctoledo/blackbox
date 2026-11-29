@@ -54,7 +54,7 @@
 }
     </script>
 
-    <link rel="stylesheet" href="assets/site.css?v=manual-laps">
+    <link rel="stylesheet" href="assets/site.css?v=recorded-course">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -117,18 +117,23 @@
                     <div class="lap-winner"><dt><i class="lap-key-two" aria-hidden="true"></i>Lap 2 · Faster</dt><dd>1:15.912</dd></div>
                 </dl>
                 <a class="btn btn-primary" href="real-drive.html" data-full-replay>Open full replay</a>
-                <p class="capture-note">Recorded with Blackbox. The route uses relative coordinates, and the lap times come from the track export. No independent timing reference was used.</p>
+                <p class="capture-note">Recorded with Blackbox. The course guide follows Lap 2 in relative metres. The lap times come from the track export. No independent timing reference was used.</p>
             </div>
             <figure class="lap-preview" hidden>
                 <figcaption><span>Position at the same elapsed time</span></figcaption>
-                <div class="lap-preview-plot">
-                    <svg class="lap-preview-map" viewBox="0 0 440 245" role="img" aria-labelledby="lap-preview-map-title lap-preview-map-desc">
+                <div class="drive-map-panel">
+                    <svg class="drive-map lap-preview-map" data-drive-map viewBox="0 0 720 288" role="img" aria-labelledby="lap-preview-map-title lap-preview-map-desc">
                         <title id="lap-preview-map-title">Two recorded GPS laps at the same elapsed time</title>
-                        <desc id="lap-preview-map-desc">The outlined route shows relative coordinates. Lap 1 uses a hollow circle and Lap 2 uses a filled diamond. Move the elapsed time slider to compare their positions.</desc>
-                        <path class="lap-preview-route" fill="none"/>
-                        <line class="lap-preview-start"/>
-                        <circle class="lap-preview-one" r="8"/>
-                        <path class="lap-preview-two" d="M0 -7 7 0 0 7 -7 0Z"/>
+                        <desc id="lap-preview-map-desc">Course guide drawn from Lap 2 in relative metres, with north to the right. Move the elapsed-time slider to compare Lap 1’s hollow circle and Lap 2’s filled diamond.</desc>
+                        <defs><path id="recorded-course-guide" data-course-guide vector-effect="non-scaling-stroke"/></defs>
+                        <use class="drive-map-casing" href="#recorded-course-guide"/>
+                        <use class="drive-map-course" href="#recorded-course-guide"/>
+                        <path class="drive-map-feature" data-finish-tick/>
+                        <text class="drive-map-label" data-start-label>Start / finish</text>
+                        <path class="drive-map-scale" data-map-scale/>
+                        <text class="drive-map-label" data-map-scale-label>25 m</text>
+                        <g class="lap-preview-one"><circle class="drive-map-marker-one" r="11"/></g>
+                        <g class="lap-preview-two"><path class="drive-map-marker-two" d="M0 -8 8 0 0 8 -8 0Z"/></g>
                     </svg>
                 </div>
                 <div class="lap-preview-key">
@@ -366,7 +371,7 @@
 
     <script src="replay-preview.js"></script>
     <script src="site-motion.js?v=hero-video"></script>
-    <script src="lap-preview.js?v=manual-laps" defer></script>
+    <script type="module" src="lap-preview.js?v=recorded-course"></script>
     <script src="projects-config.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/adam-weber/esp-webflash-toolkit@c9b61384b1217545bdb70e7762e4e4fa36dfdc7c/dist/esp-webflash-toolkit.min.js"></script>
     <script src="flasher.js?v=auto-reset-1"></script>

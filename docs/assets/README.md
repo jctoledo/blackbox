@@ -19,3 +19,7 @@ Inter and JetBrains Mono Latin variable WOFF2 subsets are stored in `fonts/`, wi
 ## Dashboard captures for rc.12
 
 The `dashboard-*-v9.png` images are actual browser captures of the combined production dashboard at source `d4461b5`, using the separately labelled synthetic demo backend. Landscape images are 844 × 390; portrait is 390 × 844. `recording-details-v2.png` and `recording-summary-v1.png` are 390 × 844 captures from that same interface. Images were encoded on lat without resizing or stretching. They demonstrate interface behavior, not physical sensor or timing accuracy. Existing versioned images remain available for old links.
+
+## Current dashboard captures
+
+The homepage uses `dashboard-*-v16.jpg` images captured on lat from the generated dashboard demo with simulated telemetry. Landscape captures are 844 × 390 and the portrait capture is 390 × 844.

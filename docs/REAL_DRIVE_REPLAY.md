@@ -11,7 +11,10 @@ Acceptance:
   controls both route visibility and the GPS speed chart.
 - Show stored lap times of 81.135 and 75.912 seconds, a 5.223 second difference.
   Stop each marker at its own lap endpoint and stop playback at the final endpoint.
-- Use equal metre scales with north to the right and west up. Coordinates retain
+- Use equal metre scales with north to the right and west up. The displayed guide
+  averages seven consecutive Lap 2 fixes to reduce visual noise. Its stroke width
+  is illustrative. GPS detail shows the retained GPS fixes and full recorded timing line
+  instead of just the guide and short finish tick. Coordinates retain
   the real route shape but omit the geographic origin, absolute timestamps and
   raw exports. Do not publish the original CSVs or track JSON.
 - Explain approximate reconstructed replay boundaries, host receipt times,

@@ -1,3 +1,5 @@
+import { drawDriveMap } from './drive-map.js?v=recorded-course';
+
 /* Positions come from the public replay's relative-coordinate recording. */
 (() => {
     const section = document.getElementById('real-drive');
@@ -54,26 +56,8 @@
     function prepare(data) {
         laps = data.laps;
         duration = Math.max(...laps.map(lap => lap.duration));
-        // Preserve the replay's orientation and equal metre scale.
-        const coordinates = [...data.centerline, ...laps.flatMap(lap => lap.points.map(([, x, y]) => [x, y]))];
-        const xs = coordinates.map(([, y]) => y);
-        const ys = coordinates.map(([x]) => -x);
-        const left = Math.min(...xs);
-        const bottom = Math.min(...ys);
-        const width = Math.max(...xs) - left;
-        const height = Math.max(...ys) - bottom;
-        const scale = Math.min(390 / width, 195 / height);
-        project = ([x, y]) => [
-            (440 - width * scale) / 2 + (y - left) * scale,
-            (245 - height * scale) / 2 + (height + x + bottom) * scale,
-        ].map(value => Math.round(value * 10) / 10);
+        project = drawDriveMap(figure.querySelector('[data-drive-map]'), data);
 
-        const path = data.centerline.map((point, index) => (index ? 'L' : 'M') + project(point).join(' '));
-        figure.querySelector('.lap-preview-route').setAttribute('d', path.join(' ') + 'Z');
-        const line = figure.querySelector('.lap-preview-start');
-        const [x1, y1] = project(data.startLine.p1);
-        const [x2, y2] = project(data.startLine.p2);
-        for (const [attribute, value] of Object.entries({ x1, y1, x2, y2 })) line.setAttribute(attribute, value);
         slider.max = duration;
         function showLapTwoFinish() {
             slider.value = laps[1].duration;
