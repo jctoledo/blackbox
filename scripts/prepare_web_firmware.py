@@ -41,12 +41,15 @@ def main():
     stable = configured['stable']
     endpoint = 'latest' if stable == 'latest' else f'tags/{stable}'
     releases = [api(repo, f'releases/{endpoint}')]
-    # The selected preview is optional until published; do not expose arbitrary prereleases.
-    preview = configured.get('preview')
-    if preview:
-        candidates = api(repo, 'releases?per_page=100')
-        releases += [r for r in candidates if r['tag_name'] == preview and not r['draft']
-                     and r['tag_name'] != releases[0]['tag_name']]
+    # Expose only the published previews pinned in the installer catalog.
+    test_preview = configured.get('test_preview')
+    previews = dict.fromkeys(tag for tag in (configured.get('preview'), test_preview)
+                             if tag and tag != releases[0]['tag_name'])
+    if previews:
+        candidates = {release['tag_name']: release
+                      for release in api(repo, 'releases?per_page=100')
+                      if release['prerelease'] and not release['draft']}
+        releases += [candidates[tag] for tag in previews if tag in candidates]
     projects = {}
     for release in releases:
         version = release['tag_name']
@@ -69,8 +72,10 @@ def main():
                             gps=VARIANTS[name], preview=release['prerelease'])
             manifest_name = name.removesuffix('.bin') + '.json'
             (destination/manifest_name).write_text(json.dumps(manifest, indent=2)+'\n')
+            suffix = " (test beta)" if version == test_preview else (
+                " (release candidate)" if release["prerelease"] else "")
             projects[f'{version}-{name}'] = dict(
-                name=f"{VARIANTS[name]} — {version}" + (' (release candidate)' if release['prerelease'] else ''),
+                name=f"{VARIANTS[name]} — {version}{suffix}",
                 chip='esp32c3', firmwareUrl=f'firmware/{version}/{name}',
                 manifestUrl=f'firmware/{version}/{manifest_name}')
             print(f'Staged verified {version}/{name} ({len(data)} bytes)')
