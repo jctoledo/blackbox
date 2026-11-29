@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const html=fs.readFileSync('sensors/blackbox/web/dashboard.html','utf8');
-const transport=html.slice(html.indexOf('async function requestDevice('),html.indexOf('function markTelemetryUnavailable('));
+const transport=html.slice(html.indexOf('async function requestDevice('),html.indexOf('function setWarningNotice('));
 function setup(fetch){let now=0,next=0;const timers=new Map(),c={fetch,AbortController,TextDecoder,Uint8Array,Promise,Error,JSON,Number,setTimeout(fn,delay){timers.set(++next,{fn,at:now+delay});return next},clearTimeout(id){timers.delete(id)}};vm.createContext(c);vm.runInContext(transport,c);return{c,timers,async advance(ms){now+=ms;for(const [id,t] of [...timers])if(t.at<=now){timers.delete(id);t.fn()}await Promise.resolve()}}}
 function body(read,{ok=true,status=200}={}){const state={cancelled:0,released:0};return{state,response:{ok,status,headers:{get:()=>null},body:{getReader:()=>({read,cancel(){state.cancelled++;return Promise.resolve()},releaseLock(){state.released++}})}}}}
 function chunks(text,options){let sent=false;return body(async()=>sent?{done:true}:(sent=true,{done:false,value:new TextEncoder().encode(text)}),options)}
@@ -17,8 +17,8 @@ test('mount requests use complete JSON transport and retain HTTP rejection',asyn
 test('receipt watchdog expires without poll completion and uses monotonic time',()=>{let now=0,forces=0,stale=0;const code=html.slice(html.indexOf('// Receipt freshness watchdog.'),html.indexOf('// End receipt freshness watchdog.'));assert.ok(code.length>0,'independent watchdog exists');assert.ok(html.includes('setInterval(checkTelemetryFreshness,100)')); const c={performance:{now:()=>now},clearForces(){forces++},markTelemetryUnavailable(){stale++},setInterval(fn,ms){assert.equal(ms,100);this.tick=fn}};vm.createContext(c);vm.runInContext(code,c);vm.runInContext('lastTelemetryAt=0',c);now=301;c.checkTelemetryFreshness();assert.equal(forces,1);assert.equal(stale,0);now=1501;c.checkTelemetryFreshness();assert.equal(stale,1);vm.runInContext('lastTelemetryAt=performance.now();telemetryUnavailable=false',c);c.checkTelemetryFreshness();assert.equal(stale,1);now=1802;c.checkTelemetryFreshness();assert.equal(forces,3)});
 test('pending poll goes stale independently, repeated sequences stay stale, and new packets recover',async()=>{
  let now=0,deliver,processed=0;const classes=new Set(),elements=new Map();
- const c={performance:{now:()=>now},Math,Uint8Array,atob:()=>String.fromCharCode(0),console,setTimeout(){},lastSeq:-1,fusion:{},process(){processed++},clearForces(){},markTelemetryUnavailable(){classes.add('telemetry-stale')},document:{body:{classList:{remove:k=>classes.delete(k)}}},$:id=>{if(!elements.has(id))elements.set(id,{hidden:false,classList:{add(){}}});return elements.get(id)},requestDevice:()=>new Promise(resolve=>deliver=resolve)};
- vm.createContext(c);vm.runInContext(html.slice(html.indexOf('// Receipt freshness watchdog.'),html.indexOf('// End receipt freshness watchdog.'))+html.slice(html.indexOf('async function poll(){'),html.indexOf('// Diagnostics polling')),c);
+ const c={performance:{now:()=>now},Math,Uint8Array,atob:()=>String.fromCharCode(0),console,setTimeout(){},lastSeq:-1,fusion:{},process(){processed++},clearForces(){},markTelemetryUnavailable(){classes.add('telemetry-stale')},document:{body:{classList:{remove:k=>classes.delete(k)}}},$:id=>{if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},classList:{add(){}}});return elements.get(id)},requestDevice:()=>new Promise(resolve=>deliver=resolve)};
+ vm.createContext(c);vm.runInContext(html.slice(html.indexOf('// Receipt freshness watchdog.'),html.indexOf('// End receipt freshness watchdog.'))+html.slice(html.indexOf('function setWarningNotice('),html.indexOf('function markTelemetryUnavailable('))+html.slice(html.indexOf('async function poll(){'),html.indexOf('// Diagnostics polling')),c);
  const pending=c.poll();now=1501;c.checkTelemetryFreshness();assert.equal(classes.has('telemetry-stale'),true);assert.equal(processed,0);
  deliver({ok:true,json:async()=>({seq:1,data:'AA=='})});await pending;assert.equal(processed,1);assert.equal(classes.has('telemetry-stale'),false);assert.equal(elements.get('connection-notice').hidden,true);
  now=3002;const repeated=c.poll();deliver({ok:true,json:async()=>({seq:1,data:'AA=='})});await repeated;c.checkTelemetryFreshness();assert.equal(classes.has('telemetry-stale'),true);assert.equal(processed,1);
@@ -51,8 +51,24 @@ test('watchdog gives startup a monotonic grace and marks stale only on transitio
 });
 test('watchdog preserves explicit Offline and Invalid data reasons without repeating invalidation',()=>{
  for(const reason of ['Offline','Invalid data']){
-  let now=0,invalidations=0;const elements=new Map(),c={performance:{now:()=>now},clearForces(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,updateLapProgress(){invalidations++},updateDeltaBar(){},referenceLap:null,currentPos:{},lastGpsState:false,document:{body:{classList:{add(){}}}},$:id=>{if(!elements.has(id))elements.set(id,{classList:{remove(){}}});return elements.get(id)}};vm.createContext(c);
-  vm.runInContext(html.slice(html.indexOf('// Receipt freshness watchdog.'),html.indexOf('// End receipt freshness watchdog.'))+html.slice(html.indexOf('function markTelemetryUnavailable('),html.indexOf('async function poll(){')),c);
-  c.markTelemetryUnavailable(reason);const notice=elements.get('connection-notice').textContent;now=5000;c.checkTelemetryFreshness();c.checkTelemetryFreshness();assert.equal(elements.get('stxt').textContent,reason);assert.equal(elements.get('connection-notice').textContent,notice);assert.equal(invalidations,1);
+  let now=0,invalidations=0;const elements=new Map(),c={performance:{now:()=>now},clearForces(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,updateLapProgress(){invalidations++},updateDeltaBar(){},referenceLap:null,currentPos:{},lastGpsState:false,document:{body:{classList:{add(){}}}},$:id=>{if(!elements.has(id))elements.set(id,{dataset:{},classList:{remove(){}}});return elements.get(id)}};vm.createContext(c);
+  vm.runInContext(html.slice(html.indexOf('// Receipt freshness watchdog.'),html.indexOf('// End receipt freshness watchdog.'))+html.slice(html.indexOf('function setWarningNotice('),html.indexOf('async function poll(){')),c);
+  c.markTelemetryUnavailable(reason);const notice=elements.get('connection-notice-message').textContent;now=5000;c.checkTelemetryFreshness();c.checkTelemetryFreshness();assert.equal(elements.get('stxt').textContent,reason);assert.equal(elements.get('connection-notice-message').textContent,notice);assert.equal(invalidations,1);
+ }
+});
+
+test('dismissed warnings stay hidden until their message changes or a new incident starts',()=>{
+ const elements=new Map();
+ const c={$:id=>{if(!elements.has(id))elements.set(id,{hidden:true,dataset:{},textContent:''});return elements.get(id)}};
+ vm.createContext(c);
+ vm.runInContext(html.slice(html.indexOf('function setWarningNotice('),html.indexOf('function markTelemetryUnavailable(')),c);
+ for(const kind of ['recording','connection']){
+  const id=kind+'-notice',notice=c.$(id);
+  assert.match(html,new RegExp('id="'+id+'-dismiss"[^>]+aria-label="Dismiss '+kind+' warning"'));
+  c.setWarningNotice(id,'Warning');assert.equal(notice.hidden,false);
+  c.dismissWarningNotice(id);c.setWarningNotice(id,'Warning');assert.equal(notice.hidden,true);
+  c.setWarningNotice(id,'Different warning');assert.equal(notice.hidden,false);
+  c.dismissWarningNotice(id);c.setWarningNotice(id,'');assert.equal(notice.hidden,true);
+  c.setWarningNotice(id,'Different warning');assert.equal(notice.hidden,false);
  }
 });

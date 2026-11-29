@@ -22,11 +22,11 @@ for(const boundary of ['active','invalid','gps-age','receipt','moved','reset','a
  finish(p.tracks);assert.equal(await pending,null);if(boundary==='reset')assert.equal(vm.runInContext('trackAutoDetector.matchCount',p.c),0);assert.equal(p.c.activations,0);
 });
 test('timeout cools down the candidate without creating a permanent dismissal',async()=>{
- const p=setup(),detected=await p.detect();p.c.showTrackDetectedToast(detected.track,detected.generation);p.advance(10001);p.fresh();assert.equal(p.$('track-suggestion').hidden,true);assert.equal(await p.check(),null);
+ const p=setup(),detected=await p.detect();p.$('connection-notice').dataset={};p.c.showTrackDetectedToast(detected.track,detected.generation);p.advance(10001);p.fresh();assert.equal(p.$('track-suggestion').hidden,true);assert.equal(await p.check(),null);
  p.advance(3100);p.fresh();assert.equal(await p.check(),null);p.advance(60001);const again=await p.detect();assert.equal(again.track.id,'a');
 });
 test('freshness loss withdraws visible suggestion and keyboard dismissal returns focus without capture effects',async()=>{
- const p=setup(),detected=await p.detect();p.c.showTrackDetectedToast(detected.track,detected.generation);p.c.currentPos.valid=false;await p.check();assert.equal(p.$('track-suggestion').hidden,true);
+ const p=setup(),detected=await p.detect();p.$('connection-notice').dataset={};p.c.showTrackDetectedToast(detected.track,detected.generation);p.c.currentPos.valid=false;await p.check();assert.equal(p.$('track-suggestion').hidden,true);
  p.advance(3100);const again=await p.detect();p.c.showTrackDetectedToast(again.track,again.generation);p.$('track-suggestion-dismiss').focus();p.$('track-suggestion-dismiss').onclick();assert.equal(p.$('track-suggestion').hidden,true);assert.equal(p.c.document.activeElement,p.$('quick-tracks'));assert.equal(p.c.activations,0);assert.equal(p.c.rec,true);
 });
 test('dismissal storage stays bounded and page reload is its only reset',()=>{
@@ -39,9 +39,9 @@ test('presentation rechecks generation and fresh GPS; only explicit activation c
  p.c.currentPos.gpsAgeMs=301;await p.$('track-suggestion-activate').onclick();assert.equal(p.c.activations,0);p.fresh();p.c.showTrackDetectedToast(detected.track);await p.$('track-suggestion-activate').onclick();assert.equal(p.c.activations,1);assert.equal(p.c.rec,true);
 });
 test('receipt watchdog and offline handler withdraw suggestions without another telemetry callback',async()=>{
- const p=setup(),detected=await p.detect();p.c.showTrackDetectedToast(detected.track,detected.generation);
+ const p=setup(),detected=await p.detect();p.$('connection-notice').dataset={};p.c.showTrackDetectedToast(detected.track,detected.generation);
  Object.assign(p.c,{clearForces(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,referenceLap:null,updateLapProgress(){},updateDeltaBar(){}});
- vm.runInContext(slice('// Receipt freshness watchdog.', '// End receipt freshness watchdog.')+slice('function markTelemetryUnavailable(', 'async function poll()'),p.c);vm.runInContext('lastTelemetryAt=performance.now()',p.c);
+ vm.runInContext(slice('// Receipt freshness watchdog.', '// End receipt freshness watchdog.')+slice('function setWarningNotice(', 'async function poll()'),p.c);vm.runInContext('lastTelemetryAt=performance.now()',p.c);
  p.advance(301);p.c.checkTelemetryFreshness();assert.equal(p.$('track-suggestion').hidden,true);
  p.advance(3100);const again=await p.detect();p.c.showTrackDetectedToast(again.track,again.generation);p.c.markTelemetryUnavailable('Offline');assert.equal(p.$('track-suggestion').hidden,true);assert.equal(p.c.currentPos.valid,false);
 });

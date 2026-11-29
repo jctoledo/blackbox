@@ -327,6 +327,9 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbRecordSuccessStats{font-size:14px;color:var(--text-secondary);line-height:1.4}
 /* Track suggestions reserve layout space; they never overlay instruments. */
 .bbNoticeStack{display:none;flex-direction:column;gap:8px;min-width:0}.bbNoticeStack:has(> :not([hidden])){display:flex}.bbNoticeStack>*{flex-shrink:0}
+.bbNoticeStack .bbWarningNotice:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bbNoticeDismiss{flex:none;min-width:44px;min-height:44px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:20px;cursor:pointer}
+.bbNoticeDismiss:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 .bbTrackSuggestion{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid var(--divider);border-radius:6px;background:var(--surface);padding:4px 10px}
 .bbTrackSuggestionText{flex:1;min-width:0;font-size:12px;line-height:1.3}.bbTrackSuggestionText strong{font-weight:600;display:block}.bbTrackSuggestionText span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bbTrackSuggestionActions{display:flex;gap:8px;flex-shrink:0}.bbToastBtn{min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--divider);font:600 12px Inter,sans-serif;cursor:pointer}.bbToastBtn.primary{background:var(--ok);color:var(--bg)}.bbToastBtn.secondary{background:var(--surface);color:var(--text)}
@@ -646,8 +649,8 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
 </header>
 <main class="bbApp">
     <div class="bbNoticeStack" tabindex="0" role="region" aria-label="Connection, recording and track notices">
-        <div id="recording-notice" class="bbRecordingNotice" role="status" hidden></div>
-        <div id="connection-notice" class="bbConnectionNotice" role="status" hidden></div>
+        <div id="recording-notice" class="bbRecordingNotice bbWarningNotice" hidden><span id="recording-notice-message" role="status"></span><button type="button" id="recording-notice-dismiss" class="bbNoticeDismiss" aria-label="Dismiss recording warning">×</button></div>
+        <div id="connection-notice" class="bbConnectionNotice bbWarningNotice" hidden><span id="connection-notice-message" role="status"></span><button type="button" id="connection-notice-dismiss" class="bbNoticeDismiss" aria-label="Dismiss connection warning">×</button></div>
         <section id="track-suggestion" class="bbTrackSuggestion" aria-label="Track suggestion" hidden><div class="bbTrackSuggestionText" role="status"><strong>Track nearby</strong><span id="track-suggestion-name"></span></div><div class="bbTrackSuggestionActions"><button id="track-suggestion-activate" class="bbToastBtn primary">Activate</button><button id="track-suggestion-dismiss" class="bbToastBtn secondary">Dismiss</button></div></section>
     </div>
     <div class="bbQuickActions" aria-label="Session controls"><button id="quick-tracks">Tracks</button><button id="quick-record">Record session</button><button id="quick-data">Saved data</button></div>
@@ -1459,7 +1462,7 @@ function updateRecUI(){
     if(recordingError){stat.textContent=recordingError;stat.className='bbVal err'}
     const quick=$('quick-record');quick.textContent=rec?'Stop recording':'Record session';quick.disabled=recordingBusy;quick.classList.toggle('recording',rec);
     const notice=recordingError||lapPersistenceError||referencePersistenceError||(recoveredSessionCount?recoveredSessionCount+' interrupted recording(s) found in Saved data. Check saved sample counts; recording has not resumed.':'');
-    $('recording-notice').hidden=!notice;$('recording-notice').textContent=notice;
+    setWarningNotice('recording-notice',notice);
     const saveStatus=$('save-status');saveStatus.hidden=!sessionId;saveStatus.textContent=chunkWrite?'Saving recording…':chunkBuffer.length?chunkBuffer.length+' samples pending save':lastSaveMono!==null?'Recording saved in this browser':'No samples saved yet';
     $('rec-chunks').textContent=chunkIndex;
     const saveAge=recordingSaveAgeMs();$('rec-lastsave').textContent=saveAge===null?'--':Math.floor(saveAge/1000)+'s ago';
@@ -3267,7 +3270,7 @@ function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
                 deltaEl.className='bbLapHistValue bbNum delta '+(deltaMs<0?'faster':deltaMs>0?'slower':'');
             }
             const displayBest=Math.min(activeTrack.bestLapMs||Infinity,completedMs);$('best-lap').textContent=fmtLapTime(displayBest);
-            updateTrackBestLap(completedMs).catch(e=>{lapPersistenceError='Lap result '+fmtLapTime(completedMs)+' could not be saved. Keep this tab open and note this result before closing.';$('recording-notice').hidden=false;$('recording-notice').textContent=lapPersistenceError;console.error('Lap history storage failed:',e)});
+            updateTrackBestLap(completedMs).catch(e=>{lapPersistenceError='Lap result '+fmtLapTime(completedMs)+' could not be saved. Keep this tab open and note this result before closing.';setWarningNotice('recording-notice',lapPersistenceError);console.error('Lap history storage failed:',e)});
         }
         // Reset lap tracker for next lap
         if(lapTracker){lapTracker.reset();lastDeltaMs=0;deltaTrend=0}
@@ -3468,6 +3471,20 @@ async function requestDevice(url,{timeoutMs=3000,maxBytes=64*1024,...options}={}
     try{return await Promise.race([read(),deadline])}
     finally{clearTimeout(timer);controller.abort();cleanReader()}
 }
+function setWarningNotice(id,text,title=''){
+    const notice=$(id),message=$(id+'-message');
+    if(message.textContent!==text){
+        delete notice.dataset.dismissed;
+        message.textContent=text;
+    }
+    notice.title=title;
+    notice.hidden=!text||notice.dataset.dismissed==='true';
+}
+function dismissWarningNotice(id){
+    const notice=$(id);
+    notice.dataset.dismissed='true';
+    notice.hidden=true;
+}
 function markTelemetryUnavailable(label){
     telemetryUnavailable=true;
     if(typeof trackAutoDetector!=='undefined')trackAutoDetector.withdraw();
@@ -3477,9 +3494,10 @@ function markTelemetryUnavailable(label){
     if(lapTracker)lapTracker.invalidate();updateLapProgress(false);updateDeltaBar({deltaMs:null,hasRef:!!referenceLap});
     $('liveDot').classList.remove('on');$('gpsDot').classList.remove('on');$('stxt').textContent=label;
     $('gpsHz').textContent='GPS --';$('cluster-link').textContent=label;$('cluster-gps').textContent='GPS —';currentPos.valid=false;lastGpsState=false;
-    document.body.classList.add('telemetry-stale');$('connection-notice').hidden=false;
-    $('connection-notice').title=label==='Invalid data'?'Invalid telemetry rejected. Values below are from the last accepted sample.':label==='Offline'?'Connection lost. Showing last received values; reconnect to Blackbox Wi-Fi.':'Telemetry paused. Values below are not live.';
-    $('connection-notice').textContent=label==='Invalid data'?'Invalid telemetry · values frozen':label==='Offline'?'Disconnected · values frozen':'Telemetry paused · values frozen';
+    document.body.classList.add('telemetry-stale');
+    const title=label==='Invalid data'?'Invalid telemetry rejected. Values below are from the last accepted sample.':label==='Offline'?'Connection lost. Showing last received values; reconnect to Blackbox Wi-Fi.':'Telemetry paused. Values below are not live.';
+    const text=label==='Invalid data'?'Invalid telemetry · values frozen':label==='Offline'?'Disconnected · values frozen':'Telemetry paused · values frozen';
+    setWarningNotice('connection-notice',text,title);
 }
 async function poll(){
     const started=performance.now();
@@ -3496,7 +3514,7 @@ async function poll(){
             for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
             try{process(a.buffer,j.timing||null)}catch(error){markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
             lastSeq=j.seq;lastTelemetryAt=performance.now();telemetryUnavailable=false;
-            document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
+            document.body.classList.remove('telemetry-stale');setWarningNotice('connection-notice','');
             $('liveDot').classList.add('on');$('stxt').textContent='LIVE';
         }
         setTimeout(poll,Math.max(0,33-(performance.now()-started)));
@@ -3578,6 +3596,10 @@ async function updateDiag(){
             txy.className='bbVal bbNum '+(tiltMax<0.3?'ok':(tiltMax<0.5?'warn':'err'));
         }
     }catch(e){}
+}
+
+for(const id of ['recording-notice','connection-notice']){
+    $(id+'-dismiss').addEventListener('click',()=>dismissWarningNotice(id));
 }
 
 // Menu

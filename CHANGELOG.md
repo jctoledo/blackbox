@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Record the EKF estimate of height above mean sea level in Session CSV as `ekf_altitude_msl_m`. The raw GPS height, fix timestamp, and vertical accuracy remain available for comparison. The new column stays blank for older recordings and when the estimate is unavailable.
+- Dismiss connection and recording warning banners while keeping their associated status visible. A changed warning or a new incident can appear again.
 
 ## [0.0.4-beta.ekf-altitude] - 2026-11-29
 
