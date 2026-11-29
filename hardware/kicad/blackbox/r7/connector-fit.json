@@ -1,0 +1,321 @@
+{
+  "pcb_sha256": "6493d65dedb32220e07919fe8fe526de94df6a518d76832e9435077110216e74",
+  "case_fixture": "R6.2 enclosure, 104 × 84 mm PCB in its original location",
+  "connector_and_mounting_geometry_mm": {
+    "J1": {
+      "footprint": "J1_USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+      "location_mm": [
+        65.25,
+        80.325
+      ],
+      "rotation_deg": 0.0
+    },
+    "J2": {
+      "footprint": "JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical",
+      "location_mm": [
+        76.0,
+        12.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "J4": {
+      "footprint": "J4_JST_GH_BM04B-GHS-TBT_1x04-1MP_P1.25mm_Vertical",
+      "location_mm": [
+        71.5,
+        42.5
+      ],
+      "rotation_deg": 90.0
+    },
+    "J6": {
+      "footprint": "J6_Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal",
+      "location_mm": [
+        29.5,
+        75.08
+      ],
+      "rotation_deg": 180.0
+    },
+    "J8": {
+      "footprint": "J8_PinHeader_1x05_P1.27mm_Vertical",
+      "location_mm": [
+        72.5,
+        53.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "J10": {
+      "footprint": "JST_GH_SM06B-GHS-TB_1x06-1MP_P1.25mm_Horizontal",
+      "location_mm": [
+        97.0,
+        68.0
+      ],
+      "rotation_deg": 90.0
+    },
+    "J13": {
+      "footprint": "JST_GH_BM02B-GHS-TBT_1x02-1MP_P1.25mm_Vertical",
+      "location_mm": [
+        72.5,
+        27.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "U201": {
+      "footprint": "Wio_SX1262_114993390",
+      "location_mm": [
+        96.0,
+        10.0
+      ],
+      "rotation_deg": 270.0
+    },
+    "H1": {
+      "footprint": "MountingHole_3.2mm_M3",
+      "location_mm": [
+        5.0,
+        5.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "H2": {
+      "footprint": "MountingHole_3.2mm_M3",
+      "location_mm": [
+        30.0,
+        5.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "H3": {
+      "footprint": "MountingHole_3.2mm_M3",
+      "location_mm": [
+        100.0,
+        50.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "H4": {
+      "footprint": "MountingHole_3.2mm_M3",
+      "location_mm": [
+        45.0,
+        79.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "H5": {
+      "footprint": "MountingHole_3.2mm_M3",
+      "location_mm": [
+        77.0,
+        79.0
+      ],
+      "rotation_deg": 0.0
+    },
+    "H6": {
+      "footprint": "MountingHole_3.2mm_M3",
+      "location_mm": [
+        99.0,
+        79.0
+      ],
+      "rotation_deg": 0.0
+    }
+  },
+  "nominal_new_footprint_envelopes": {
+    "C210": {
+      "xy_bounds_mm": [
+        96.045,
+        35.295,
+        97.555,
+        38.305
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "C211": {
+      "xy_bounds_mm": [
+        93.075,
+        16.595,
+        96.525,
+        18.605
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "C212": {
+      "xy_bounds_mm": [
+        79.695,
+        26.045,
+        82.705,
+        27.555
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "C213": {
+      "xy_bounds_mm": [
+        88.995,
+        35.875,
+        91.005,
+        39.325
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "C214": {
+      "xy_bounds_mm": [
+        97.075,
+        16.595,
+        100.525,
+        18.605
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "R210": {
+      "xy_bounds_mm": [
+        81.245,
+        28.095,
+        82.755,
+        31.105
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "R211": {
+      "xy_bounds_mm": [
+        79.695,
+        31.645,
+        82.705,
+        33.155
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    },
+    "U210": {
+      "xy_bounds_mm": [
+        84.075,
+        18.975,
+        104.125,
+        35.025
+      ],
+      "overlap_mm3": {
+        "LowerTray": 0.0,
+        "GreyBand": 0.0,
+        "UpperLid": 0.0,
+        "J1_USB-C": 0.0,
+        "J6_CAN_12V_plug": 0.0,
+        "J6_CAN_12V_latch": 0.0,
+        "J10_GPS_lid_off": 0.0,
+        "J2_battery_lid_off": 0.0,
+        "J13_thermistor_lid_off": 0.0,
+        "H1": 0.0,
+        "H2": 0.0,
+        "H3": 0.0,
+        "H4": 0.0,
+        "H5": 0.0,
+        "H6": 0.0
+      }
+    }
+  },
+  "physical_fit_tested": false
+}

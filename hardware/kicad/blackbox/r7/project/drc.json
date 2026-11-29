@@ -1,0 +1,2948 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-11-29T13:50:33",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning"
+    ],
+    "kicad_version": "10.0.8",
+    "schematic_parity": [
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C106",
+                    "pos": {
+                        "x": 51.0,
+                        "y": 72.5
+                    },
+                    "uuid": "7ad8ea6c-1a2a-4f4a-a0d2-28f17af26da6"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C107",
+                    "pos": {
+                        "x": 51.8,
+                        "y": 74.5
+                    },
+                    "uuid": "d9db3342-c87b-488b-b336-2b7e3147560e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C108",
+                    "pos": {
+                        "x": 51.8,
+                        "y": 78.5
+                    },
+                    "uuid": "9ea0b16b-0b9c-4013-a7b3-0ea12f37dc0f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C109",
+                    "pos": {
+                        "x": 51.8,
+                        "y": 76.5
+                    },
+                    "uuid": "e09964e7-ef2c-4996-9877-05e08bc6fab7"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint Q105",
+                    "pos": {
+                        "x": 51.0,
+                        "y": 69.2
+                    },
+                    "uuid": "4637ee1a-4e86-4329-9dd8-131828f9ca8d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R107",
+                    "pos": {
+                        "x": 45.0,
+                        "y": 72.0
+                    },
+                    "uuid": "600fa6c1-f240-43db-b08e-18fc90b0e13a"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R108",
+                    "pos": {
+                        "x": 42.0,
+                        "y": 72.0
+                    },
+                    "uuid": "d57c780b-8cca-4c7e-9019-7ddd904a6a1e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R109",
+                    "pos": {
+                        "x": 56.0,
+                        "y": 79.0
+                    },
+                    "uuid": "f7b03154-de1e-4dc8-8867-0a34763fa59f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U104",
+                    "pos": {
+                        "x": 56.5,
+                        "y": 73.5
+                    },
+                    "uuid": "361d926f-44c3-4f01-8b06-3c53a6981c7c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C18",
+                    "pos": {
+                        "x": 57.5,
+                        "y": 82.0
+                    },
+                    "uuid": "f2968c62-4852-4c03-ad46-fc799e7b3b75"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D2",
+                    "pos": {
+                        "x": 62.45,
+                        "y": 73.5
+                    },
+                    "uuid": "0c162b00-63be-450e-8352-a66fcd5c39f2"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D4",
+                    "pos": {
+                        "x": 18.0,
+                        "y": 62.5
+                    },
+                    "uuid": "ab51adf4-f686-4f56-b356-f89b9d3bcb12"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D5",
+                    "pos": {
+                        "x": 11.0,
+                        "y": 57.0
+                    },
+                    "uuid": "d74bf211-f840-45a5-b764-dfcded4b4f06"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D6",
+                    "pos": {
+                        "x": 18.0,
+                        "y": 34.0
+                    },
+                    "uuid": "ed5507cd-7468-4e85-8e35-84e56ba4814d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D11",
+                    "pos": {
+                        "x": 7.0,
+                        "y": 46.5
+                    },
+                    "uuid": "c7003b61-392d-434a-b598-90911f13d43c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint F1",
+                    "pos": {
+                        "x": 4.0,
+                        "y": 25.5
+                    },
+                    "uuid": "dc15bb31-e23a-4a09-aaf2-aad4dfe6caf8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J1",
+                    "pos": {
+                        "x": 65.25,
+                        "y": 80.325
+                    },
+                    "uuid": "dc25a8b3-e830-44fe-9f97-d7b1130eb3fd"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint Q5",
+                    "pos": {
+                        "x": 11.5,
+                        "y": 49.5
+                    },
+                    "uuid": "834291ea-35d5-465c-bca6-f6d44771bc91"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R24",
+                    "pos": {
+                        "x": 53.5,
+                        "y": 82.0
+                    },
+                    "uuid": "e370e901-a518-4499-9ac8-a8ef2090ed7d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R32",
+                    "pos": {
+                        "x": 3.5,
+                        "y": 54.0
+                    },
+                    "uuid": "ee9cb56d-01b3-485b-90b1-d205e9d39a96"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C101",
+                    "pos": {
+                        "x": 88.0,
+                        "y": 79.4
+                    },
+                    "uuid": "ca2d3ff8-76b7-40ff-8963-63959973ab5e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C102",
+                    "pos": {
+                        "x": 84.5,
+                        "y": 81.5
+                    },
+                    "uuid": "01aea4b2-3143-4290-bec4-9f715d10b5b2"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C103",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 69.0
+                    },
+                    "uuid": "b87dd4a6-93ad-4f63-a5e7-3172ba679ba7"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint Q101",
+                    "pos": {
+                        "x": 88.7,
+                        "y": 68.0
+                    },
+                    "uuid": "aa5b64dc-7a7f-4046-a025-7409e487a827"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R101",
+                    "pos": {
+                        "x": 85.7,
+                        "y": 79.0
+                    },
+                    "uuid": "7bdf4ca3-6b07-479c-aa62-a67cde81a18d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R102",
+                    "pos": {
+                        "x": 89.2,
+                        "y": 81.5
+                    },
+                    "uuid": "048241f3-a146-4a1b-920a-4b8f80da3d21"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R103",
+                    "pos": {
+                        "x": 88.0,
+                        "y": 64.0
+                    },
+                    "uuid": "022942f7-fedf-433b-9527-050d0b1d1115"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R104",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 65.0
+                    },
+                    "uuid": "fd43aac2-02da-4f45-86c1-3a2d6acf5ceb"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R105",
+                    "pos": {
+                        "x": 88.0,
+                        "y": 73.8
+                    },
+                    "uuid": "0a493dd5-e7b5-4baa-a23f-c226cd8697b1"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R106",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 77.5
+                    },
+                    "uuid": "490a1515-b9cc-4732-9e5e-510dfb31f12f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U101",
+                    "pos": {
+                        "x": 88.2,
+                        "y": 76.8
+                    },
+                    "uuid": "e95e47dc-1bd0-46a2-b989-31dd969dd05e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U102",
+                    "pos": {
+                        "x": 88.0,
+                        "y": 71.5
+                    },
+                    "uuid": "87a6ec83-5af0-405d-ba62-02a83380a9cd"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C104",
+                    "pos": {
+                        "x": 66.5,
+                        "y": 73.5
+                    },
+                    "uuid": "629b1f63-fb3e-4ec3-b38a-d47a44fa07e2"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C105",
+                    "pos": {
+                        "x": 57.5,
+                        "y": 68.5
+                    },
+                    "uuid": "a02cacce-3dbe-4f84-81e3-674ab8685328"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U103",
+                    "pos": {
+                        "x": 61.7,
+                        "y": 68.4
+                    },
+                    "uuid": "b4a952b8-f77e-4af2-a1ca-f4ecedf53443"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C114",
+                    "pos": {
+                        "x": 66.5,
+                        "y": 59.7
+                    },
+                    "uuid": "6c371ca8-842c-463b-b945-5b5d6a9c4fa0"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C115",
+                    "pos": {
+                        "x": 66.5,
+                        "y": 61.3
+                    },
+                    "uuid": "c5b132fa-951f-4a47-8907-670cd4175f95"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint Q104",
+                    "pos": {
+                        "x": 66.0,
+                        "y": 69.5
+                    },
+                    "uuid": "73f8d425-5472-4dab-a767-9c6e83b7e010"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R115",
+                    "pos": {
+                        "x": 54.0,
+                        "y": 60.5
+                    },
+                    "uuid": "a2ae578b-462a-4c1b-88dd-a9055db8cb17"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R116",
+                    "pos": {
+                        "x": 54.0,
+                        "y": 62.0
+                    },
+                    "uuid": "1c4918f1-e1f3-4c10-b5d6-4000824da77d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R117",
+                    "pos": {
+                        "x": 54.0,
+                        "y": 63.5
+                    },
+                    "uuid": "41215444-dfb3-44fa-a48e-f98ac6646a21"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R118",
+                    "pos": {
+                        "x": 54.0,
+                        "y": 65.0
+                    },
+                    "uuid": "ffb6504a-8647-4454-a801-a929ae583560"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R119",
+                    "pos": {
+                        "x": 69.0,
+                        "y": 62.8
+                    },
+                    "uuid": "c3793aa1-a20c-4fa7-b097-ee30fad7cc88"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R120",
+                    "pos": {
+                        "x": 69.0,
+                        "y": 64.3
+                    },
+                    "uuid": "5af72189-24f7-4af5-9407-63f732f9bd4b"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R121",
+                    "pos": {
+                        "x": 72.0,
+                        "y": 62.8
+                    },
+                    "uuid": "ee62b4f1-8f09-48bf-9626-6df73c0f9d55"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R122",
+                    "pos": {
+                        "x": 72.0,
+                        "y": 64.3
+                    },
+                    "uuid": "ac8a8c9d-491f-4651-bd29-9ac2ab0bbd13"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R123",
+                    "pos": {
+                        "x": 69.3,
+                        "y": 69.5
+                    },
+                    "uuid": "fe1864e4-7a3e-4f3f-941d-7558413ed26e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U109",
+                    "pos": {
+                        "x": 61.0,
+                        "y": 63.0
+                    },
+                    "uuid": "df310e00-7b3e-471e-9b61-ffb7afe271c5"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C110",
+                    "pos": {
+                        "x": 42.0,
+                        "y": 67.0
+                    },
+                    "uuid": "119f0a0e-bc93-490a-9160-d6a0f8df34f7"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C111",
+                    "pos": {
+                        "x": 38.0,
+                        "y": 67.2
+                    },
+                    "uuid": "f735c6db-9ba1-44ae-b0c5-084009db92d4"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R110",
+                    "pos": {
+                        "x": 45.0,
+                        "y": 69.0
+                    },
+                    "uuid": "e946c8bc-0d03-40f5-8b88-d9b4a52a41d8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R111",
+                    "pos": {
+                        "x": 45.0,
+                        "y": 67.0
+                    },
+                    "uuid": "3859f5ba-0024-4ea2-a525-4b945db21a71"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U105",
+                    "pos": {
+                        "x": 42.0,
+                        "y": 70.0
+                    },
+                    "uuid": "2830f973-e843-4d6d-9d03-491616a28610"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U106",
+                    "pos": {
+                        "x": 38.0,
+                        "y": 69.5
+                    },
+                    "uuid": "9f4e3c00-c096-4f53-8b69-0917bfd4ffd8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C112",
+                    "pos": {
+                        "x": 41.0,
+                        "y": 73.9
+                    },
+                    "uuid": "1ca36700-fb16-4fa1-857d-e9ef6d9208dd"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C113",
+                    "pos": {
+                        "x": 38.0,
+                        "y": 80.5
+                    },
+                    "uuid": "88811280-08da-4583-a558-9d36a831b738"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R112",
+                    "pos": {
+                        "x": 41.0,
+                        "y": 75.0
+                    },
+                    "uuid": "d04b41df-447a-4db3-a3c5-8138b7cf730e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U107",
+                    "pos": {
+                        "x": 38.0,
+                        "y": 73.0
+                    },
+                    "uuid": "792b5531-cf24-4053-820a-d0d1de723a8c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U108",
+                    "pos": {
+                        "x": 38.0,
+                        "y": 77.0
+                    },
+                    "uuid": "b3d89afb-062b-4316-9d83-bada1a8f8a77"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C117",
+                    "pos": {
+                        "x": 70.0,
+                        "y": 74.5
+                    },
+                    "uuid": "09a2b44d-91bd-468f-bbb8-82251c740535"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C118",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 74.5
+                    },
+                    "uuid": "d55cb916-681d-4f34-9644-5e5d842952af"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint Q102",
+                    "pos": {
+                        "x": 73.0,
+                        "y": 68.0
+                    },
+                    "uuid": "2a29aad0-95fd-4190-93eb-d6004f8c9e2c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint Q103",
+                    "pos": {
+                        "x": 82.0,
+                        "y": 68.0
+                    },
+                    "uuid": "d7cb11b1-7d65-45d6-83ac-9a58a6044e1a"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R113",
+                    "pos": {
+                        "x": 70.0,
+                        "y": 71.0
+                    },
+                    "uuid": "dd93f353-e4f6-463c-8987-cad66cdce5ee"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R114",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 71.0
+                    },
+                    "uuid": "e4ea22c0-a063-42ac-a70f-cae10cf17bea"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R126",
+                    "pos": {
+                        "x": 78.1,
+                        "y": 65.5
+                    },
+                    "uuid": "b28dd1f7-a193-48fa-b754-f9bb34c3a3fe"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R127",
+                    "pos": {
+                        "x": 70.0,
+                        "y": 67.0
+                    },
+                    "uuid": "c4e25565-7ccd-4bf1-aa37-c9032f5988c9"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R128",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 67.0
+                    },
+                    "uuid": "3f89055e-ed7f-4cd1-bc79-1b4871b23306"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U110",
+                    "pos": {
+                        "x": 73.0,
+                        "y": 72.0
+                    },
+                    "uuid": "bd5fdea9-0b6b-4544-8053-803eab294a68"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U111",
+                    "pos": {
+                        "x": 82.0,
+                        "y": 72.0
+                    },
+                    "uuid": "66de5e70-656a-4216-8bf6-a97faf12ad2c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U10",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 8.5
+                    },
+                    "uuid": "d9333c60-e5bf-479a-9901-872bd970443e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C44",
+                    "pos": {
+                        "x": 81.0,
+                        "y": 48.8
+                    },
+                    "uuid": "e7bb387f-30ca-47a0-bfef-da1e4d260527"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C45",
+                    "pos": {
+                        "x": 87.5,
+                        "y": 50.9
+                    },
+                    "uuid": "3502da31-424f-4a93-8f36-ae2cb73d1c50"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J10",
+                    "pos": {
+                        "x": 97.0,
+                        "y": 68.0
+                    },
+                    "uuid": "cee4c881-8db4-422d-b8b0-e06447965e72"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R96",
+                    "pos": {
+                        "x": 77.0,
+                        "y": 59.0
+                    },
+                    "uuid": "598536d7-7bf2-4818-8ea6-e87286809810"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R97",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 59.0
+                    },
+                    "uuid": "0bd18395-382e-4c2d-9d91-548f433f52f9"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R98",
+                    "pos": {
+                        "x": 85.0,
+                        "y": 62.0
+                    },
+                    "uuid": "5f551791-a349-4e86-b6a8-e7174fbe8770"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R99",
+                    "pos": {
+                        "x": 77.0,
+                        "y": 62.0
+                    },
+                    "uuid": "c2c79c38-3b38-4520-9697-d7a09e5bb1de"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R100",
+                    "pos": {
+                        "x": 81.0,
+                        "y": 65.0
+                    },
+                    "uuid": "f8fc3006-3276-4757-82df-b6e090d077d6"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U42",
+                    "pos": {
+                        "x": 81.0,
+                        "y": 53.0
+                    },
+                    "uuid": "5f3de203-ddf5-4eb3-b51a-eac8a50769d6"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C201",
+                    "pos": {
+                        "x": 87.5,
+                        "y": 15.0
+                    },
+                    "uuid": "9f415ddd-6cdf-4b36-aa27-802c790bf13b"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C202",
+                    "pos": {
+                        "x": 88.0,
+                        "y": 18.0
+                    },
+                    "uuid": "6cb3cccd-6a92-4d7b-a4a4-4cde0105969a"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R201",
+                    "pos": {
+                        "x": 87.5,
+                        "y": 12.0
+                    },
+                    "uuid": "17bc189c-d109-4ea4-b93f-6c61b338227b"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U201",
+                    "pos": {
+                        "x": 96.0,
+                        "y": 10.0
+                    },
+                    "uuid": "2b56cf8b-81f1-4bfb-95e8-3d29581b4c2e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C2",
+                    "pos": {
+                        "x": 19.0,
+                        "y": 40.5
+                    },
+                    "uuid": "ed3296ab-33a9-4a36-a67a-5e55e6bf3981"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C3",
+                    "pos": {
+                        "x": 14.5,
+                        "y": 39.5
+                    },
+                    "uuid": "8ed5f085-d05c-463b-9a0d-6c9f8b853cc2"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C4",
+                    "pos": {
+                        "x": 11.5,
+                        "y": 42.5
+                    },
+                    "uuid": "80bab107-7bca-4000-9cb8-ccf1d330321c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C5",
+                    "pos": {
+                        "x": 14.5,
+                        "y": 42.5
+                    },
+                    "uuid": "8f582697-e6d9-43bc-9ce6-f06b0cdbc2a3"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C6",
+                    "pos": {
+                        "x": 11.0,
+                        "y": 46.0
+                    },
+                    "uuid": "ec8ed8bd-acdb-492f-90a3-1ac0cdba81d9"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C9",
+                    "pos": {
+                        "x": 23.3,
+                        "y": 51.0
+                    },
+                    "uuid": "6823b4df-285c-4bbe-a3d1-6db553c851e9"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C10",
+                    "pos": {
+                        "x": 23.5,
+                        "y": 48.0
+                    },
+                    "uuid": "863edda7-5b42-4d7d-92f5-e90aa92b901f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C46",
+                    "pos": {
+                        "x": 16.0,
+                        "y": 41.0
+                    },
+                    "uuid": "d9b99140-7639-4228-9a24-d9406b53eeb9"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 76.0,
+                        "y": 12.0
+                    },
+                    "uuid": "0f8e1f22-cc72-447d-b822-32abb5904a4d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J13",
+                    "pos": {
+                        "x": 72.5,
+                        "y": 27.0
+                    },
+                    "uuid": "28cad6f6-c550-4a75-82d4-4060018ad56c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint JP6",
+                    "pos": {
+                        "x": 26.0,
+                        "y": 37.0
+                    },
+                    "uuid": "c054ba9e-6348-41ce-8c36-ec7af7b93557"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint L1",
+                    "pos": {
+                        "x": 23.5,
+                        "y": 42.5
+                    },
+                    "uuid": "15d55749-e4fe-443a-a962-cc52f0da5d42"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R4",
+                    "pos": {
+                        "x": 23.0,
+                        "y": 33.0
+                    },
+                    "uuid": "832eaabf-8aeb-4a40-9125-5f5341d031ea"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R6",
+                    "pos": {
+                        "x": 22.5,
+                        "y": 35.0
+                    },
+                    "uuid": "c4fd90c0-5af5-499f-a2e5-3d7b2bec709f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R9",
+                    "pos": {
+                        "x": 13.5,
+                        "y": 45.0
+                    },
+                    "uuid": "89027066-b3b6-48f4-b5cd-da00d160fe76"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R10",
+                    "pos": {
+                        "x": 13.5,
+                        "y": 35.0
+                    },
+                    "uuid": "77cfd06b-47db-4c7f-bcef-9a48075c0023"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R11",
+                    "pos": {
+                        "x": 13.5,
+                        "y": 37.0
+                    },
+                    "uuid": "3e2f4bbe-0a6d-48f3-9530-df6811047ca3"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R12",
+                    "pos": {
+                        "x": 34.0,
+                        "y": 18.0
+                    },
+                    "uuid": "2fce0e97-3141-4da7-9f4b-9a4a37ee0daa"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R13",
+                    "pos": {
+                        "x": 34.0,
+                        "y": 48.0
+                    },
+                    "uuid": "370e69a6-fee7-48e8-9e03-cc08712a9471"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R86",
+                    "pos": {
+                        "x": 29.5,
+                        "y": 39.0
+                    },
+                    "uuid": "a10ecc6e-9aeb-485c-81b9-588651d90432"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U1",
+                    "pos": {
+                        "x": 18.0,
+                        "y": 46.0
+                    },
+                    "uuid": "774143c3-9a72-4e65-908f-9614d5f6d7dc"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C15",
+                    "pos": {
+                        "x": 46.0,
+                        "y": 26.5
+                    },
+                    "uuid": "a591e90b-2271-4d2d-b2e1-88b85d46c701"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C16",
+                    "pos": {
+                        "x": 43.0,
+                        "y": 3.0
+                    },
+                    "uuid": "1d107ff1-04d8-449c-a545-f71d75d67d73"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C17",
+                    "pos": {
+                        "x": 47.0,
+                        "y": 3.0
+                    },
+                    "uuid": "bb164cb6-cc97-433b-a3c5-3bea9917ffe5"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J4",
+                    "pos": {
+                        "x": 71.5,
+                        "y": 42.5
+                    },
+                    "uuid": "3de320cf-bb17-485a-8a8f-f93050817c75"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J8",
+                    "pos": {
+                        "x": 72.5,
+                        "y": 53.0
+                    },
+                    "uuid": "78bc05e7-6f43-47b0-8ba5-9e8cb65df022"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R14",
+                    "pos": {
+                        "x": 48.0,
+                        "y": 27.0
+                    },
+                    "uuid": "a8f3f545-d85e-4f43-a32a-0c11d56d4318"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R15",
+                    "pos": {
+                        "x": 70.0,
+                        "y": 32.5
+                    },
+                    "uuid": "37975726-7981-4761-aa23-3f63de2c5a12"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U7",
+                    "pos": {
+                        "x": 59.0,
+                        "y": 6.75
+                    },
+                    "uuid": "d13a3d7c-23e3-4c86-8aaa-8a776ecc1330"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C7",
+                    "pos": {
+                        "x": 33.2,
+                        "y": 29.4
+                    },
+                    "uuid": "80d67b8c-d038-4459-adea-7deda72edd5f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C8",
+                    "pos": {
+                        "x": 33.5,
+                        "y": 35.0
+                    },
+                    "uuid": "9c1fbaa3-08bf-4f65-9cca-93b16bbc1f2d"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C22",
+                    "pos": {
+                        "x": 33.2,
+                        "y": 40.4
+                    },
+                    "uuid": "e268a66e-0194-4b75-b2cb-77ca47f34cd1"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C23",
+                    "pos": {
+                        "x": 33.5,
+                        "y": 46.0
+                    },
+                    "uuid": "cafc24dd-e64e-4439-83f1-3ca64084ad9c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C34",
+                    "pos": {
+                        "x": 42.75,
+                        "y": 38.0
+                    },
+                    "uuid": "6a6ff718-5f6c-41d9-85bd-5503329787a0"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint L2",
+                    "pos": {
+                        "x": 29.0,
+                        "y": 32.0
+                    },
+                    "uuid": "bc745f1a-b054-474f-8cae-fb3501075f85"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint L3",
+                    "pos": {
+                        "x": 29.0,
+                        "y": 43.0
+                    },
+                    "uuid": "a134e385-6254-4c4a-b533-eb1607caa253"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R5",
+                    "pos": {
+                        "x": 36.6,
+                        "y": 31.0
+                    },
+                    "uuid": "1232cf4b-0f9c-42e2-b0c5-0ac12c825c4c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R7",
+                    "pos": {
+                        "x": 36.6,
+                        "y": 33.0
+                    },
+                    "uuid": "0c35d7c2-7cce-41d2-8538-a10930b127af"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R72",
+                    "pos": {
+                        "x": 36.6,
+                        "y": 42.0
+                    },
+                    "uuid": "81b140b1-ebaf-403c-83a1-7352d1fd18a4"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R74",
+                    "pos": {
+                        "x": 36.6,
+                        "y": 44.0
+                    },
+                    "uuid": "6f11f3b1-9904-4f8d-b39a-a4a8f11e623c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R87",
+                    "pos": {
+                        "x": 40.0,
+                        "y": 41.5
+                    },
+                    "uuid": "34a29091-b0ca-4c1d-8240-11b3fd107726"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U2",
+                    "pos": {
+                        "x": 33.0,
+                        "y": 32.0
+                    },
+                    "uuid": "e68913b9-436f-46ca-a597-0235b9c54310"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U33",
+                    "pos": {
+                        "x": 33.0,
+                        "y": 43.0
+                    },
+                    "uuid": "bf6d24d2-e10c-4a81-aba5-19c97200a1e2"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U37",
+                    "pos": {
+                        "x": 40.0,
+                        "y": 38.0
+                    },
+                    "uuid": "807f2044-6671-4fe9-91d5-a11eddbbfe2e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C1",
+                    "pos": {
+                        "x": 46.5,
+                        "y": 51.4
+                    },
+                    "uuid": "1b1882ef-3c8e-43a8-9132-f1217267178e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C13",
+                    "pos": {
+                        "x": 49.3,
+                        "y": 52.2
+                    },
+                    "uuid": "18cef6df-a1a2-412f-beff-dd22a6fcacc8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C14",
+                    "pos": {
+                        "x": 30.0,
+                        "y": 53.0
+                    },
+                    "uuid": "5497436a-95b7-4039-842b-17cc14f96415"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C26",
+                    "pos": {
+                        "x": 24.5,
+                        "y": 58.5
+                    },
+                    "uuid": "8700a311-a12f-4599-a1f2-24e2f4027b88"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C39",
+                    "pos": {
+                        "x": 37.0,
+                        "y": 59.5
+                    },
+                    "uuid": "3e9d6d95-a890-4397-8e06-ae8ba442b84a"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C40",
+                    "pos": {
+                        "x": 38.0,
+                        "y": 47.175
+                    },
+                    "uuid": "614985a0-8806-40c2-9327-d46ed67ecaca"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D1",
+                    "pos": {
+                        "x": 28.0,
+                        "y": 68.5
+                    },
+                    "uuid": "0a8ef43c-609c-443a-a18f-fd10d600644e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J5",
+                    "pos": {
+                        "x": 34.0,
+                        "y": 63.5
+                    },
+                    "uuid": "3ab09900-8211-44bb-9ee1-f9fb2e70685c"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint J6",
+                    "pos": {
+                        "x": 29.5,
+                        "y": 75.08
+                    },
+                    "uuid": "b8cf166f-d7d4-4b24-955c-55a7c93dc6be"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R1",
+                    "pos": {
+                        "x": 49.0,
+                        "y": 59.5
+                    },
+                    "uuid": "0ed42d4a-13d9-4a60-969f-199beefeee37"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R3",
+                    "pos": {
+                        "x": 37.0,
+                        "y": 52.5
+                    },
+                    "uuid": "ff490bcf-8d7a-46d0-a1f6-28e8ef096680"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R16",
+                    "pos": {
+                        "x": 34.0,
+                        "y": 67.5
+                    },
+                    "uuid": "b373ac9a-926b-444c-ae7d-e2aa0512abfe"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R92",
+                    "pos": {
+                        "x": 36.0,
+                        "y": 56.0
+                    },
+                    "uuid": "e6c654bb-e56d-400b-afe5-9afc48b88ed7"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R93",
+                    "pos": {
+                        "x": 27.0,
+                        "y": 53.5
+                    },
+                    "uuid": "55898d15-93a0-4dd4-a5dc-9d402ac2fbea"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R94",
+                    "pos": {
+                        "x": 46.0,
+                        "y": 45.3
+                    },
+                    "uuid": "dfd4716a-0afb-42c2-b361-f380c1babccf"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U5",
+                    "pos": {
+                        "x": 42.0,
+                        "y": 56.0
+                    },
+                    "uuid": "c9493dfc-fa47-4809-b8ec-40e170b815fa"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U6",
+                    "pos": {
+                        "x": 30.0,
+                        "y": 58.0
+                    },
+                    "uuid": "984f9455-3aa1-4df9-b662-0447e63511c7"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint X1",
+                    "pos": {
+                        "x": 42.0,
+                        "y": 48.0
+                    },
+                    "uuid": "f91f83c8-62f6-4db2-9f68-5541c50c31cf"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C28",
+                    "pos": {
+                        "x": 94.0,
+                        "y": 43.5
+                    },
+                    "uuid": "0ee9adab-e2cf-44fe-95df-4ebd81c327b8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C29",
+                    "pos": {
+                        "x": 87.0,
+                        "y": 40.0
+                    },
+                    "uuid": "add18141-de7a-4f45-8b71-d21369cc93d9"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C30",
+                    "pos": {
+                        "x": 95.0,
+                        "y": 40.0
+                    },
+                    "uuid": "4df8bb54-2092-419e-a0cd-6c171f1943a1"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C31",
+                    "pos": {
+                        "x": 101.0,
+                        "y": 40.0
+                    },
+                    "uuid": "0c49b332-4374-46f0-9fd3-18e67c6e6652"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D9",
+                    "pos": {
+                        "x": 87.0,
+                        "y": 37.0
+                    },
+                    "uuid": "1445f194-df48-4c37-ae98-1a1becab8e40"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D10",
+                    "pos": {
+                        "x": 94.0,
+                        "y": 37.0
+                    },
+                    "uuid": "20fa3ad7-dfb7-4910-ad76-e547d1a5c927"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D12",
+                    "pos": {
+                        "x": 101.0,
+                        "y": 37.0
+                    },
+                    "uuid": "ef4989f1-b920-4bfb-a0bc-dc13eb08a668"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R71",
+                    "pos": {
+                        "x": 53.7,
+                        "y": 46.0
+                    },
+                    "uuid": "db2aa514-6376-43c6-9f19-6cd7433ad8f1"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U32",
+                    "pos": {
+                        "x": 54.0,
+                        "y": 50.0
+                    },
+                    "uuid": "18419419-fd55-418e-a388-6e26f2069384"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C24",
+                    "pos": {
+                        "x": 40.0,
+                        "y": 34.0
+                    },
+                    "uuid": "bdbd161b-2c8e-47fc-b073-4183592aabad"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C25",
+                    "pos": {
+                        "x": 44.0,
+                        "y": 35.5
+                    },
+                    "uuid": "4eca5721-f4b4-4326-aada-7679fb304bed"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C47",
+                    "pos": {
+                        "x": 46.6,
+                        "y": 36.5
+                    },
+                    "uuid": "6f527e39-1f04-4f04-84c6-aa61a21df850"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D3",
+                    "pos": {
+                        "x": 73.0,
+                        "y": 35.5
+                    },
+                    "uuid": "e802e02b-922d-43ca-adc9-5efb0ab5019f"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R30",
+                    "pos": {
+                        "x": 65.5,
+                        "y": 37.0
+                    },
+                    "uuid": "6c271590-4fac-4d88-9dd6-4425175e47df"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R31",
+                    "pos": {
+                        "x": 66.0,
+                        "y": 39.0
+                    },
+                    "uuid": "28d9d0bb-0f8a-47bd-9793-0536336ae612"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U35",
+                    "pos": {
+                        "x": 45.5,
+                        "y": 39.0
+                    },
+                    "uuid": "bb5ebff2-ccf9-4714-8062-8368f16b8d33"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C27",
+                    "pos": {
+                        "x": 57.5,
+                        "y": 50.0
+                    },
+                    "uuid": "876552d7-fc18-4651-b62a-6d715b47b34e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R22",
+                    "pos": {
+                        "x": 51.5,
+                        "y": 39.0
+                    },
+                    "uuid": "e73d1c02-dce8-4847-9882-6edb553b2ea4"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U41",
+                    "pos": {
+                        "x": 60.0,
+                        "y": 50.0
+                    },
+                    "uuid": "ec208db8-35b4-473e-8b10-b1a9c5c972f6"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C119",
+                    "pos": {
+                        "x": 83.0,
+                        "y": 23.0
+                    },
+                    "uuid": "47ee0c52-7e95-4b72-96a2-b894c2b25e87"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R129",
+                    "pos": {
+                        "x": 40.5,
+                        "y": 42.9
+                    },
+                    "uuid": "c4b7883f-1546-42b5-b5b5-ab51f19c5782"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R130",
+                    "pos": {
+                        "x": 40.5,
+                        "y": 44.2
+                    },
+                    "uuid": "e847ecc4-ca7e-43cb-8345-63aec0dce4c0"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Display_value' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U112",
+                    "pos": {
+                        "x": 80.0,
+                        "y": 23.0
+                    },
+                    "uuid": "0f1086a3-46a7-4baa-ae27-c39645484f7e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C203",
+                    "pos": {
+                        "x": 3.5,
+                        "y": 70.0
+                    },
+                    "uuid": "bd9a44d1-8ac2-404e-8438-5299cefea907"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C204",
+                    "pos": {
+                        "x": 7.5,
+                        "y": 67.0
+                    },
+                    "uuid": "725bce74-eea1-4378-8389-dae49a4f7b8b"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C205",
+                    "pos": {
+                        "x": 13.0,
+                        "y": 75.5
+                    },
+                    "uuid": "dd8872e9-f326-4404-9148-30edd52ab3d5"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C206",
+                    "pos": {
+                        "x": 14.0,
+                        "y": 67.0
+                    },
+                    "uuid": "bde3f921-405c-4369-a698-a7897fd244d8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C207",
+                    "pos": {
+                        "x": 11.0,
+                        "y": 63.0
+                    },
+                    "uuid": "24ed0f1a-34ae-4cab-b881-0624eae8ec30"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint C208",
+                    "pos": {
+                        "x": 6.0,
+                        "y": 76.0
+                    },
+                    "uuid": "c8283d73-6c4e-49db-aeaa-8a303fefbd38"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D201",
+                    "pos": {
+                        "x": 17.0,
+                        "y": 72.0
+                    },
+                    "uuid": "4264de1d-21de-4097-804e-aa695a76721e"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint D202",
+                    "pos": {
+                        "x": 22.5,
+                        "y": 66.0
+                    },
+                    "uuid": "4266707c-6e8a-4e17-afaa-9c8f2d1a96b4"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint F201",
+                    "pos": {
+                        "x": 18.0,
+                        "y": 78.0
+                    },
+                    "uuid": "949e0bd9-4c4a-4933-b1b7-1e43a04c51fb"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint L201",
+                    "pos": {
+                        "x": 5.0,
+                        "y": 61.5
+                    },
+                    "uuid": "9e2b9fa7-cca3-4fd9-94ea-80a967ed1193"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R202",
+                    "pos": {
+                        "x": 10.5,
+                        "y": 75.5
+                    },
+                    "uuid": "f59fb563-b336-43f8-8b31-170da15fcfb8"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R203",
+                    "pos": {
+                        "x": 10.0,
+                        "y": 77.3
+                    },
+                    "uuid": "fb891884-7878-456c-8116-1cde9df879e2"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint U202",
+                    "pos": {
+                        "x": 9.5,
+                        "y": 71.0
+                    },
+                    "uuid": "eafa4f39-7b7f-4b32-a018-bf9a8bc4fe2a"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R204",
+                    "pos": {
+                        "x": 8.0,
+                        "y": 35.0
+                    },
+                    "uuid": "7d44c352-2083-4758-b3b5-2557b96219ec"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint R205",
+                    "pos": {
+                        "x": 44.5,
+                        "y": 21.5
+                    },
+                    "uuid": "cd2872c4-64cf-408b-973a-9942b7b899d5"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        },
+        {
+            "description": "Missing symbol field 'Assembly' in footprint",
+            "items": [
+                {
+                    "description": "Footprint SW201",
+                    "pos": {
+                        "x": 85.5,
+                        "y": 2.4
+                    },
+                    "uuid": "aaf7f496-726b-40e2-a9e1-7346c651dc39"
+                }
+            ],
+            "severity": "warning",
+            "type": "footprint_symbol_field_mismatch"
+        }
+    ],
+    "source": "blackbox.kicad_pcb",
+    "unconnected_items": [],
+    "violations": [
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [+3V3] on F.Cu, length 0.1000 mm",
+                    "pos": {
+                        "x": 90.5,
+                        "y": 50.15
+                    },
+                    "uuid": "c53e0541-83ea-4e60-ab1a-49de765f0df8"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [+3V3] on B.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 17.65,
+                        "y": 29.65
+                    },
+                    "uuid": "1bac37bd-7287-4ee0-a472-bc8ed7377592"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [+3V3] on B.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 17.65,
+                        "y": 29.65
+                    },
+                    "uuid": "37e4e280-3469-448a-8bd6-32cd2a6b75a8"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Footprint 'R_0603_1608Metric' does not match copy in library 'Resistor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint R201",
+                    "pos": {
+                        "x": 87.5,
+                        "y": 12.0
+                    },
+                    "uuid": "17bc189c-d109-4ea4-b93f-6c61b338227b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'R_2512_6332Metric' does not match copy in library 'Resistor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint R204",
+                    "pos": {
+                        "x": 8.0,
+                        "y": 35.0
+                    },
+                    "uuid": "7d44c352-2083-4758-b3b5-2557b96219ec"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'R_0603_1608Metric' does not match copy in library 'Resistor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint R205",
+                    "pos": {
+                        "x": 44.5,
+                        "y": 21.5
+                    },
+                    "uuid": "cd2872c4-64cf-408b-973a-9942b7b899d5"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.95x4.9mm_Mask2.71x3.4mm_ThermalVias' does not match copy in library 'Package_SO'",
+            "items": [
+                {
+                    "description": "Footprint U202",
+                    "pos": {
+                        "x": 9.5,
+                        "y": 71.0
+                    },
+                    "uuid": "eafa4f39-7b7f-4b32-a018-bf9a8bc4fe2a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'R_0603_1608Metric' does not match copy in library 'Resistor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint R202",
+                    "pos": {
+                        "x": 10.5,
+                        "y": 75.5
+                    },
+                    "uuid": "f59fb563-b336-43f8-8b31-170da15fcfb8"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'R_0603_1608Metric' does not match copy in library 'Resistor_SMD'",
+            "items": [
+                {
+                    "description": "Footprint R203",
+                    "pos": {
+                        "x": 10.0,
+                        "y": 77.3
+                    },
+                    "uuid": "fb891884-7878-456c-8116-1cde9df879e2"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        }
+    ]
+}
