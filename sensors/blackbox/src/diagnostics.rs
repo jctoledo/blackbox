@@ -16,7 +16,7 @@ pub struct SensorRates {
     /// Expected IMU rate (Hz)
     pub imu_expected_hz: f32,
     /// EKF prediction steps per second in the latest reporting interval
-    pub ekf_prediction_hz: f32,
+    pub ekf_prediction_hz: Option<f32>,
     /// Actual GPS fix rate (Hz) - only counts valid position fixes
     pub gps_hz: f32,
     /// Expected GPS rate (Hz)
@@ -185,7 +185,6 @@ pub struct DiagnosticsSnapshot {
 pub struct DiagnosticsState {
     // Atomic counters for high-frequency updates
     imu_packet_count: AtomicU32,
-    ekf_prediction_count: AtomicU32,
     gps_fix_count: AtomicU32,
     loop_count: AtomicU32,
     zupt_count: AtomicU32,
@@ -243,7 +242,6 @@ impl DiagnosticsState {
     pub fn new() -> Self {
         Self {
             imu_packet_count: AtomicU32::new(0),
-            ekf_prediction_count: AtomicU32::new(0),
             gps_fix_count: AtomicU32::new(0),
             loop_count: AtomicU32::new(0),
             zupt_count: AtomicU32::new(0),
@@ -284,12 +282,6 @@ impl DiagnosticsState {
         self.imu_packet_count.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Record one EKF prediction step.
-    #[inline]
-    pub fn record_ekf_prediction(&self) {
-        self.ekf_prediction_count.fetch_add(1, Ordering::Relaxed);
-    }
-
     /// Record a valid GPS position fix (called only for RMC with valid
     /// position)
     #[inline]
@@ -316,7 +308,7 @@ impl DiagnosticsState {
     }
 
     /// Update sensor rates (call periodically, e.g., every second)
-    pub fn update_rates(&self, now_ms: u32) {
+    pub fn update_rates(&self, now_ms: u32, ekf_prediction_count: u32) {
         let last_ms = self.last_rate_check_ms.swap(now_ms, Ordering::SeqCst);
         let dt_ms = now_ms.saturating_sub(last_ms);
 
@@ -325,7 +317,6 @@ impl DiagnosticsState {
         }
 
         let imu_count = self.imu_packet_count.load(Ordering::Relaxed);
-        let ekf_prediction_count = self.ekf_prediction_count.load(Ordering::Relaxed);
         let gps_count = self.gps_fix_count.load(Ordering::Relaxed);
         let loop_count_now = self.loop_count.load(Ordering::Relaxed);
         let zupt_total = self.zupt_count.load(Ordering::Relaxed);
@@ -347,7 +338,7 @@ impl DiagnosticsState {
             inner.sensor_rates.loop_hz =
                 alpha * (loop_delta as f32 / dt_s) + (1.0 - alpha) * inner.sensor_rates.loop_hz;
 
-            inner.sensor_rates.ekf_prediction_hz = ekf_prediction_delta as f32 / dt_s;
+            inner.sensor_rates.ekf_prediction_hz = Some(ekf_prediction_delta as f32 / dt_s);
 
             // Calculate EKF predictions per GPS fix.
             if gps_delta > 0 {

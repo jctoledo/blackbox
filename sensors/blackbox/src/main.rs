@@ -653,7 +653,7 @@ fn main() {
 
             // Update diagnostics state
             let uptime_s = now_ms / 1000;
-            diagnostics.update_rates(now_ms);
+            diagnostics.update_rates(now_ms, estimator.ekf.prediction_count());
             diagnostics.update_system(free_heap, uptime_s, telem_count, fail_count);
 
             // EKF health: extract sigma from covariance diagonal
@@ -782,7 +782,6 @@ fn main() {
                         estimator.ekf.yaw(),
                     );
                     estimator.predict(ax_e, ay_e, heading_rate, dt);
-                    diagnostics.record_ekf_prediction();
 
                     // Update yaw from magnetometer
                     if imu_batch.is_some() {

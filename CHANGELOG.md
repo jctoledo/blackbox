@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.0.4-rc.23] - 2026-11-29
 
 ### Added
-- Diagnostics shows the actual EKF prediction rate in Hz for the last reporting interval, normally five seconds.
+- Diagnostics shows the actual EKF prediction rate in Hz for the last reporting interval, normally five seconds. It includes constant-velocity predictions when IMU input is unavailable.
 
 ### Fixed
 - EKF/GPS counts prediction steps per GPS fix. It previously used IMU packet counts, which can differ from the number of predictions.

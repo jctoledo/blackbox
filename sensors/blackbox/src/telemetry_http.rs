@@ -236,11 +236,15 @@ mod tests {
         for _ in 0..10 {
             diagnostics.record_imu_packet();
         }
-        for _ in 0..4 {
-            diagnostics.record_ekf_prediction();
+        let mut ekf = sensor_fusion::ekf::Ekf::new();
+        assert_eq!(diagnostics.snapshot().sensor_rates.ekf_prediction_hz, None);
+        for _ in 0..3 {
+            ekf.predict(0.0, 0.0, 0.0, 0.005);
         }
+        ekf.coast(0.25);
+        ekf.predict(f32::NAN, 0.0, 0.0, 0.005);
         diagnostics.record_gps_fix();
-        diagnostics.update_rates(2000);
+        diagnostics.update_rates(2000, ekf.prediction_count());
 
         let json: serde_json::Value =
             serde_json::from_str(&diagnostics_json(&diagnostics.snapshot())).unwrap();
@@ -248,8 +252,11 @@ mod tests {
         assert_eq!(rates["ekf_prediction_hz"], 2.0);
         assert!((rates["ekf_per_gps"].as_f64().unwrap() - 1.2).abs() < 0.000_001);
 
-        diagnostics.update_rates(4000);
-        assert_eq!(diagnostics.snapshot().sensor_rates.ekf_prediction_hz, 0.0);
+        diagnostics.update_rates(4000, ekf.prediction_count());
+        assert_eq!(
+            diagnostics.snapshot().sensor_rates.ekf_prediction_hz,
+            Some(0.0)
+        );
     }
 
     #[test]

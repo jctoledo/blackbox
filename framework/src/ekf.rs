@@ -93,6 +93,7 @@ pub struct Ekf {
     pub accepted_position: u32,
     pub accepted_velocity: u32,
     pub accepted_yaw: u32,
+    prediction_count: u32,
 
     // Issue 3: Innovation tracking for uncertainty estimation
     /// Sum of normalized innovation squared (NIS) for position updates
@@ -130,6 +131,7 @@ impl Ekf {
             accepted_position: 0,
             accepted_velocity: 0,
             accepted_yaw: 0,
+            prediction_count: 0,
             // Issue 3: Innovation tracking
             nis_position_sum: 0.0,
             nis_position_count: 0,
@@ -427,6 +429,11 @@ impl Ekf {
         (self.x[5], self.x[6])
     }
 
+    /// Number of completed predictions, including constant-velocity coasting.
+    pub fn prediction_count(&self) -> u32 {
+        self.prediction_count
+    }
+
     /// Integrate earth-frame velocity and acceleration without applying yaw twice.
     pub fn predict(&mut self, ax_earth: f32, ay_earth: f32, wz: f32, dt: f32) {
         if !dt.is_finite()
@@ -484,6 +491,7 @@ impl Ekf {
             self.set_axis_covariance(axis, covariance);
         }
         self.p[2] += self.config.q_gyro * dt * dt;
+        self.prediction_count = self.prediction_count.wrapping_add(1);
     }
 
     /// Advance a long missing-IMU interval with constant velocity. Do not hold a
