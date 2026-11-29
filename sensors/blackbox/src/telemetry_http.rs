@@ -15,6 +15,8 @@ pub struct TimingTelemetry {
     pub imu_age_ms: Option<u32>,
     pub gps_boot_id: Option<u32>,
     pub gps_event: Option<crate::gps_log::GpsEvent>,
+    /// Fresh filtered height above mean sea level in metres.
+    pub ekf_altitude_msl_m: Option<f32>,
 }
 
 /// serde_json encodes non-finite sensor values as null and escapes text fields.
@@ -103,6 +105,22 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&diagnostics_json(&d)).unwrap();
         assert_eq!(value["ekf"]["altitude_msl_m"], -2.5);
     }
+    #[test]
+    fn recording_telemetry_keeps_filtered_altitude_optional_and_signed() {
+        for altitude in [None, Some(0.0), Some(-2.5)] {
+            let timing = TimingTelemetry {
+                ekf_altitude_msl_m: altitude,
+                ..Default::default()
+            };
+            let json: serde_json::Value =
+                serde_json::from_str(&telemetry_json(1, "AA==", &timing, None)).unwrap();
+            assert_eq!(
+                json["timing"]["ekf_altitude_msl_m"],
+                serde_json::json!(altitude)
+            );
+        }
+    }
+
     #[test]
     fn imu_age_serializes_in_timing_metadata() {
         let status = TimingTelemetry {

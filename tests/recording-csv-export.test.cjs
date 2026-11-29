@@ -77,3 +77,19 @@ test('Runs refuses no attempts and more than 1000 attempts without downloading',
   await assert.rejects(c.exportSessionById(1,true,true),rows.length===1?/No rolling interval attempts/:/More than 1000 attempts/);assert.equal(downloads.length,0);db.close();
  }
 });
+test('Session CSV keeps raw and EKF altitude separate and leaves missing estimates blank',async()=>{
+ const fix=gps(0,18,{gpsElevationM:-3.25,gpsAltitudeFixUtcUs:1000000,gpsVerticalAccuracyM:1.5});
+ const db=await database([chunk(0,[
+  {t:1,gpsOk:1,gpsBootId:7,gpsSeq:1,gpsUtcUs:1000000,ekfAltitudeMslM:-2.5},
+  {t:2,ekfAltitudeMslM:0},{t:3,gpsElevationM:42},{t:4,ekfAltitudeMslM:null}
+ ]),chunk(1,[fix])]);
+ const {c,blobs}=context(db);
+ await c.exportSessionById(1);
+ const [header,...rows]=(await blobs[0].text()).trimEnd().split('\n').map(line=>line.split(','));
+ const raw=header.indexOf('gps_elevation_m'),filtered=header.indexOf('ekf_altitude_msl_m');
+ assert.ok(raw>=0&&filtered>raw);
+ assert.deepEqual(rows.map(row=>[row[raw],row[filtered]]),[['-3.25','-2.5'],['','0'],['42',''],['','']]);
+ await c.exportSessionById(1,true);
+ assert.ok(!(await blobs[1].text()).split('\n')[0].includes('ekf_altitude_msl_m'));
+ db.close();
+});

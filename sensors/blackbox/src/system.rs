@@ -476,9 +476,10 @@ impl TelemetryPublisher {
         sensors: &SensorManager,
         estimator: &StateEstimator,
         sensor_fusion: &crate::fusion::SensorFusion,
-        now_ms: u32,
+        now_us: u64,
         lap_timer_data: Option<(&sensor_fusion::LapTimer, u8, u32)>,
     ) -> Result<(), SystemError> {
+        let now_ms = (now_us / 1000) as u32;
         // Get accelerations for display
         // lon: GPS-derived when fresh (no vibration), otherwise blended with heavy
         // smoothing lat: centripetal (speed × yaw_rate) - instant, doesn't
@@ -589,6 +590,7 @@ impl TelemetryPublisher {
                 imu_age_ms: sensors.motion_evidence(now_ms).map(|e| e.age_ms),
                 gps_boot_id: None,
                 gps_event: None,
+                ekf_altitude_msl_m: estimator.ekf.altitude_msl(now_us),
             };
             http_state.update_telemetry(bytes, status);
             sent = true;

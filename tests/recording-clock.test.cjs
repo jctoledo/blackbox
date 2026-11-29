@@ -48,3 +48,15 @@ test('starting a new recording resets completed-save age and makes its first sam
  f.c.createRecordingSession=async()=>20;f.c.captureRecordingMetadata=async()=>{};await f.c.startRecording();
  assert.equal(vm.runInContext('rec',f.c),true);assert.equal(vm.runInContext('sessionId',f.c),20);assert.equal(f.c.recordingSaveAgeMs(),null);assert.equal(f.c.recordingSaveDue(),true);
 });
+test('recording captures filtered altitude directly from each telemetry sample',async()=>{
+ const f=fixture();
+ const raw={accepted:true,utc_us:0,altitude_msl_m:-3.25,altitude_fix_utc_us:0,vertical_accuracy_m:1.5};
+ for(const [index,height] of [-2.5,0,null,undefined].entries()){
+  f.clock(index*5100,4000000+index*5100);
+  f.c.timing={gps_event:raw,ekf_altitude_msl_m:height};
+  f.telemetry();await f.settle();
+ }
+ const rows=f.chunks.flatMap(chunk=>chunk.data);
+ assert.deepEqual(rows.map(row=>row.ekfAltitudeMslM),[-2.5,0,null,null]);
+ assert.ok(rows.every(row=>row.gpsElevationM===-3.25));
+});

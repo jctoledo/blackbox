@@ -1053,7 +1053,7 @@ fn main() {
                     &sensors,
                     &estimator,
                     &sensor_fusion,
-                    now_ms,
+                    gps_now_us,
                     Some((&lap_timer, pending_lap_flags, lap_revision)),
                 )
                 .ok();
