@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-29T14:26:14",
+    "date": "2026-11-29T14:58:01",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -2855,6 +2855,21 @@
             "type": "lib_footprint_mismatch"
         },
         {
+            "description": "Footprint 'U1_Texas_RTW_WQFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm_ThermalVias' does not match copy in library 'Blackbox'",
+            "items": [
+                {
+                    "description": "Footprint U1",
+                    "pos": {
+                        "x": 18.0,
+                        "y": 46.0
+                    },
+                    "uuid": "774143c3-9a72-4e65-908f-9614d5f6d7dc"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
             "description": "Footprint 'R_2512_6332Metric' does not match copy in library 'Resistor_SMD'",
             "items": [
                 {
@@ -2894,6 +2909,21 @@
                         "y": 71.0
                     },
                     "uuid": "eafa4f39-7b7f-4b32-a018-bf9a8bc4fe2a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "Footprint 'U41_TDFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.2mm' does not match copy in library 'Blackbox'",
+            "items": [
+                {
+                    "description": "Footprint U41",
+                    "pos": {
+                        "x": 60.0,
+                        "y": 50.0
+                    },
+                    "uuid": "ec208db8-35b4-473e-8b10-b1a9c5c972f6"
                 }
             ],
             "severity": "warning",

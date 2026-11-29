@@ -51,7 +51,7 @@
 (text "BATTERY FUEL GAUGE" (at 12.7 15.24 0) (effects (font (size 2.3 2.3)) (justify left top)) (uuid 51a6338e-d7f7-5f10-839b-b00f81764326))
 (text "Circuit detail; interfaces connect through the wired system overview" (at 12.7 20.32 0) (effects (font (size 1.25 1.25)) (justify left top)) (uuid 2dc921f3-d999-53ad-989f-6500b1158a0b))
 (text "MAX17048 monitors BAT+. Final protected 18650 assembly and battery qualification remain open." (at 12.7 25.4 0) (effects (font (size 0.95 0.95)) (justify left top)) (uuid 0d9190c6-f05b-5041-a60e-a10e9cefbef0))
-(symbol (lib_id "Blackbox:R22") (at 76.2 57.15 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 5c803ad6-2592-5e59-be1b-f35c752b23cb)
+(symbol (lib_id "Blackbox:R22") (at 76.2 57.15 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 5c803ad6-2592-5e59-be1b-f35c752b23cb)
 (property "Reference" "R22" (at 78.74 55.245 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "10k" (at 78.74 59.055 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "10k" (at 78.74 59.055 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -63,7 +63,7 @@
 (property "Assembly" "BATTERY" (at 76.2 57.15 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:C27") (at 98.425 82.55 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 47dde451-3cff-58d1-97c5-8b355954cafb)
+(symbol (lib_id "Blackbox:C27") (at 98.425 82.55 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 47dde451-3cff-58d1-97c5-8b355954cafb)
 (property "Reference" "C27" (at 100.965 80.645 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "100n / 50V X7R" (at 100.965 84.455 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "100n" (at 100.965 84.455 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -75,7 +75,7 @@
 (property "Assembly" "BATTERY" (at 98.425 82.55 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:U41") (at 57.15 76.2 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid f05a62e6-ffea-5719-80cd-dda5187dc414)
+(symbol (lib_id "Blackbox:U41") (at 57.15 76.2 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid f05a62e6-ffea-5719-80cd-dda5187dc414)
 (property "Reference" "U41" (at 57.15 74.93 0) (effects (font (size 1.1 1.1))))
 (property "Value" "MAX17048G+T10" (at 57.15 78.105 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "MAX17048\nG+T10" (at 57.15 78.105 0) (effects (font (size 1.0 1.0))))

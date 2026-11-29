@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <export version="E">
   <design>
-    <source>/tmp/blackbox-r8-work/project/blackbox.kicad_sch</source>
-    <date>2026-11-29T14:20:08</date>
+    <source>/private/tmp/blackbox-usb-primary/repo/hardware/kicad/blackbox/r8/project/blackbox.kicad_sch</source>
+    <date>2026-11-29T14:56:52</date>
     <tool>Eeschema 10.0.8</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
-        <title>Blackbox R8</title>
+        <title>Blackbox R8 USB-C</title>
         <company>Blackbox / Blackbox</company>
         <rev>R8 prototype</rev>
         <date>2026-11-29</date>
@@ -773,6 +773,7 @@
       <property name="Review_note" value=""/>
       <property name="Sheetname" value="USB input"/>
       <property name="Sheetfile" value="usb_input.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/USB input/" tstamps="/0396945d-f7a2-50a3-96d8-0c3003b2f54d/"/>
       <tstamps>32e9bce8-caee-5c7f-a505-cca672577d53</tstamps>
       <units>
@@ -2551,6 +2552,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>671c88ab-252e-5a62-b08d-ad77e309b08b</tstamps>
       <units>
@@ -2579,6 +2581,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>0b5bb334-5371-5f09-809b-d6075ed2886c</tstamps>
       <units>
@@ -2633,6 +2636,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>99b2aff6-22f8-5737-8e64-bf7008fbb219</tstamps>
       <units>
@@ -2687,6 +2691,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>45b689da-8397-5404-b6af-3ee9569598f7</tstamps>
       <units>
@@ -2741,6 +2746,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>bc97dd9d-9f42-5e09-a4ab-8bb600ca7241</tstamps>
       <units>
@@ -2769,6 +2775,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>70dbed4a-a7e8-543f-bc34-846edd14abca</tstamps>
       <units>
@@ -2797,6 +2804,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>88a0f78b-c9c9-555e-a6ea-2d1837fa6946</tstamps>
       <units>
@@ -2825,6 +2833,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>a9d421f9-8128-5ff7-8654-51f56e884072</tstamps>
       <units>
@@ -2853,6 +2862,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>c9cf24c1-5df8-548d-acb8-442257e26f20</tstamps>
       <units>
@@ -2881,6 +2891,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>cf23f6d2-5068-5eb6-8c9f-3d349ad59938</tstamps>
       <units>
@@ -2909,6 +2920,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>b5c1ca02-96aa-5b93-b65c-ace7d73f6c51</tstamps>
       <units>
@@ -2937,6 +2949,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>b495201d-e247-5e55-9aff-07b4fde1c3b5</tstamps>
       <units>
@@ -2965,6 +2978,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>44bfbefe-5c84-580a-8a4e-63666dc3cdab</tstamps>
       <units>
@@ -2993,6 +3007,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>3b2dc883-7200-5188-ae7a-fd5f5ea061d2</tstamps>
       <units>
@@ -3077,6 +3092,7 @@ T774PWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>0650acb2-6e39-5a4f-ad10-5f95cc7c340a</tstamps>
       <units>
@@ -3106,6 +3122,7 @@ TWR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Charger / battery"/>
       <property name="Sheetfile" value="usb_charger.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Charger / battery/" tstamps="/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/"/>
       <tstamps>cb2813d4-113c-5e7f-a5e8-d2d7dcd4c1e6</tstamps>
       <units>
@@ -4010,20 +4027,20 @@ T1G</field>
       </units>
     </comp>
     <comp ref="J6">
-      <value>Molex 430450400 CAN / optional 12V</value>
+      <value>Molex 430450400 CAN</value>
       <footprint>Blackbox:J6_Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal</footprint>
       <fields>
         <field name="Display_value">430450400
 / CAN +
 12V</field>
-        <field name="Review_note">VIN_EXT is regulated 5-12V bench supply only until automotive protection is redesigned.</field>
+        <field name="Review_note">USB-only assembly. Leave J6 pin 3 unconnected.</field>
         <field name="Footprint">Blackbox:J6_Molex_Micro-Fit_3.0_43045-0400_2x02_P3.00mm_Horizontal</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="Blackbox" part="J6" description=""/>
       <property name="Display_value" value="430450400&#xA;/ CAN +&#xA;12V"/>
-      <property name="Review_note" value="VIN_EXT is regulated 5-12V bench supply only until automotive protection is redesigned."/>
+      <property name="Review_note" value="USB-only assembly. Leave J6 pin 3 unconnected."/>
       <property name="Sheetname" value="CAN FD"/>
       <property name="Sheetfile" value="usb_can.kicad_sch"/>
       <sheetpath names="/CAN FD/" tstamps="/b289e00f-8d2e-5588-9a54-828bb246bc71/"/>
@@ -4756,6 +4773,7 @@ TR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Fuel gauge"/>
       <property name="Sheetfile" value="usb_fuel.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Fuel gauge/" tstamps="/aa4a6e38-424e-5e3d-95c4-e253468cac22/"/>
       <tstamps>47dde451-3cff-58d1-97c5-8b355954cafb</tstamps>
       <units>
@@ -4784,6 +4802,7 @@ TR</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Fuel gauge"/>
       <property name="Sheetfile" value="usb_fuel.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Fuel gauge/" tstamps="/aa4a6e38-424e-5e3d-95c4-e253468cac22/"/>
       <tstamps>5c803ad6-2592-5e59-be1b-f35c752b23cb</tstamps>
       <units>
@@ -4813,6 +4832,7 @@ G+T10</field>
       <property name="Assembly" value="BATTERY"/>
       <property name="Sheetname" value="Fuel gauge"/>
       <property name="Sheetfile" value="usb_fuel.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Fuel gauge/" tstamps="/aa4a6e38-424e-5e3d-95c4-e253468cac22/"/>
       <tstamps>f05a62e6-ffea-5719-80cd-dda5187dc414</tstamps>
       <units>
@@ -4952,6 +4972,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>64ffb175-d40a-44ef-a5f1-5960c04e5c43</tstamps>
       <units>
@@ -4976,6 +4997,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>2f922c91-cfcc-4f50-933b-e40a37db6817</tstamps>
       <units>
@@ -5000,6 +5022,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>47e7995a-23f9-4a26-827a-70baba090e06</tstamps>
       <units>
@@ -5024,6 +5047,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>d70331a5-16e1-42c3-bd36-8d72444f0704</tstamps>
       <units>
@@ -5048,6 +5072,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>a019eecb-f910-446e-a93d-25b500286998</tstamps>
       <units>
@@ -5072,6 +5097,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>146e8705-97c1-48cd-b9b1-3e0406bb00fc</tstamps>
       <units>
@@ -5096,6 +5122,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>4e0322a8-09ff-46ae-b4f4-fe6ad4975cf8</tstamps>
       <units>
@@ -5120,6 +5147,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>859521c8-b23b-44fc-8426-3cb263accf52</tstamps>
       <units>
@@ -5144,6 +5172,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>f222c232-26ee-4487-b7a3-83fbb627a383</tstamps>
       <units>
@@ -5168,6 +5197,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>09ac94a8-0233-4446-aca7-0f1bbc89bbee</tstamps>
       <units>
@@ -5192,6 +5222,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>6e2ccd57-c0a2-42b3-b026-95742f87cfd6</tstamps>
       <units>
@@ -5216,6 +5247,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>bdc8b7a3-8667-413f-9512-0ba8eaa398ae</tstamps>
       <units>
@@ -5240,6 +5272,7 @@ G17DBVR</field>
       <property name="Assembly" value="CAR_INPUT"/>
       <property name="Sheetname" value="Optional vehicle input"/>
       <property name="Sheetfile" value="r6_car.kicad_sch"/>
+      <property name="dnp"/>
       <sheetpath names="/Optional vehicle input/" tstamps="/a3143309-02c2-5ab5-94cb-dd9fb48f7443/"/>
       <tstamps>570c4b23-2f2e-4e2d-a9d5-8ba6fef7c0a5</tstamps>
       <units>
@@ -6789,7 +6822,7 @@ G17DBVR</field>
     <libpart lib="Blackbox" part="J6">
       <fields>
         <field name="Reference">J6</field>
-        <field name="Value">Molex 430450400 CAN / optional 12V</field>
+        <field name="Value">Molex 430450400 CAN</field>
         <field name="Footprint"/>
         <field name="Datasheet"/>
         <field name="Description"/>

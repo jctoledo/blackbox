@@ -78,6 +78,8 @@ Read [How Blackbox works](docs/ENGINEERING.md) for the complete measurement stor
 
 ## Hardware
 
+The primary custom PCB is the [Blackbox R8 USB-C prototype](hardware/kicad/blackbox/r8/README.md), with LoRa, eMMC, and USB-C for power and flashing.
+
 ### Required components
 
 | Component | Role / compatibility |
