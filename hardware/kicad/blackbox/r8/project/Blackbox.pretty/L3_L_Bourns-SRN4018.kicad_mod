@@ -1,0 +1,252 @@
+(footprint "L3_L_Bourns-SRN4018"
+	(version 20241229)
+	(generator "pcbnew")
+	(generator_version "9.0")
+	(layer "F.Cu")
+	(descr "Bourns SRN4018 series SMD inductor, https://www.bourns.com/docs/Product-Datasheets/SRN4018.pdf")
+	(tags "Bourns SRN4018 SMD inductor")
+	(property "Reference" "L3"
+		(at 0 3.1 0)
+		(layer "F.SilkS")
+		(uuid "ce2570a4-3347-4edd-bfca-1a128e3f8726")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "1uH"
+		(at 0 -3.1 0)
+		(layer "F.Fab")
+		(uuid "71210dca-b0d9-40e5-bb93-4ac212a477a5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "31cdc23e-0465-4d22-a9ff-0f070e66eb1e")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(unlocked yes)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "25a07fd7-9e79-402a-b74a-9e62279dd84f")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(fp_line
+		(start -2.385 -2.11)
+		(end -2.385 -1.085)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4c078531-4fc7-4f41-b6c9-2c42a3dc74c1")
+	)
+	(fp_line
+		(start -2.385 -2.11)
+		(end -1.36 -2.11)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "816aac97-33ee-4891-ad6b-f6b700e11fbc")
+	)
+	(fp_line
+		(start -2.385 2.11)
+		(end -2.385 1.085)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4d51d01d-471b-4115-8795-3212831b9fdd")
+	)
+	(fp_line
+		(start -2.385 2.11)
+		(end -1.36 2.11)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4337560f-c875-400d-8581-bf7658500fe9")
+	)
+	(fp_line
+		(start 2.385 -2.11)
+		(end 1.36 -2.11)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "a4ec50fc-df72-48b8-af3a-d562b3bfc704")
+	)
+	(fp_line
+		(start 2.385 -2.11)
+		(end 2.385 -1.085)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "0a928e0f-2b50-4cdf-ae2e-2ea5126dddaf")
+	)
+	(fp_line
+		(start 2.385 2.11)
+		(end 1.36 2.11)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "deafef6e-a66d-4a92-b300-c0eb4f576b23")
+	)
+	(fp_line
+		(start 2.385 2.11)
+		(end 2.385 1.085)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "7be307a4-ad1c-4c2a-b9eb-a95741cd3a25")
+	)
+	(fp_line
+		(start -2.53 -2.25)
+		(end -2.53 2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "e6367b37-feb5-4b87-8478-e7b260b72720")
+	)
+	(fp_line
+		(start -2.53 -2.25)
+		(end 2.53 -2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "7534b7e9-343d-466e-8d6b-d48565250376")
+	)
+	(fp_line
+		(start -2.53 2.25)
+		(end 2.53 2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "0941c099-8e8c-495b-8020-87ace9f67eaa")
+	)
+	(fp_line
+		(start 2.53 -2.25)
+		(end 2.53 2.25)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "bd5e01a4-8b4f-4655-a68d-9f6cff731c7a")
+	)
+	(fp_line
+		(start -2 -2)
+		(end -2 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "84886121-0d06-4859-9fc4-4594791319d4")
+	)
+	(fp_line
+		(start -2 -2)
+		(end 2 -2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "7973ec0a-6e95-42ca-ae40-e6c8b817930f")
+	)
+	(fp_line
+		(start 2 -2)
+		(end 2 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "513973d2-022b-434b-ac7d-d4add7e7aeab")
+	)
+	(fp_line
+		(start 2 2)
+		(end -2 2)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "b94afcfd-52bf-4a3d-948b-11529a693340")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "9900c0c6-9149-4db5-b022-03d0d1f7c6d5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" smd rect
+		(at -1.525 0)
+		(size 1.5 3.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "74e064bf-dfee-4ddb-b7bb-97ec326367cf")
+	)
+	(pad "2" smd rect
+		(at 1.525 0)
+		(size 1.5 3.6)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "71f11e44-c4b7-41ab-afd9-3ac6ac647438")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/3dmodels/664d005edd26f38c-L_Bourns-SRN4018.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

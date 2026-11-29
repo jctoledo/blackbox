@@ -1,0 +1,1 @@
+(sym_lib_table (version 7) (lib (name "Blackbox") (type "KiCad") (uri "${KIPRJMOD}/Blackbox.kicad_sym") (options "") (descr "Current wired review symbols")))

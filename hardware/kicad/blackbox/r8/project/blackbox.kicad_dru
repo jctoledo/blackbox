@@ -1,0 +1,9 @@
+(version 1)
+# USB4105 B4 recommended land pattern: 0.65 mm locating holes, nominal
+# hole-to-ground-land distance measured by KiCad 0.1944 mm. Retain the
+# manufacturer's geometry. Fabricator must accept 0.18 mm NPTH-to-copper
+# design clearance with its actual drilling/registration tolerance.
+# This exception applies ONLY between pads inside J1, not nearby routing.
+(rule "USB4105 internal locating-hole clearance - fab qualification required"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.memberOfFootprint('J1') && B.memberOfFootprint('J1') && (A.Pad_Type == 'NPTH, mechanical' || B.Pad_Type == 'NPTH, mechanical')")
+  (constraint hole_clearance (min 0.18mm)))

@@ -1,0 +1,8 @@
+(fp_lib_table (version 7)
+(lib (name "Blackbox") (type "KiCad") (uri "${KIPRJMOD}/Blackbox.pretty") (options "") (descr "Vendored review footprints"))
+(lib (name "Capacitor_SMD") (type "KiCad") (uri "${KIPRJMOD}/Capacitor_SMD.pretty") (options "") (descr "Vendored review footprints"))
+(lib (name "ModuleStudies") (type "KiCad") (uri "${KIPRJMOD}/ModuleStudies.pretty") (options "") (descr "Vendored review footprints"))
+(lib (name "USBStudy") (type "KiCad") (uri "${KIPRJMOD}/USBStudy.pretty") (options "") (descr "Vendored review footprints"))
+(lib (name "Battery") (type "KiCad") (uri "${KIPRJMOD}/Battery.pretty") (options "") (descr "Vendored review footprints"))
+(lib (name "R6") (type "KiCad") (uri "${KIPRJMOD}/R6.pretty") (options "") (descr "R6 footprints"))
+)
