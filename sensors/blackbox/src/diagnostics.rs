@@ -15,6 +15,8 @@ pub struct SensorRates {
     pub imu_hz: f32,
     /// Expected IMU rate (Hz)
     pub imu_expected_hz: f32,
+    /// EKF prediction steps per second in the latest reporting interval
+    pub ekf_prediction_hz: Option<f32>,
     /// Actual GPS fix rate (Hz) - only counts valid position fixes
     pub gps_hz: f32,
     /// Expected GPS rate (Hz)
@@ -205,6 +207,7 @@ struct DiagnosticsInner {
     fusion: FusionDiagnostics,
     // For rate calculation (last known counts)
     last_imu_count: u32,
+    last_ekf_prediction_count: u32,
     last_gps_count: u32,
     last_loop_count: u32,
     last_zupt_count: u32,
@@ -305,7 +308,7 @@ impl DiagnosticsState {
     }
 
     /// Update sensor rates (call periodically, e.g., every second)
-    pub fn update_rates(&self, now_ms: u32) {
+    pub fn update_rates(&self, now_ms: u32, ekf_prediction_count: u32) {
         let last_ms = self.last_rate_check_ms.swap(now_ms, Ordering::SeqCst);
         let dt_ms = now_ms.saturating_sub(last_ms);
 
@@ -321,6 +324,8 @@ impl DiagnosticsState {
         if let Ok(mut inner) = self.inner.lock() {
             let dt_s = dt_ms as f32 / 1000.0;
             let imu_delta = imu_count.saturating_sub(inner.last_imu_count);
+            let ekf_prediction_delta =
+                ekf_prediction_count.wrapping_sub(inner.last_ekf_prediction_count);
             let gps_delta = gps_count.saturating_sub(inner.last_gps_count);
             let loop_delta = loop_count_now.saturating_sub(inner.last_loop_count);
 
@@ -333,9 +338,11 @@ impl DiagnosticsState {
             inner.sensor_rates.loop_hz =
                 alpha * (loop_delta as f32 / dt_s) + (1.0 - alpha) * inner.sensor_rates.loop_hz;
 
-            // Calculate EKF predictions per GPS fix (IMU packets = EKF predictions)
+            inner.sensor_rates.ekf_prediction_hz = Some(ekf_prediction_delta as f32 / dt_s);
+
+            // Calculate EKF predictions per GPS fix.
             if gps_delta > 0 {
-                let predictions_per_fix = imu_delta as f32 / gps_delta as f32;
+                let predictions_per_fix = ekf_prediction_delta as f32 / gps_delta as f32;
                 inner.sensor_rates.ekf_predictions_per_gps = alpha * predictions_per_fix
                     + (1.0 - alpha) * inner.sensor_rates.ekf_predictions_per_gps;
             }
@@ -347,6 +354,7 @@ impl DiagnosticsState {
                 alpha * zupt_per_min + (1.0 - alpha) * inner.sensor_rates.zupt_per_min;
 
             inner.last_imu_count = imu_count;
+            inner.last_ekf_prediction_count = ekf_prediction_count;
             inner.last_gps_count = gps_count;
             inner.last_loop_count = loop_count_now;
             inner.last_zupt_count = zupt_total;
