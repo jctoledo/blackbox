@@ -6,9 +6,9 @@ Recordings and tracks live in the browser that captured them, on the Blackbox or
 
 Park and stop session and route recording. Open **Saved data**, choose the contents, then prepare the backup. A selected track may stay selected; a device connection is not required.
 
-Save each numbered part when prompted. Keep every part and the final manifest together, preferably in a folder named for the drive. The manifest is offered last, after Blackbox has checked that the source data stayed consistent. Without it, the exported set is incomplete. Each file is limited to 8 MiB; one long recording stays one recording across those files.
+Save each numbered part when prompted. Keep every part and the final manifest together, preferably in a folder named for the drive. The manifest is offered last, after Blackbox has checked that the source data stayed consistent. Without it, the exported set is incomplete. Each file can hold up to 8 MiB. A long recording can span several parts and still restore as a single recording.
 
-A download request does **not** confirm that Files or Downloads saved the file. Check that all the files arrived and copy the complete set outside the browser, ideally to another device or your own backup storage. Blackbox does not automatically upload, encrypt or delete your data. These files contain location history.
+After each download, check Files or Downloads to make sure the file arrived. Copy the complete set outside the browser, ideally to another device or your backup storage. Blackbox does not automatically upload, encrypt or delete your data. These files contain location history.
 
 You can cancel without changing your recordings or tracks. Without the final manifest, files downloaded before cancellation are an incomplete set; restart the export and keep only a complete set with its matching manifest. If source data changes during export, Blackbox refuses to finish the manifest. Stop timing/editing in other tabs and restart. Do not combine files from different attempts.
 
@@ -42,7 +42,7 @@ The older single-file restore keeps its retry plan only in the open tab. If it p
 
 ## Check recovery before you rely on it
 
-On a destination browser, restore a test copy and compare recording/GPS row counts, recording details, track names, reference traces and lap history. Reload and check the stopped or interrupted Drive context and recalculated Summary. A backup is useful only when you can recover it.
+On a destination browser, restore a test copy and compare recording/GPS row counts, recording details, track names, reference traces and lap history. Reload and check the stopped or interrupted Drive context and recalculated Summary.
 
 Actual Android and iPhone acceptance is tracked in [#153](https://github.com/jctoledo/blackbox/issues/153): downloading several files, selecting the complete set, quota handling, cancellation, and reloading during a restore. See the [phone acceptance checklist](HARDWARE_VALIDATION.md#drive-recording-and-backup-acceptance-on-both-phones). Synthetic tests on lat establish software behavior, not phone memory capacity or protection from a device failure before files have been saved externally.
 
@@ -50,9 +50,9 @@ CRC checksums detect accidental corruption; they do not authenticate the author 
 
 ## Loading the Saved data panel
 
-Saved data shows a loading message while it reads retained recordings and tracks. Each panel refresh replays recording evidence once, reusing that snapshot for sizes, recording rows and per-recording backup choices. Large recordings still take time to read; the summary processes one chunk at a time.
+Saved data shows a loading message while it reads retained recordings and tracks. Each refresh reads the saved recordings once, then uses that snapshot for the size estimates, recording list and backup options. Large recordings still take time to read; the summary processes one chunk at a time.
 
-If that read fails, the panel removes old action rows and offers **Retry loading saved data**. Existing recordings and tracks are unchanged. A failed panel read does not mean the data was deleted. Backup and restore retain their own status and recovery controls.
+If that read fails, the panel removes old action rows and offers **Retry loading saved data**. Existing recordings and tracks are unchanged. Backup and restore retain their own status and recovery controls.
 
 ![Synthetic read-failure preview with Retry immediately below the Saved data heading](assets/saved-data-retry-v1.jpg)
 

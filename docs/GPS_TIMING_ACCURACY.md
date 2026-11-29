@@ -1,6 +1,6 @@
 # How accurate is a DIY GPS lap timer?
 
-A GPS lap timer can display thousandths of a second without measuring crossings to that accuracy. Blackbox stores interpolated crossing times in milliseconds; its real-world timing error has not yet been measured against an independent reference. This guide explains what determines that error and what evidence would make an accuracy claim useful.
+Blackbox stores interpolated crossing times in milliseconds. Its real-world timing error still needs to be measured against an independent reference. The examples below show how sampling, GPS position error and the crossing angle affect a lap time.
 
 [Try the instrument](https://jctoledo.github.io/blackbox/demo.html?v=0.0.4-rc.13) · [Build a GPS lap timer](DIY_GPS_LAP_TIMER.md) · [Detailed maths and rate budgets](MATHS_AND_RATES.md)
 

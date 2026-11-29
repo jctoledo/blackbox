@@ -1,8 +1,8 @@
 # Saved drive summary: speed, sustained forces and gaps
 
-The live dashboard's **PAGE MAX**, **Page time** and **Peaks** belong to the current page, not a recording. Peaks visibly labels its 0.5-second averages and page scope. Starting a new recording does not reset these page measurements. The saved-recording Summary below instead derives its values from that one recording's retained samples.
+The live dashboard tracks **PAGE MAX**, **Page time** and **Peaks** from the moment you open the page. Peaks labels its 0.5-second averages and shows that they cover the current page. Starting a recording leaves those values in place.
 
-Open **Saved data** while parked and expand **Summary · saved samples** on a recording. It shows that recording’s maximum qualified speed estimate and strongest half-second acceleration, braking, left and right force estimates. An ordinary drive is enough to populate useful observations; no performance maneuvers are required.
+Open **Saved data** while parked and expand **Summary · saved samples** on a recording. It shows that recording’s maximum qualified speed estimate and strongest half-second acceleration, braking, left and right force estimates. An ordinary drive is enough to collect these measurements.
 
 These values belong to the saved recording. They are separate from the live page-session MAX and Peaks, which reset when the page reloads or you choose Reset speed / force stats. Opening another drive does not transfer its results into an earlier recording.
 
@@ -27,11 +27,11 @@ A gap over 250 ms, a reboot, backwards device time, invalid force evidence or mi
 
 The summary streams committed chunks in session/chunk order. It does not include the current tab’s unsaved tail. Saved data states how many samples are pending; save the recording before relying on a completed summary. If storage fails, keep the tab open and export a backup containing the recoverable tail. After that raw data is successfully restored as copies, it can contribute to the restored recording’s summary.
 
-No full recording is held in memory for this calculation: each recording keeps a bounded half-second window and aggregate counts while chunks pass through. Summaries are calculated when saved data or details export is requested, not on every telemetry update. They are derived views, not replacements for raw recordings.
+The calculation reads one chunk at a time and keeps only a bounded half-second window and running totals in memory. Blackbox computes the summary when you open Saved data or export details. Use the raw recording if you need to examine individual samples.
 
 ## Quality and provenance
 
-The disclosure reports saved sample counts, speed/force qualification, complete windows, exclusions, device gaps, duplicate times, clock reversals and reboot boundaries. These counts describe retained evidence; they do not infer missing observations or establish an accuracy percentage. Missing data stays unavailable. A known zero remains distinct from no result.
+The disclosure reports saved sample counts, speed/force qualification, complete windows, exclusions, device gaps, duplicate times, clock reversals and reboot boundaries. These counts cover saved samples and gaps. They cannot establish an accuracy percentage. Missing data stays unavailable. A known zero remains distinct from no result.
 
 Synthetic, real-labelled and unknown sample counts remain separate. Any synthetic ordinary sample remains visible in provenance, even when it was only a window endpoint or did not qualify. A zero synthetic count does not independently certify that the source is real or physically accurate. The public demo remains explicitly synthetic.
 

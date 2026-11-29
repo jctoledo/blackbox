@@ -1,6 +1,6 @@
 # Build a Blackbox
 
-The current build combines an ESP32-C3, a WT901 UART IMU, a supported u-blox GPS receiver and a status LED. Start on the bench, establish reliable sensor data, then mount it in the car. The firmware image and actual board wiring must agree.
+The current build combines an ESP32-C3, a WT901 UART IMU, a supported u-blox GPS receiver and a status LED. Check that the sensors deliver fresh data on the bench before mounting the device in the car. The firmware image and actual board wiring must agree.
 
 [How the measurements work](ENGINEERING.md) · [Hardware acceptance checklist](HARDWARE_VALIDATION.md) · [Project hardware and wiring](https://github.com/jctoledo/blackbox#hardware)
 
@@ -28,9 +28,9 @@ The current default signal mapping is:
 | ESP32-C3 GPIO18 / UART TX | WT901 RX |
 | ESP32-C3 GPIO8 | Status LED data input |
 
-Check the project's [hardware mapping](https://github.com/jctoledo/blackbox#hardware) and your module documentation for power and ground connections. This table describes signal routing, not voltage compatibility or a complete electrical schematic.
+Check the project's [hardware mapping](https://github.com/jctoledo/blackbox#hardware) and your module documentation for power and ground connections. The table covers signal routing. Check voltage compatibility and the full wiring diagram for your parts.
 
-**GPIO18/19 are also native USB pins on ESP32-C3.** The default IMU assignment must not share those signals with an active native USB connection. Establish which USB arrangement your board uses before wiring; a pin-map change must be made in both firmware and wiring. A generic board name is not sufficient to settle compatibility.
+**GPIO18/19 are also native USB pins on ESP32-C3.** The default IMU assignment must not share those signals with an active native USB connection. Identify the USB arrangement on your exact board revision before wiring. If you change the pin map, make the same change in the firmware and wiring.
 
 ## 3. Prove the bench setup
 
@@ -48,7 +48,7 @@ Use level ground for the initial baseline. The revised calibration arithmetic ha
 
 ## 5. Keep a build journal
 
-This section is the home for the project's real assembly and installation photos as they are collected. Each image should explain something a builder can reproduce, rather than merely show a finished box.
+Add assembly and installation photos as you take them. Use the captions to show details another builder can reproduce.
 
 | Photo | Caption should identify |
 | --- | --- |

@@ -34,12 +34,12 @@ Record another short stationary segment. Stop recording: Drive duration and dist
 - Expand **Summary · saved samples**. Note maximum speed, qualified half-second force estimates and any exclusions; these are saved-recording observations, separate from the live page-session MAX/Peaks. Missing legacy evidence remains unavailable.
 - Export the recording's **Session CSV** and **GPS CSV**.
 - On **v0.0.4-rc.11 and later**, expand **Recording details** and choose **Download details JSON** for the recording. Keep this companion file with the CSVs and backup; rc.10 does not provide this capture/export. Pending or unavailable details do not prevent recording.
-- Export **Runs CSV** if attempts exist. An empty result is not a failed ordinary drive.
+- Export **Runs CSV** if attempts exist. An ordinary drive can finish without any Runs attempts.
 - Download a **full backup** and keep every numbered part with its final manifest; see the [backup guide](BACKUP.md). Export track geometry too if you recorded or used a circuit/stage.
 - Reload the same browser/origin and confirm the recording, frozen Drive duration/distance and saved Summary remain available without recording resuming. Preserve the backup before trying another browser or phone.
 - Before relying on a second phone or Home Screen launch, restore the backup **as new copies** there and compare sample/GPS counts, Drive details and derived Summary. Keep the original browser data and complete backup set until that check succeeds. See the [phone restore checklist](HARDWARE_VALIDATION.md#drive-recording-and-backup-acceptance-on-both-phones).
 
-Keep files together in a private folder named with date, receiver and firmware version. Keep the flashed image SHA-256 and add a short note: phone/OS/browser, antenna/mounting, foreground/background events, reception conditions and anything unexpected. Automatic recording context does not infer these details; its configured rates do not replace the delivered rates in Diagnostics. Retain originals; make redacted copies for public reports. CSV/JSON backups contain location history and are not encrypted.
+Keep files together in a private folder named with date, receiver and firmware version. Keep the flashed image SHA-256 and add a short note: phone/OS/browser, antenna/mounting, foreground/background events, reception conditions and anything unexpected. Recording context saves the configured rates. Check Diagnostics for the rates the device actually delivers. Keep the originals and redact any copies you publish. CSV/JSON backups contain location history and are not encrypted.
 
 ![Recording details in the actual phone dashboard, using explicitly synthetic example data](assets/recording-details-v2.png)
 
@@ -59,6 +59,6 @@ Avoid credentials, home addresses, registration details and identifying paperwor
 
 From this capture we can inspect receiver epoch cadence, host/phone gaps, reboots, nonfinite or stale data, parked residuals and recovery/export behavior. We can investigate timing failures if the relevant crossing and geometry were captured.
 
-Run the [two offline CSV reports](GPS_LOGGING.md#analyze-without-publishing-your-route) on your laptop: `analyze_telemetry.py` for Session CSV quality and `analyze_gps_timestamps.py` for receiver/host timing. Both emit reduced JSON without route coordinates. Keep reports beside the original files. Session sample statistics do not independently measure sensor accuracy or classifier performance.
+Use the [offline CSV reports](GPS_LOGGING.md#analyze-without-publishing-your-route) on your laptop. Run `analyze_telemetry.py` to check Session CSV quality. Run `analyze_gps_timestamps.py` to inspect receiver and host timing. Both emit reduced JSON without route coordinates. Keep reports beside the original files. Session sample statistics do not independently measure sensor accuracy or classifier performance.
 
-Absolute timing accuracy requires controlled repeated crossings and an independent reference with known uncertainty. Real-drive precision/recall for Runs requires labelled positive and negative examples, not just successful attempts. Those are later tests, described in the [full hardware checklist](HARDWARE_VALIDATION.md) and [Runs rules](RUNS.md).
+Absolute timing accuracy requires controlled repeated crossings and an independent reference with known uncertainty. To measure Runs precision and recall on the road, label both qualifying and non-qualifying examples. Those are later tests, described in the [full hardware checklist](HARDWARE_VALIDATION.md) and [Runs rules](RUNS.md).

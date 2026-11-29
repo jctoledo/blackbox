@@ -1,6 +1,6 @@
 # Sensor fusion: equations, frames and practical limits
 
-Blackbox combines GPS and a WT901 IMU for vehicle telemetry. It has two related processing paths: an earth-frame position/velocity estimator, and a GPS/IMU acceleration pipeline for the displayed forces and driving modes. Lap timing uses receiver fixes directly, so a lagging estimator heading does not veto a crossing.
+Blackbox uses GPS and a WT901 IMU to estimate position and velocity in the earth frame. A separate acceleration calculation supplies the force display and driving modes. Lap timing uses receiver fixes directly, so a lag in the estimator’s heading cannot veto a crossing.
 
 Dashboard velocity and the scalar speed supplied to the force display now prefer
 fresh, warmed, accepted GPS ENU velocity, including a valid zero. When that source
@@ -110,13 +110,12 @@ Position rejection can reacquire after eight coherent receiver fixes spanning at
 least 0.5 s, with increasing sequence/UTC on one date, receiver intervals of
 20–300 ms, host intervals of 10–300 ms and position steps within 5 m of trapezoidal GPS velocity.
 Recovery replaces position and its correlations while preserving yaw, velocity
-and bias marginals. This continuity heuristic can follow a persistent coherent
-receiver error; it does not establish independent position accuracy.
+and bias marginals. This continuity check can still follow a persistent, consistent receiver error. Measure position accuracy independently.
 Invalid/clock-discontinuous RMCs and UART loss latch a boundary during ingestion,
 so an invalid-then-valid batch resets derivative and reacquisition evidence before
 the application consumes its final fix.
 
-The filter attenuates vibration; it cannot eliminate arbitrary vibration or distinguish every road slope from attitude error. This pipeline does not supply validated slope compensation, brake pressure, tyre grip, apex location or driver coaching.
+The filter reduces vibration. Some vibration can still pass through, and the filter cannot always distinguish a road slope from an attitude error. This pipeline does not supply validated slope compensation, brake pressure, tyre grip, apex location or driver coaching.
 
 ## Stationary detection and rates
 
@@ -136,6 +135,6 @@ M9N builds target 25 Hz GPS, 6M builds 5 Hz. WT901 output can be configured up t
 
 ## What to validate
 
-Synthetic regressions cover gravity/rotation conventions, earth-frame integration, covariance propagation, invalid measurements, residual correction convergence, crossing interpolation and outages. They prove those software behaviors, not driving accuracy. For an M9N drive, record actual rates, antenna placement, orientation, firmware commit, gaps and an independent crossing reference. See [the hardware checklist](HARDWARE_VALIDATION.md) and [timing guide](LAP_TIMER.md).
+Synthetic regressions cover gravity/rotation conventions, earth-frame integration, covariance propagation, invalid measurements, residual correction convergence, crossing interpolation and outages. Use the hardware checklist to measure driving accuracy. For an M9N drive, record actual rates, antenna placement, orientation, firmware commit, gaps and an independent crossing reference. See [the hardware checklist](HARDWARE_VALIDATION.md) and [timing guide](LAP_TIMER.md).
 
 Before adjusting Q/R, establish mounting signs, timestamp cadence, receiver validity and whether the fault is in the estimator, display fusion or raw-GPS timing path. Changing Q does not directly smooth the separate mode/display filters.

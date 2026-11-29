@@ -1,6 +1,6 @@
 # Lap Timer Guide
 
-GPS-based lap timing for an open telemetry project. Record circuits or stages, select a track to arm timing, and compare laps in the device dashboard. Position-matched reference pace and local recordings make it an inspectable DIY timing instrument. See the [capability comparison](COMPARISON.md) for packaged alternatives and the [hardware checklist](HARDWARE_VALIDATION.md) for measuring your setup.
+Record a circuit or stage, then select the track to arm GPS timing. The dashboard compares your pace at matching points on a saved reference, and you can save the telemetry in your browser. See the [capability comparison](COMPARISON.md) for packaged alternatives and the [hardware checklist](HARDWARE_VALIDATION.md) for measuring your setup.
 
 ---
 
@@ -23,7 +23,7 @@ A failed reference write appears in the dashboard warning area. The prior saved 
 For an existing saved track, or to arm again later:
 1. Open **Tracks** → saved track → **Arm timing**
 2. **Start line indicator** shows distance and direction: "Start line: 150 m ↗"
-3. Drive across start line — timing begins automatically
+3. Cross the start line to start timing.
 4. Complete a clean lap/run to save a spatial reference; faster valid references replace it
 
 ### Watch the Delta
@@ -35,7 +35,7 @@ After first lap, delta bar shows real-time comparison:
 
 ## Delta Bar
 
-The delta bar is the key feature — it shows *during the lap* if you're ahead or behind.
+The delta bar shows whether you’re ahead of or behind the reference during the lap.
 
 ```
     -2.3s                     2.3 seconds AHEAD
@@ -133,14 +133,14 @@ The overlay shows:
 
 ### Loop Detection
 For circuits, **Circuit captured — not saved** appears when the closure criteria are met. Stages show **Finish marked — not saved** after marking the finish. Neither prompt means the track has been committed. Options:
-- **Save Track** — open save dialog
-- **Keep Driving** — continue recording; more samples do not guarantee better accuracy
+- **Save Track** opens the save dialog.
+- **Keep Driving** continues route recording. Collecting more samples alone cannot establish better accuracy.
 
 ### Tips
 - Wait for GPS lock (cyan LED pulse)
 - Drive smoothly and consistently
 - Drive your typical racing line
-- Don't push to the limit — smooth lap records better
+- Leave a margin when recording the route.
 
 ---
 
@@ -284,7 +284,7 @@ A sufficiently wide line reduces missed intersections near the track edge. Direc
 
 **Issue:** During brief GPS signal loss (tunnels, heavy tree cover), no crossings are detected.
 
-**Current Behavior:** The lap timer only processes valid GPS fixes. No detection during dropout is correct behavior—better than wrong detections.
+**Current Behavior:** The lap timer only processes valid GPS fixes. A dropout can leave a real crossing undetected.
 
 An EKF fallback is a research option, not an implemented or validated replacement for missing fixes. It needs an explicit error model and independent crossing evidence before it can report a completed lap.
 

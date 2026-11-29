@@ -1,10 +1,10 @@
 # Align sensor to car (experimental)
 
-Mount alignment learns the vehicle's forward axis relative to an upright, nearly level device. It changes force projection and the associated orientation-feedback axes. It does not change GPS coordinates, timing-line direction, or the EKF's device-heading basis. This is a software-tested candidate workflow; physical alignment accuracy is not established.
+Mount alignment learns the vehicle's forward axis relative to an upright, nearly level device. It changes force projection and the associated orientation-feedback axes. It does not change GPS coordinates, timing-line direction, or the EKF's device-heading basis. Software tests cover this workflow. Physical alignment accuracy still needs to be measured.
 
 ## What is being aligned?
 
-Blackbox needs to know **the car’s forward direction relative to the mounted sensor**. If the sensor is rotated left or right on its mounting surface, its own X/Y axes do not automatically mean car-forward and car-right. Alignment teaches the software that rotation so acceleration, braking and left/right forces use the car’s frame.
+If the sensor is rotated left or right on its mount, its X/Y axes differ from the car’s forward and right axes. Alignment measures that rotation so Blackbox can report acceleration, braking and left/right forces in the car’s frame.
 
 ![Top view of the sensor rotated relative to the car](assets/sensor-alignment.svg)
 

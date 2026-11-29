@@ -1,6 +1,6 @@
 # Blackbox hardware acceptance checklist
 
-Use this checklist for a specific board, wiring revision, GPS receiver, mounting arrangement, browser, and firmware artifact. A passing software build is a prerequisite, not a substitute. Do not label the release hardware-validated until the evidence below is recorded.
+Use this checklist for a specific board, wiring revision, GPS receiver, mounting arrangement, browser, and firmware artifact. Start with a passing software build. Record the results below before calling a release hardware-validated.
 
 ## Record the test configuration
 
@@ -38,11 +38,11 @@ Use this checklist for a specific board, wiring revision, GPS receiver, mounting
 ## 2. Startup, sensors, and stale-data handling — bench/outdoors
 
 - [ ] Keep the unit motionless through startup calibration; save the serial log and Diagnostics screenshot.
-- [ ] Test missing IMU at startup using power-off rewiring. Calibration must exit with a visible/logged failure rather than hang indefinitely.
+- [ ] Test missing IMU at startup using power-off rewiring. Calibration must finish and show or log the failure.
 - [ ] Outdoors, wait for valid GPS and warmup. Record accepted fix rate, IMU packet rate, loop rate, and actual receiver configuration. Distinguish received packets from estimator updates.
 - [ ] Remove valid GPS reception by a controlled method. Within the firmware freshness window (currently 1.5 seconds without a new valid fix), the GPS status must stop implying a fresh fix. Restore reception and confirm recovery.
 - [ ] With controlled sensor-output configuration, interrupt gyro or angle packets while GPS and telemetry continue. G-meter/readouts must become unavailable and peaks must stop accumulating; verify IMU age in Session CSV. Do not disconnect live wiring.
-- [ ] Simulate Wi-Fi loss and a stalled connection. The browser must show stale/offline status rather than LIVE; reconnect without reloading if possible.
+- [ ] Simulate Wi-Fi loss and a stalled connection. Check that the browser switches from LIVE to stale or offline. Reconnect without reloading if possible.
 - [ ] Power-cycle the device with a track selected. The UI must require re-arming when firmware timing state resets.
 
 **Pass:** valid data and loss/recovery are distinguishable; no indefinite calibration/network wait; expected receiver configuration is confirmed rather than inferred from the filename.
@@ -57,7 +57,7 @@ Use this checklist for a specific board, wiring revision, GPS receiver, mounting
 - [ ] Repeat after a power cycle and with the enclosure fully mounted. Investigate direction reversals, unexplained cross-axis acceleration, or calibration drift before relying on results.
 - [ ] If using experimental Mount alignment, follow the candidate/save workflow below; do not assume that a software-accepted candidate establishes physical alignment.
 
-**Pass:** axes/signs and frame conventions agree with the known motion; no nonfinite values or discontinuous corrections. Record residuals rather than claiming a universal g-force accuracy bound.
+**Pass:** axes/signs and frame conventions agree with the known motion; no nonfinite values or discontinuous corrections. Record the residuals for the setup you tested.
 
 ## 4. Lap start/finish — controlled site
 

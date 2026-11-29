@@ -4,11 +4,11 @@
 
 Blackbox is an open-source ESP32-C3 vehicle telemetry project. It combines GPS and a WT901 IMU, serves a browser dashboard over local Wi-Fi, detects configured start/finish crossings, and records telemetry in browser storage. The source and current validation limits are public.
 
-The appeal is an instrument you can build, inspect, and extend: receiver-specific GPS configuration, interpolated line crossings, spatial reference pace, and recordings you can export and restore. It is in active development; the [capability comparison](COMPARISON.md) separates shipped features, configured specifications, and measured performance.
+You can build the device, read the firmware, and export or restore your recordings. Blackbox is in active development. The [capability comparison](COMPARISON.md) lists what ships, which figures are configuration targets and what still needs testing.
 
 ## Can it replace a paid lap timer or data logger?
 
-For a hands-on enthusiast who wants local timing, inspectable firmware, and ownership of recordings, Blackbox is worth evaluating. RaceBox offers packaged GPS hardware and performance modes; RaceChrono Pro has mature video/data analysis; Performance Box Touch combines a dedicated display with performance testing. See the [sourced comparison](COMPARISON.md) for the actual tradeoffs.
+Blackbox is a DIY option for local timing and exportable recordings. RaceBox offers packaged GPS hardware and performance modes. RaceChrono Pro focuses on video and data analysis, while Performance Box Touch offers a dedicated display and performance tests. See the [sourced comparison](COMPARISON.md) for the actual tradeoffs.
 
 Choose by the job: circuit/stage timing, phone versus dedicated screen, autonomous recording, video/OBD integration, assembly effort, and support. Then verify missed/false crossings and timing error against an independent reference using the [hardware checklist](HARDWARE_VALIDATION.md). We publish configuration targets and implementation evidence; a head-to-head timing-error result is still to be measured.
 
@@ -47,11 +47,11 @@ The current driver targets the WT901 UART protocol. Another IMU requires a suita
 
 There is no published reference-timed hardware error distribution yet. Software tests cover interpolation, crossing direction, discontinuities, wraparound, and several synthetic trajectories. Those establish behavior for the tested inputs, not real-world accuracy.
 
-The timer uses fresh receiver fixes and interpolates the crossing between them. It uses host arrival timestamps rather than synchronized receiver epochs/PPS. Receiver error, latency, multipath, line geometry, speed, and missed/coalesced UART samples all affect results. Millisecond storage is resolution, not millisecond accuracy.
+The timer uses fresh receiver fixes and interpolates the crossing between them. It timestamps each fix when it arrives at the controller, without receiver epoch or PPS synchronization. Receiver error, latency, multipath, line geometry, speed, and missed/coalesced UART samples all affect results. The stored times have millisecond resolution. The actual error still needs to be measured.
 
 ## What happens if GPS or Wi-Fi is lost?
 
-Stale/invalid GPS breaks crossing continuity; the timer does not invent a crossing through the outage. A missed start during a real GPS outage can therefore remain missed. There is no validated “30 seconds of accurate dead reckoning” guarantee.
+Stale or invalid GPS breaks the segment used to detect crossings. If GPS drops out while you cross the start line, the timer can miss the start. There is no validated “30 seconds of accurate dead reckoning” guarantee.
 
 The device's timing loop is separate from browser polling. Persistent last/best timing state helps the browser recover results after a polling gap, but it is not a complete persistent lap-event log. Browser recording cannot recover telemetry that it never received. The dashboard marks stale/offline values and reconnects; test power resets separately because they reset device timing state.
 
@@ -113,7 +113,7 @@ Route progress follows the matched reference trace, capped at 99%; only a firmwa
 
 ## Can Blackbox call out corners or tell me when to brake?
 
-No. Position-matched references provide a foundation, but do not identify or learn corners. Before adding coaching, we need repeatable corner identification across laps and independent validation. A polished display is not evidence of those capabilities.
+No. Position-matched references provide a foundation, but do not identify or learn corners. Before adding coaching, we need repeatable corner identification across laps and independent validation.
 
 ## Which display should I use?
 
