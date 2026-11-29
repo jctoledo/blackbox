@@ -1,0 +1,167 @@
+{
+    "$schema": "https://schemas.kicad.org/erc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-11-29T14:20:10",
+    "ignored_checks": [
+        {
+            "description": "Global label only appears once in the schematic",
+            "key": "single_global_label"
+        },
+        {
+            "description": "Four connection points are joined together",
+            "key": "four_way_junction"
+        },
+        {
+            "description": "SPICE model issue",
+            "key": "simulation_model_issue"
+        },
+        {
+            "description": "Assigned footprint doesn't match footprint filters",
+            "key": "footprint_filter"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning"
+    ],
+    "kicad_version": "10.0.8",
+    "sheets": [
+        {
+            "path": "/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436",
+            "violations": [
+                {
+                    "description": "Symbol 'J6' doesn't match copy in library 'Blackbox'",
+                    "items": [
+                        {
+                            "description": "Symbol J6 [J6]",
+                            "pos": {
+                                "x": 219.075,
+                                "y": 139.7
+                            },
+                            "uuid": "84bc4a46-6bf2-5314-a815-eb05a0ad767e"
+                        }
+                    ],
+                    "severity": "warning",
+                    "type": "lib_symbol_mismatch"
+                }
+            ]
+        },
+        {
+            "path": "/USB bridge/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/30d3cd07-45d2-502f-a2b2-46344527a004",
+            "violations": []
+        },
+        {
+            "path": "/USB input/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/0396945d-f7a2-50a3-96d8-0c3003b2f54d",
+            "violations": []
+        },
+        {
+            "path": "/USB limit/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/4e2b0cab-a1ca-5a02-850e-a2605cb6ab23",
+            "violations": []
+        },
+        {
+            "path": "/USB aux/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/a2f65e40-f00e-5805-a7d2-4b7c75ac286e",
+            "violations": []
+        },
+        {
+            "path": "/USB uart/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/1f0cf614-740c-5fb9-9742-704c6cc63576",
+            "violations": []
+        },
+        {
+            "path": "/USB cc/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/38038740-24b7-551b-8a4c-69906a998d47",
+            "violations": []
+        },
+        {
+            "path": "/USB supervisor/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/e0c0745b-f556-5d32-8ce6-f2c2818e600c",
+            "violations": []
+        },
+        {
+            "path": "/USB reset/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/61bf5a69-e7fe-51cf-9af3-28ec4413600a",
+            "violations": []
+        },
+        {
+            "path": "/WT901/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/074c2ea8-329f-5af7-b88a-bc541e0f8784",
+            "violations": []
+        },
+        {
+            "path": "/NEO-M9N GPS/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/a26ea865-1b18-5aa3-8122-7f62f2117de1",
+            "violations": []
+        },
+        {
+            "path": "/LoRa radio/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/7cb3b2e6-e2c7-507a-a762-af56a57b2705",
+            "violations": []
+        },
+        {
+            "path": "/Charger / battery/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b",
+            "violations": []
+        },
+        {
+            "path": "/ESP32-S3/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/60b4714a-0857-5130-af86-a071d60d03bc",
+            "violations": []
+        },
+        {
+            "path": "/Regulated supplies/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/737f94ab-1325-5f64-9e31-46209f133600",
+            "violations": []
+        },
+        {
+            "path": "/CAN FD/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/b289e00f-8d2e-5588-9a54-828bb246bc71",
+            "violations": []
+        },
+        {
+            "path": "/Three RGB status lights/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/8518f250-89cf-5981-8191-80d95bc03d46",
+            "violations": []
+        },
+        {
+            "path": "/Motion sensor/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/c0bac591-a69f-5062-9c29-7bf00ec3ea31",
+            "violations": []
+        },
+        {
+            "path": "/Fuel gauge/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/aa4a6e38-424e-5e3d-95c4-e253468cac22",
+            "violations": []
+        },
+        {
+            "path": "/Peripheral enable/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/116ad986-2cb9-5db7-986a-7120f9ec1b22",
+            "violations": []
+        },
+        {
+            "path": "/Optional vehicle input/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/a3143309-02c2-5ab5-94cb-dd9fb48f7443",
+            "violations": []
+        },
+        {
+            "path": "/Battery assembly option/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/75e13f54-803b-55fa-a6f3-6b9f7ec49b8e",
+            "violations": []
+        },
+        {
+            "path": "/Power key/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/2494e654-860c-5bd5-987c-846610366f9d",
+            "violations": []
+        },
+        {
+            "path": "/eMMC storage/",
+            "uuid_path": "/49a26abb-3476-548d-a519-f34b695a3436/b43cbad3-7d16-5d5d-8d7b-d90e7ffebaea",
+            "violations": []
+        }
+    ],
+    "source": "blackbox.kicad_sch"
+}
