@@ -1,5 +1,5 @@
 (kicad_sch (version 20250114) (generator "blackbox_pdf_reconstruction") (uuid 49a26abb-3476-548d-a519-f34b695a3436) (paper "A1")
-(title_block (title "Blackbox R8") (date "2026-11-29") (rev "R8 prototype") (company "Blackbox / Blackbox") (comment 1 "Review draft - not for fabrication"))
+(title_block (title "Blackbox R8 USB-C") (date "2026-11-29") (rev "R8 prototype") (company "Blackbox / Blackbox") (comment 1 "Review draft - not for fabrication"))
 (lib_symbols)
 (text "BLACKBOX R8" (at 15 16 0) (effects (font (size 2 2)) (justify left top)) (uuid 3f24a80c-d114-59ed-9094-8e951bcb94b9))
 (text "USB-C standard. Optional protected pack and vehicle input. Three lights, LoRa and CAN FD." (at 15 24 0) (effects (font (size 1.1 1.1)) (justify left top)) (uuid f6807901-c86d-5def-96e5-30f805385506))

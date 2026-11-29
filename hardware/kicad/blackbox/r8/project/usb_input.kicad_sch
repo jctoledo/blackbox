@@ -166,7 +166,7 @@
 (instances (project "blackbox" (path "/49a26abb-3476-548d-a519-f34b695a3436/0396945d-f7a2-50a3-96d8-0c3003b2f54d" (reference "D2") (unit 1)))) )
 (no_connect (at 109.22 106.68) (uuid 119fe1f6-f291-5fab-ae33-e279bcd6c03d))
 (no_connect (at 109.22 109.22) (uuid 1b122e97-2dc9-5dc3-b699-ceda8ce0cc00))
-(symbol (lib_id "Blackbox:D4") (at 158.75 69.85 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 32e9bce8-caee-5c7f-a505-cca672577d53)
+(symbol (lib_id "Blackbox:D4") (at 158.75 69.85 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 32e9bce8-caee-5c7f-a505-cca672577d53)
 (property "Reference" "D4" (at 158.75 61.595 0) (effects (font (size 1.1 1.1))))
 (property "Value" "MBRA340T3G" (at 158.75 64.77 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "MBRA340T3G" (at 158.75 64.77 0) (effects (font (size 1.0 1.0))))

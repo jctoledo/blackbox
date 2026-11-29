@@ -227,7 +227,7 @@
 (text "Circuit detail; interfaces connect through the wired system overview" (at 12.7 20.32 0) (effects (font (size 1.25 1.25)) (justify left top)) (uuid 2dc921f3-d999-53ad-989f-6500b1158a0b))
 (text "Optional protected 1S pouch assembly. J2: pack power. J13: matched 10k NTC harness." (at 12.7 25.4 0) (effects (font (size 0.95 0.95)) (justify left top)) (uuid b146cf99-d7fc-540f-bffd-c0d612cb8a4d))
 (text "JP6 OPEN. 4.1V nominal charging; temperature attachment and charge/input budget require qualification." (at 12.7 28.575 0) (effects (font (size 0.95 0.95)) (justify left top)) (uuid bae9e071-73af-525b-90b3-07687bdbee32))
-(symbol (lib_id "Blackbox:U1") (at 114.3 88.9 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid cb2813d4-113c-5e7f-a5e8-d2d7dcd4c1e6)
+(symbol (lib_id "Blackbox:U1") (at 114.3 88.9 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid cb2813d4-113c-5e7f-a5e8-d2d7dcd4c1e6)
 (property "Reference" "U1" (at 114.3 87.63 0) (effects (font (size 1.1 1.1))))
 (property "Value" "BQ25616RTWR" (at 114.3 90.805 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "BQ25616R\nTWR" (at 114.3 90.805 0) (effects (font (size 1.0 1.0))))
@@ -274,7 +274,7 @@
 (pin "1" (uuid 039e4db6-c05a-5fcb-821a-62a0b96c90a8))
 (pin "2" (uuid 7898c155-2156-5e63-ae9d-c41b7f00fa1f))
 (instances (project "blackbox" (path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b" (reference "C4") (unit 1)))) )
-(symbol (lib_id "Blackbox:C5") (at 88.9 60.325 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 99b2aff6-22f8-5737-8e64-bf7008fbb219)
+(symbol (lib_id "Blackbox:C5") (at 88.9 60.325 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 99b2aff6-22f8-5737-8e64-bf7008fbb219)
 (property "Reference" "C5" (at 91.44 58.42 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "10u" (at 91.44 62.23 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "10u" (at 91.44 62.23 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -295,7 +295,7 @@
 (pin "1" (uuid 08910f8e-5731-5d6a-af0d-55c538c13a49))
 (pin "2" (uuid 73adfa8a-1a83-541e-a83a-f150984bd705))
 (instances (project "blackbox" (path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b" (reference "C6") (unit 1)))) )
-(symbol (lib_id "Blackbox:C2") (at 133.35 53.975 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 671c88ab-252e-5a62-b08d-ad77e309b08b)
+(symbol (lib_id "Blackbox:C2") (at 133.35 53.975 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 671c88ab-252e-5a62-b08d-ad77e309b08b)
 (property "Reference" "C2" (at 133.35 46.355 0) (effects (font (size 1.1 1.1))))
 (property "Value" "47n" (at 133.35 49.53 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "47n" (at 133.35 49.53 0) (effects (font (size 1.0 1.0))))
@@ -307,7 +307,7 @@
 (property "Assembly" "BATTERY" (at 133.35 53.975 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:C3") (at 158.75 92.075 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 0b5bb334-5371-5f09-809b-d6075ed2886c)
+(symbol (lib_id "Blackbox:C3") (at 158.75 92.075 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 0b5bb334-5371-5f09-809b-d6075ed2886c)
 (property "Reference" "C3" (at 161.29 90.17 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "4.7u" (at 161.29 93.98 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "4.7u" (at 161.29 93.98 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -319,7 +319,7 @@
 (property "Assembly" "BATTERY" (at 158.75 92.075 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:C9") (at 187.325 92.075 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 45b689da-8397-5404-b6af-3ee9569598f7)
+(symbol (lib_id "Blackbox:C9") (at 187.325 92.075 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 45b689da-8397-5404-b6af-3ee9569598f7)
 (property "Reference" "C9" (at 189.865 90.17 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "10u" (at 189.865 93.98 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "10u" (at 189.865 93.98 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -340,7 +340,7 @@
 (pin "1" (uuid 794cf3c2-ed6c-5b7e-9464-641d68c6968d))
 (pin "2" (uuid 64d222b7-e108-5242-87c5-7118db1e7cff))
 (instances (project "blackbox" (path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b" (reference "C10") (unit 1)))) )
-(symbol (lib_id "Blackbox:L1") (at 158.75 63.5 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid c9cf24c1-5df8-548d-acb8-442257e26f20)
+(symbol (lib_id "Blackbox:L1") (at 158.75 63.5 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid c9cf24c1-5df8-548d-acb8-442257e26f20)
 (property "Reference" "L1" (at 158.75 55.88 0) (effects (font (size 1.1 1.1))))
 (property "Value" "1uH" (at 158.75 59.055 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "1uH" (at 158.75 59.055 0) (effects (font (size 1.0 1.0))))
@@ -352,7 +352,7 @@
 (property "Assembly" "BATTERY" (at 158.75 63.5 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:R9") (at 53.975 123.825 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid b495201d-e247-5e55-9aff-07b4fde1c3b5)
+(symbol (lib_id "Blackbox:R9") (at 53.975 123.825 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid b495201d-e247-5e55-9aff-07b4fde1c3b5)
 (property "Reference" "R9" (at 56.515 121.92 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "953" (at 56.515 125.73 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "953" (at 56.515 125.73 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -364,7 +364,7 @@
 (property "Assembly" "BATTERY" (at 53.975 123.825 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:R10") (at 76.2 123.825 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 44bfbefe-5c84-580a-8a4e-63666dc3cdab)
+(symbol (lib_id "Blackbox:R10") (at 76.2 123.825 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 44bfbefe-5c84-580a-8a4e-63666dc3cdab)
 (property "Reference" "R10" (at 78.74 121.92 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "2.21k" (at 78.74 125.73 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "2.21k" (at 78.74 125.73 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -376,7 +376,7 @@
 (property "Assembly" "BATTERY" (at 76.2 123.825 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:R11") (at 98.425 123.825 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 3b2dc883-7200-5188-ae7a-fd5f5ea061d2)
+(symbol (lib_id "Blackbox:R11") (at 98.425 123.825 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 3b2dc883-7200-5188-ae7a-fd5f5ea061d2)
 (property "Reference" "R11" (at 100.965 121.92 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "10k" (at 100.965 125.73 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "10k" (at 100.965 125.73 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -388,7 +388,7 @@
 (property "Assembly" "BATTERY" (at 98.425 123.825 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:R86") (at 127.0 136.525 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 0650acb2-6e39-5a4f-ad10-5f95cc7c340a)
+(symbol (lib_id "Blackbox:R86") (at 127.0 136.525 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 0650acb2-6e39-5a4f-ad10-5f95cc7c340a)
 (property "Reference" "R86" (at 129.54 134.62 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "100k" (at 129.54 138.43 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "100k" (at 129.54 138.43 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -400,7 +400,7 @@
 (property "Assembly" "BATTERY" (at 127 136.525 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:JP6") (at 127.0 158.75 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid a9d421f9-8128-5ff7-8654-51f56e884072)
+(symbol (lib_id "Blackbox:JP6") (at 127.0 158.75 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid a9d421f9-8128-5ff7-8654-51f56e884072)
 (property "Reference" "JP6" (at 129.54 156.845 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "Solder jumper (open)" (at 129.54 160.655 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "OPEN / CHARGE ENABLE" (at 129.54 160.655 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -412,7 +412,7 @@
 (property "Assembly" "BATTERY" (at 127 158.75 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:R4") (at 155.575 133.35 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid cf23f6d2-5068-5eb6-8c9f-3d349ad59938)
+(symbol (lib_id "Blackbox:R4") (at 155.575 133.35 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid cf23f6d2-5068-5eb6-8c9f-3d349ad59938)
 (property "Reference" "R4" (at 158.115 131.445 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "6.98k" (at 158.115 135.255 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "6.98k" (at 158.115 135.255 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -424,7 +424,7 @@
 (property "Assembly" "BATTERY" (at 155.575 133.35 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:R6") (at 174.625 155.575 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid b5c1ca02-96aa-5b93-b65c-ace7d73f6c51)
+(symbol (lib_id "Blackbox:R6") (at 174.625 155.575 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid b5c1ca02-96aa-5b93-b65c-ace7d73f6c51)
 (property "Reference" "R6" (at 177.165 153.67 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "365k" (at 177.165 157.48 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "365k" (at 177.165 157.48 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -436,7 +436,7 @@
 (property "Assembly" "BATTERY" (at 174.625 155.575 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:J2") (at 212.725 88.9 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 70dbed4a-a7e8-543f-bc34-846edd14abca)
+(symbol (lib_id "Blackbox:J2") (at 212.725 88.9 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 70dbed4a-a7e8-543f-bc34-846edd14abca)
 (property "Reference" "J2" (at 212.725 73.025 0) (effects (font (size 1.1 1.1))))
 (property "Value" "B2B-PH-K-S / BATTERY" (at 212.725 76.2 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "JST-PH / BATTERY" (at 212.725 76.2 0) (effects (font (size 1.0 1.0))))
@@ -472,7 +472,7 @@
 (property "Assembly" "BATTERY" (at 222.25 63.5 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:C46") (at 38.1 50.8 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid bc97dd9d-9f42-5e09-a4ab-8bb600ca7241)
+(symbol (lib_id "Blackbox:C46") (at 38.1 50.8 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid bc97dd9d-9f42-5e09-a4ab-8bb600ca7241)
 (property "Reference" "C46" (at 40.64 48.895 0) (effects (font (size 1.1 1.1)) (justify left)))
 (property "Value" "1n" (at 40.64 52.705 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "1n" (at 40.64 52.705 0) (effects (font (size 1.0 1.0)) (justify left)))
@@ -484,7 +484,7 @@
 (property "Assembly" "BATTERY" (at 38.1 50.8 0) (effects (font (size 1 1)) hide))
 )
 
-(symbol (lib_id "Blackbox:J13") (at 222.25 127.0 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid 88a0f78b-c9c9-555e-a6ea-2d1837fa6946)
+(symbol (lib_id "Blackbox:J13") (at 222.25 127.0 0) (unit 1) (in_bom yes) (on_board yes) (dnp yes) (uuid 88a0f78b-c9c9-555e-a6ea-2d1837fa6946)
 (property "Reference" "J13" (at 222.25 111.125 0) (effects (font (size 1.1 1.1))))
 (property "Value" "BM02B-GHS-TBT / NTC" (at 222.25 114.3 0) (effects (font (size 1.0 1.0)) hide))
 (property "Display_value" "JST-GH / NTC" (at 222.25 114.3 0) (effects (font (size 1.0 1.0))))

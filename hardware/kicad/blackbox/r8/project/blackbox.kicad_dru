@@ -7,3 +7,8 @@
 (rule "USB4105 internal locating-hole clearance - fab qualification required"
   (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.memberOfFootprint('J1') && B.memberOfFootprint('J1') && (A.Pad_Type == 'NPTH, mechanical' || B.Pad_Type == 'NPTH, mechanical')")
   (constraint hole_clearance (min 0.18mm)))
+
+# Keep solder paste off every footprint marked Do Not Populate.
+(rule "Omit paste from DNP footprints"
+  (condition "A.Do_not_Populate")
+  (constraint solder_paste_abs_margin (opt -50mm)))

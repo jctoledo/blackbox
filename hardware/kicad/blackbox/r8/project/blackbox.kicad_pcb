@@ -2991,7 +2991,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/70dbed4a-a7e8-543f-bc34-846edd14abca")
-		(attr through_hole)
+		(attr through_hole dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -2.36 -2.11)
@@ -4203,7 +4203,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/c9cf24c1-5df8-548d-acb8-442257e26f20")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -2.385 -2.11)
@@ -5952,7 +5952,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/a019eecb-f910-446e-a93d-25b500286998")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.711252 1.36)
@@ -6590,7 +6590,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/88a0f78b-c9c9-555e-a6ea-2d1837fa6946")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -2.985 0.26)
@@ -11150,7 +11150,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/3b2dc883-7200-5188-ae7a-fd5f5ea061d2")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -12075,7 +12075,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/4e0322a8-09ff-46ae-b4f4-fe6ad4975cf8")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -3.51 -1.65)
@@ -12342,7 +12342,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/859521c8-b23b-44fc-8426-3cb263accf52")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -3.66 -2.15)
@@ -16445,7 +16445,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/45b689da-8397-5404-b6af-3ee9569598f7")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.261252 -0.735)
@@ -18913,7 +18913,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/2f922c91-cfcc-4f50-933b-e40a37db6817")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.261252 0.735)
@@ -19435,7 +19435,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/cb2813d4-113c-5e7f-a5e8-d2d7dcd4c1e6")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -2.11 -1.635)
@@ -19751,34 +19751,6 @@
 					(thickness 0.15)
 				)
 			)
-		)
-		(pad "" smd roundrect
-			(at -0.675 -0.675)
-			(size 1.13 1.13)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "e4bb6758-4d0a-4a71-82ee-ef0583ea0a51")
-		)
-		(pad "" smd roundrect
-			(at -0.675 0.675)
-			(size 1.13 1.13)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "f9d1f002-8cdd-4721-8cbc-504453bc59ec")
-		)
-		(pad "" smd roundrect
-			(at 0.675 -0.675)
-			(size 1.13 1.13)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "db444acd-37e8-4d1c-aeda-ab387eedcf98")
-		)
-		(pad "" smd roundrect
-			(at 0.675 0.675)
-			(size 1.13 1.13)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "e8e7bf40-c3b6-401c-a22e-43a54fe546dc")
 		)
 		(pad "1" smd roundrect
 			(at -1.9625 -1.25)
@@ -20147,7 +20119,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/44bfbefe-5c84-580a-8a4e-63666dc3cdab")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -22563,7 +22535,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/cf23f6d2-5068-5eb6-8c9f-3d349ad59938")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -23477,7 +23449,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/aa4a6e38-424e-5e3d-95c4-e253468cac22/47dde451-3cff-58d1-97c5-8b355954cafb")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.14058 -0.51)
@@ -23673,7 +23645,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/b495201d-e247-5e55-9aff-07b4fde1c3b5")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -23869,7 +23841,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/0b5bb334-5371-5f09-809b-d6075ed2886c")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.261252 0.735)
@@ -24065,7 +24037,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/99b2aff6-22f8-5737-8e64-bf7008fbb219")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.261252 0.735)
@@ -24459,7 +24431,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/f222c232-26ee-4487-b7a3-83fbb627a383")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -1.215 -1.455)
@@ -25214,7 +25186,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/09ac94a8-0233-4446-aca7-0f1bbc89bbee")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 3.96 4.11)
@@ -26304,7 +26276,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/0650acb2-6e39-5a4f-ad10-5f95cc7c340a")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -27852,7 +27824,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/0396945d-f7a2-50a3-96d8-0c3003b2f54d/32e9bce8-caee-5c7f-a505-cca672577d53")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -3.51 -1.65)
@@ -29208,7 +29180,7 @@
 				)
 			)
 		)
-		(property "Value" "Molex 430450400 CAN / optional 12V"
+		(property "Value" "Molex 430450400 CAN"
 			(at 1.5 5.7 180)
 			(layer "F.Fab")
 			(hide yes)
@@ -30779,7 +30751,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/64ffb175-d40a-44ef-a5f1-5960c04e5c43")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.711252 -1.36)
@@ -31170,7 +31142,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/d70331a5-16e1-42c3-bd36-8d72444f0704")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.14058 0.51)
@@ -31648,7 +31620,7 @@
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/a9d421f9-8128-5ff7-8654-51f56e884072")
 		(zone_connect 1)
-		(attr exclude_from_pos_files allow_soldermask_bridges)
+		(attr exclude_from_pos_files allow_soldermask_bridges dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_rect
 			(start -0.15 -0.75)
@@ -32303,7 +32275,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/b5c1ca02-96aa-5b93-b65c-ace7d73f6c51")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -32973,7 +32945,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/146e8705-97c1-48cd-b9b1-3e0406bb00fc")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.711252 -1.36)
@@ -36747,7 +36719,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/bc97dd9d-9f42-5e09-a4ab-8bb600ca7241")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.107836 -0.36)
@@ -37862,7 +37834,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/47e7995a-23f9-4a26-827a-70baba090e06")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.14058 -0.51)
@@ -40140,7 +40112,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/aa4a6e38-424e-5e3d-95c4-e253468cac22/5c803ad6-2592-5e59-be1b-f35c752b23cb")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -41601,7 +41573,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/570c4b23-2f2e-4e2d-a9d5-8ba6fef7c0a5")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -1.710584 -2.56)
@@ -41836,39 +41808,11 @@
 				)
 			)
 		)
-		(pad "" smd roundrect
-			(at -0.68 -0.85)
-			(size 1.13 1.42)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "85603aea-a223-4964-94ce-ae22001bbc1b")
-		)
-		(pad "" smd roundrect
-			(at -0.68 0.85)
-			(size 1.13 1.42)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "cd64e2fb-93dc-4f90-8a16-a3cde1c1f1eb")
-		)
 		(pad "" smd rect
 			(at 0 0)
 			(size 2.71 3.4)
 			(layers "F.Mask")
 			(uuid "99209309-7c49-4237-82b7-4c9845c3fd06")
-		)
-		(pad "" smd roundrect
-			(at 0.68 -0.85)
-			(size 1.13 1.42)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "5d23642c-b529-4e2e-92e0-877553f90889")
-		)
-		(pad "" smd roundrect
-			(at 0.68 0.85)
-			(size 1.13 1.42)
-			(layers "F.Paste")
-			(roundrect_rratio 0.221239)
-			(uuid "4bc0d5dd-9654-4af2-89dd-c2261552c0a0")
 		)
 		(pad "1" smd roundrect
 			(at -2.5625 -1.905)
@@ -42098,7 +42042,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/aa4a6e38-424e-5e3d-95c4-e253468cac22/f05a62e6-ffea-5719-80cd-dda5187dc414")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -1 -1.135)
@@ -42274,34 +42218,6 @@
 					(thickness 0.08)
 				)
 			)
-		)
-		(pad "" smd roundrect
-			(at -0.2 -0.3)
-			(size 0.32 0.48)
-			(layers "F.Paste")
-			(roundrect_rratio 0.25)
-			(uuid "28700310-bf9e-4758-a959-87c4e1105d91")
-		)
-		(pad "" smd roundrect
-			(at -0.2 0.3)
-			(size 0.32 0.48)
-			(layers "F.Paste")
-			(roundrect_rratio 0.25)
-			(uuid "85f75239-5ed2-43b9-9db3-cdbdd653d029")
-		)
-		(pad "" smd roundrect
-			(at 0.2 -0.3)
-			(size 0.32 0.48)
-			(layers "F.Paste")
-			(roundrect_rratio 0.25)
-			(uuid "9357fe53-3957-4fe1-9557-543359e1fc83")
-		)
-		(pad "" smd roundrect
-			(at 0.2 0.3)
-			(size 0.32 0.48)
-			(layers "F.Paste")
-			(roundrect_rratio 0.25)
-			(uuid "34bddf69-d2c8-4b64-8044-cd450d20a769")
 		)
 		(pad "1" smd rect
 			(at -0.99 -0.75)
@@ -42631,7 +42547,7 @@
 			)
 		)
 		(path "/49a26abb-3476-548d-a519-f34b695a3436/57e5c2a8-7b85-50b3-9fd3-93c9be4a585b/671c88ab-252e-5a62-b08d-ad77e309b08b")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.14058 -0.51)
@@ -43758,7 +43674,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/6e2ccd57-c0a2-42b3-b026-95742f87cfd6")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -45246,7 +45162,7 @@
 			)
 		)
 		(path "/a3143309-02c2-5ab5-94cb-dd9fb48f7443/bdc8b7a3-8667-413f-9512-0ba8eaa398ae")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -46783,28 +46699,6 @@
 			)
 		)
 	)
-	(gr_text "+"
-		(at 76 6.8 0)
-		(layer "F.SilkS")
-		(uuid "4a158f67-073a-532a-8bcb-1a33a46209e6")
-		(effects
-			(font
-				(size 1.05 1.05)
-				(thickness 0.19)
-			)
-		)
-	)
-	(gr_text "-"
-		(at 78 6.8 0)
-		(layer "F.SilkS")
-		(uuid "40750776-82b8-5793-8078-0139f8939e2d")
-		(effects
-			(font
-				(size 1.05 1.05)
-				(thickness 0.19)
-			)
-		)
-	)
 	(gr_text "POWER"
 		(at 81.7 2.4 0)
 		(layer "F.SilkS")
@@ -46840,19 +46734,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "BAT TEMP"
-		(at 69.8 22.95 0)
-		(layer "F.SilkS")
-		(uuid "234e4f13-c4d0-5514-b3e7-73278baa8b94")
-		(effects
-			(font
-				(size 1.12 1.12)
-				(thickness 0.19)
-			)
-			(justify right)
-		)
-	)
-	(gr_text "CAN / 12V"
+	(gr_text "CAN"
 		(at 34.85 79.1 90)
 		(layer "F.SilkS")
 		(uuid "d08cdd53-1a0d-572b-87fd-cbc3a55f36b7")
@@ -46881,17 +46763,6 @@
 		(effects
 			(font
 				(size 1.15 1.15)
-				(thickness 0.19)
-			)
-		)
-	)
-	(gr_text "LiPo"
-		(at 77 17.05 0)
-		(layer "F.SilkS")
-		(uuid "e381ba4f-585b-5502-8d09-1e8ceb5edbe4")
-		(effects
-			(font
-				(size 1.25 1.25)
 				(thickness 0.19)
 			)
 		)
