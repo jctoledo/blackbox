@@ -10,7 +10,7 @@ Pexels permits website use and modification without mandatory attribution. This 
 
 Encoded on lat with FFmpeg: source seconds 3–21, resize 1280×720, 24 fps, saturation 0.45, contrast 1.03, brightness −0.02, fade first/last second, remove audio, H.264 CRF 28 and fast-start MP4. Poster is at 7 seconds in the adaptation. A dark CSS overlay keeps text legible. The old city/tunnel assets were removed.
 
-Reduced-motion and data-saving preferences retain a still image. Playback pauses offscreen or in hidden tabs. Display preferences below the hero pauses the footage and the scroll effects. Both source and poster are hosted with the site.
+Reduced-motion and data-saving preferences retain a still image. Playback pauses offscreen or in hidden tabs. The pause control below the hero applies to the background video. Both source and poster are hosted with the site.
 
 ## Instrument fonts
 
@@ -19,3 +19,7 @@ Inter and JetBrains Mono Latin variable WOFF2 subsets are stored in `fonts/`, wi
 ## Dashboard captures for rc.12
 
 The `dashboard-*-v9.png` images are actual browser captures of the combined production dashboard at source `d4461b5`, using the separately labelled synthetic demo backend. Landscape images are 844 × 390; portrait is 390 × 844. `recording-details-v2.png` and `recording-summary-v1.png` are 390 × 844 captures from that same interface. Images were encoded on lat without resizing or stretching. They demonstrate interface behavior, not physical sensor or timing accuracy. Existing versioned images remain available for old links.
+
+## Current dashboard captures
+
+The homepage uses `dashboard-*-v16.jpg` images captured on lat from the generated dashboard demo with simulated telemetry. Landscape captures are 844 × 390 and the portrait capture is 390 × 844.

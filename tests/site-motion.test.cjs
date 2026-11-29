@@ -15,15 +15,15 @@ test('background video is not fetched until visible and allowed by motion/data p
  const p=page();assert.equal(p.video.src,undefined);p.handlers.observe([{isIntersecting:true}]);assert.equal(p.video.src,'assets/circuit-hero.mp4');assert.equal(p.video.muted,true);assert.equal(p.video.plays,1);
 });
 test('explicit pause persists through visibility changes and can be resumed',()=>{
- const p=page();p.handlers.observe([{isIntersecting:true}]);p.handlers['button:click']();assert.equal(p.button['aria-pressed'],'true');assert.ok(p.classes.has('site-motion-paused'));const plays=p.video.plays;
+ const p=page();p.handlers.observe([{isIntersecting:true}]);p.handlers['button:click']();assert.equal(p.button.textContent,'Resume background video');assert.ok(p.classes.has('site-motion-paused'));const plays=p.video.plays;
  p.handlers.observe([{isIntersecting:false}]);p.handlers.observe([{isIntersecting:true}]);assert.equal(p.video.plays,plays);
- p.handlers['button:click']();assert.equal(p.video.plays,plays+1);assert.equal(p.button['aria-pressed'],'false');assert.ok(!p.classes.has('site-motion-paused'));
+ p.handlers['button:click']();assert.equal(p.video.plays,plays+1);assert.equal(p.button.textContent,'Pause background video');assert.ok(!p.classes.has('site-motion-paused'));
 });
 test('hidden tabs and changed preferences pause playback',()=>{
  const p=page();p.handlers.observe([{isIntersecting:true}]);const before=p.video.pauses;p.document.hidden=true;p.handlers.visibilitychange();assert.ok(p.video.pauses>before);
  p.document.hidden=false;p.media.matches=true;p.handlers.media();assert.equal(p.button.hidden,true);
 });
-test('blocked playback or a broken clip leaves the poster and page motion control available',async()=>{
- const p=page({reject:true});p.handlers.observe([{isIntersecting:true}]);await Promise.resolve();assert.equal(p.button.textContent,'Pause page motion');assert.ok(!p.classes.has('site-motion-paused'));
- p.handlers['video:error']();assert.equal(p.video.hidden,true);assert.equal(p.button.hidden,false);
+test('blocked playback leaves the poster and a broken clip hides its video control',async()=>{
+ const p=page({reject:true});p.handlers.observe([{isIntersecting:true}]);await Promise.resolve();assert.equal(p.button.textContent,'Pause background video');assert.ok(!p.classes.has('site-motion-paused'));
+ p.handlers['video:error']();assert.equal(p.video.hidden,true);assert.equal(p.button.hidden,true);
 });

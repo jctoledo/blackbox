@@ -14,7 +14,7 @@ test('plot history expiry uses the same elapsed clock as its points',()=>{
  f.at(1500,400000);assert.equal(f.c.recent().length,2);f.at(3100,90400000);assert.equal(f.c.recent().length,1);f.at(4100,400001);assert.equal(f.c.recent().length,0);
 });
 test('page SESSION stopwatch follows elapsed time despite wall corrections',()=>{
- const elements=new Map(),f=clock({cnt:0,lastGpsState:false,fusion:{},rec:false,fmtTime:ms=>ms,updateRecUI(){},setInterval(fn){this.tick=fn},$:id=>{if(!elements.has(id))elements.set(id,{textContent:'',classList:{remove(){},toggle(){}}});return elements.get(id)}});
+ const elements=new Map(),f=clock({cnt:0,lastGpsState:false,fusion:{},rec:false,fmtTime:ms=>ms,updateRecUI(){},renderLiveSpeed(){},setInterval(fn){this.tick=fn},$:id=>{if(!elements.has(id))elements.set(id,{textContent:'',classList:{remove(){},toggle(){}}});return elements.get(id)}});
  f.c.setInterval=fn=>f.c.tick=fn;vm.runInContext(html.match(/let speed_ema=0,displaySessionStart=[^;]+;/)[0]+slice('let lastRateUpdateAt=', 'setInterval(updateDiag'),f.c);
  f.at(1000,400000);f.c.tick();assert.equal(f.c.$('session-time').textContent,1000);f.at(2000,90400000);f.c.tick();assert.equal(f.c.$('session-time').textContent,2000);
 });

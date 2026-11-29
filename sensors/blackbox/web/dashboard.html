@@ -120,9 +120,11 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbLapSetupBtn:active{opacity:0.7}
 .bbLapActive{display:none;cursor:pointer;position:relative}
 .bbLapCard.active .bbLapActive{display:block}
-.bbLapStop{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:none;background:rgba(128,128,128,0.1);color:var(--text-tertiary);font-size:18px;font-weight:300;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:10;transition:all 0.15s}
-.bbLapStop:hover{background:rgba(255,59,48,0.12);color:#ff3b30}
-.bbLapStop:active{transform:scale(0.95);background:rgba(255,59,48,0.2);color:#ff3b30}
+.bbLapHeading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;width:100%;margin-bottom:6px}
+.bbLapHeading .bbElapsedLabel{grid-column:2}
+.bbLapStop{grid-column:3;justify-self:end;min-height:44px;padding:0 10px;border:1px solid var(--divider);border-radius:6px;background:var(--surface);color:var(--text);font:600 12px Inter,sans-serif;white-space:nowrap;cursor:pointer}
+.bbLapStop:hover{border-color:var(--red);color:var(--red)}
+.bbLapStop:active{background:var(--bg)}
 .bbLapCard.active .bbLapSetup{display:none}
 .bbLapMain{display:flex;flex-direction:column;align-items:center;padding:16px 18px 12px}
 .bbLapTime{font-size:44px;font-weight:700;line-height:1;letter-spacing:-0.02em}
@@ -345,9 +347,9 @@ body{font-size:16px}.bbTopbar{padding:12px 20px;gap:12px;max-width:1200px;width:
 .bbStatusCluster{font:12px var(--mono);gap:12px;opacity:1}.bbStatusItem{white-space:nowrap}.bbDot{width:7px;height:7px}.bbDiag{font-size:12px;opacity:1;color:var(--text-secondary);padding:12px 0}.bbKebab{min-width:44px;min-height:44px;opacity:1}
 .bbApp{width:100%;max-width:1200px;margin:0 auto;padding:16px 20px;gap:12px}.bbQuickActions{display:flex;gap:8px;flex-shrink:0}.bbQuickActions button{min-height:44px;border:1px solid var(--divider);border-radius:7px;background:var(--surface);color:var(--text-secondary);padding:10px 18px;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer}.bbQuickActions button:first-child{margin-right:auto}.bbQuickActions button.recording{border-color:var(--red);color:var(--red)}
 .bbCard{border:1px solid var(--divider);box-shadow:none!important;border-radius:12px}.bbLapCard{flex-shrink:0;margin:0;border-left:4px solid var(--ok)}.bbLapCard.inactive{padding:20px 24px;background:linear-gradient(110deg,var(--surface),var(--bg))}.bbLapSetup{gap:18px}.bbLapSetupText{font-size:20px;font-weight:750;color:var(--text)}.bbLapSetupText small{display:block;font-size:14px;font-weight:400;line-height:1.5;color:var(--text-secondary);margin-top:5px}
-.bbLapSetupBtn{min-height:46px;padding:12px 18px;background:var(--text);color:var(--bg);border-radius:6px;font-size:14px;white-space:nowrap}.dark .bbLapSetupBtn{background:var(--ok);color:#111820}.bbLapMain{padding:24px;border-top:0}.bbLapTime{font:600 clamp(44px,9vw,80px)/1 var(--mono);letter-spacing:-.065em}.bbLapState{font:600 13px/1.5 var(--mono);opacity:1;color:var(--text-secondary)}.bbLapTrackName{font-size:14px;opacity:1;color:var(--text-secondary)}.bbLapStop{width:44px;height:44px;right:8px;top:8px}.bbLapHistLabel{font:12px var(--mono);opacity:1}.bbLapHistValue{font:600 24px var(--mono)}
+.bbLapSetupBtn{min-height:46px;padding:12px 18px;background:var(--text);color:var(--bg);border-radius:6px;font-size:14px;white-space:nowrap}.dark .bbLapSetupBtn{background:var(--ok);color:#111820}.bbLapMain{padding:24px;border-top:0}.bbLapTime{font:600 clamp(44px,9vw,80px)/1 var(--mono);letter-spacing:-.065em}.bbLapState{font:600 13px/1.5 var(--mono);opacity:1;color:var(--text-secondary)}.bbLapTrackName{font-size:14px;opacity:1;color:var(--text-secondary)}.bbLapHistLabel{font:12px var(--mono);opacity:1}.bbLapHistValue{font:600 24px var(--mono)}
 .bbGCard{flex-shrink:0;min-height:400px;margin:0;position:relative;background-image:radial-gradient(ellipse at 65% 35%,rgba(160,195,225,.065),transparent 70%)}.bbGTop{padding:22px 24px 6px}.bbInstrumentLabel{font:12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:5px}.bbSpeed{font:600 72px/1 var(--mono);letter-spacing:-.07em;opacity:1}.bbUnit{font-size:16px;opacity:1;color:var(--text-secondary);margin-left:5px}.bbManeuver{font:600 13px var(--mono);letter-spacing:.12em;padding-top:10px}.bbGTopRight{font:14px var(--mono);opacity:1;color:var(--text-secondary);padding-top:5px}.bbGPlotFrame{width:min(34vh,330px)}.bbAxis,.bbPlotMeta{font:11px var(--mono);opacity:1}.bbGReadoutRow{padding:18px 22px;margin:auto 0}.bbGReadoutLbl{font:12px var(--mono);letter-spacing:.05em;opacity:1}.bbGReadoutVal{min-width:0;font:600 36px var(--mono);letter-spacing:-.04em}.bbGReadoutVal .bbVal{font-size:inherit}.bbGMax{padding:16px 24px;gap:10px 18px}.bbMiniLbl{font-size:12px;opacity:1}.bbMiniVal{font:600 14px var(--mono)}
-.bbTelemetryStrip{flex-wrap:wrap;gap:8px 18px;font:12px var(--mono);padding:10px}.bbConnectionNotice,.bbRecordingNotice{border:1px solid var(--amber);border-left-width:4px;border-radius:6px;padding:12px 16px;font-size:14px;line-height:1.5;flex-shrink:0}.bbRecordingNotice{border-color:var(--red)}[hidden]{display:none!important}.telemetry-stale .bbSpeed,.telemetry-stale .bbGReadoutRow,.telemetry-stale .bbGPlot{opacity:.4}
+.bbTelemetryStrip{flex-wrap:wrap;gap:8px 18px;font:12px var(--mono);padding:10px}.bbConnectionNotice,.bbRecordingNotice{border:1px solid var(--amber);border-left-width:4px;border-radius:6px;padding:12px 16px;font-size:14px;line-height:1.5;flex-shrink:0}.bbRecordingNotice{border-color:var(--red)}[hidden]{display:none!important}.telemetry-stale .bbGReadoutRow,.telemetry-stale .bbGPlot{opacity:.4}
 .bbModalTitle{font-size:20px}.bbModalContent{border:1px solid var(--divider);border-radius:12px}.bbModalBtn,.bbTrackBtn,.bbSessionBtn,.bbToastBtn,.bbRecBtn,.bbModalClose{min-height:44px;min-width:44px}.bbCardHead{font-size:13px}.bbLbl,.bbVal{font-size:14px}.bbTrackBtn{font-size:13px}.bbDiagCard{border:1px solid var(--divider);border-radius:12px}.bbTrackName{font-size:17px}.bbTrackMeta{font-size:13px}.bbRecordActionBtn.primary,.bbToastBtn.primary{background:var(--ok);color:var(--bg)}
 button:focus-visible,[role=button]:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:3px}button:disabled{opacity:.5;cursor:not-allowed}
 @media(min-width:850px){.bbGCard{min-height:480px}.bbGPlotWrap{position:absolute;right:7%;top:30px;width:45%}.bbGPlotFrame{width:min(45vh,380px)}.bbGTop,.bbGReadoutRow{width:46%}.bbGTop{padding:30px}.bbSpeed{font-size:100px}.bbGReadoutRow{margin:36px 0}.bbGMax{margin-top:auto}.bbLapMain{padding:24px 30px}}
@@ -390,7 +392,7 @@ body:not(.analysis-view) .bbGTopRight{display:block}
 @media(max-width:600px){body:not(.drive-view) .bbQuickActions{display:grid;grid-template-columns:repeat(6,1fr)}body:not(.drive-view) .bbQuickActions button{grid-column:span 2;margin:0;padding:10px 5px}body:not(.drive-view) #analysis-mode,body:not(.drive-view) #drive-mode{grid-column:span 3}}
 .bbRunAction{min-height:44px;margin:0 18px 10px;border:1px solid var(--divider);background:transparent;border-radius:6px;color:var(--text);font:600 11px Inter,sans-serif;cursor:pointer}.bbRunTitle{font:500 34px var(--mono);padding:16px 18px 0}.bbRunChooser{position:relative}.bbRunChoice{display:block;width:100%;min-height:44px;text-align:left;background:var(--surface);color:var(--text);border:1px solid var(--divider);border-radius:6px;font:500 18px var(--mono);padding:8px 10px;cursor:pointer}.bbRunChoice[aria-expanded]::after{content:'';display:inline-block;float:right;border:4px solid transparent;border-top-color:currentColor;margin:9px 0 0 8px}.bbRunOptions{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:8;max-height:max(44px,min(180px,calc(100cqh - 100px)));overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--divider);border-radius:6px;padding:4px;box-shadow:0 6px 18px #0005}.bbRunOptions .bbRunChoice{border-color:transparent}.bbRunOptions .bbRunChoice[aria-pressed="true"]{border-color:var(--ok);color:var(--ok)}.bbRunChoice:focus-visible{outline:2px solid var(--ok);outline-offset:-3px}.bbRunTitle small{font-size:12px;color:var(--text-secondary)}.bbClusterRuns p{font:10px/1.4 var(--mono);color:var(--text-secondary);padding:0 18px 10px}body.cluster-view.cluster-runs .bbClusterRuns{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto}.bbClusterRuns .bbPeakGrid{padding-top:8px;padding-bottom:8px}.bbClusterRuns dd{font-size:24px}
 /* Landscape cluster: fixed timing, selectable instrument, aligned footer rails. */
-.bbElapsedLabel,.bbClusterRecording,.bbClusterTabs,.bbClusterPeaks,.bbClusterRuns,.bbClusterHeader{display:none}
+.bbClusterRecording,.bbClusterTabs,.bbClusterPeaks,.bbClusterRuns,.bbClusterHeader{display:none}
 body.cluster-view #view-dashboard{position:relative}
 body.cluster-view .bbTopbar{max-width:none;padding:4px max(14px,env(safe-area-inset-right)) 4px max(14px,env(safe-area-inset-left));height:52px;min-height:52px;flex-wrap:nowrap}
 body.cluster-view .bbTopRight{margin-right:108px;gap:10px}body.cluster-view .bbDiag,body.cluster-view .bbKebab,body.cluster-view .bbModeLabel,body.cluster-view .bbModeIcon,body.cluster-view .bbRecordingStatus{display:none}
@@ -416,14 +418,14 @@ body.cluster-view .bbClusterTabs{display:flex;flex:0 0 44px;border-bottom:1px so
 body.cluster-view .bbApp .bbGTop{flex:1;height:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 52px;justify-content:stretch;align-items:stretch;padding:0;width:100%}
 body.cluster-view .bbGTopLeft{display:flex;flex-direction:column;padding:12px 18px;min-height:0}body.cluster-view .bbSpeedLine{margin:auto 0;align-items:baseline;gap:4px}
 body.cluster-view .bbApp .bbSpeed{font-size:clamp(64px,12vw,108px);line-height:1;letter-spacing:-.07em}body.cluster-view .bbUnit{font:12px var(--mono);margin:0}
-body.cluster-view .bbInstrumentLabel,body.cluster-view .bbElapsedLabel{display:block;color:var(--text-tertiary);font:10px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;margin:0}
+body.cluster-view .bbInstrumentLabel,.bbElapsedLabel,.bbDeltaLabel{display:block;color:var(--text-secondary);font:11px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;margin:0}
 body.cluster-view .bbApp .bbGTopRight{display:flex;justify-content:space-between;align-items:center;padding:0 18px;font:18px var(--mono);border-top:1px solid var(--divider)}
 body.cluster-view .bbLapCard.active .bbLapActive{display:flex;flex:1;min-height:0;flex-direction:column;position:static}
 body.cluster-view .bbLapMain{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:5px 14px;flex:1;min-height:0;padding:12px 18px 8px;text-align:left}
 body.cluster-view .bbElapsedLabel{grid-column:1;grid-row:1}body.cluster-view .bbLapTime{--timing-font:clamp(30px,5.5vw,56px);grid-column:1;grid-row:2;align-self:center;font-size:clamp(30px,5.5vw,56px);line-height:1.1;letter-spacing:-.065em;white-space:nowrap}
 body.cluster-view .bbReferenceLabel{grid-column:1;grid-row:3;font-size:10px;line-height:1.2;margin:0;color:var(--text-tertiary)}
 body.cluster-view .bbDeltaBar{grid-column:2;grid-row:1/4;align-self:stretch;justify-content:center;margin:0;padding-left:14px;border-left:1px solid var(--divider);gap:8px}
-body.cluster-view .bbDeltaBar::before{content:'DELTA';color:var(--text-tertiary);font:9px var(--mono);letter-spacing:.08em}
+body.cluster-view .bbDeltaLabel{text-align:center}
 body.cluster-view .bbDeltaText{font-size:clamp(24px,3.6vw,38px);line-height:1.1;white-space:nowrap}body.cluster-view .bbDeltaBar.no-ref .bbDeltaText{font-size:12px;white-space:normal;line-height:1.4}body.cluster-view .bbDeltaTrack{height:4px;width:100%}
 body.cluster-view .bbLapTrackName{display:none}body.cluster-view .bbLapMeta{position:absolute;top:15px;right:18px;margin:0;gap:8px}body.cluster-view .bbLapCount,body.cluster-view .bbLapState{font:10px var(--mono)}
 body.cluster-view .bbLapProgress{flex:none;padding:0 18px 8px;font:10px var(--mono)}body.cluster-view .bbLapProgress progress{height:3px;margin-top:4px}
@@ -436,7 +438,7 @@ body.cluster-view.cluster-forces .bbApp .bbGPlotFrame{height:100%;max-height:170
 body.cluster-view .bbGExpand,body.cluster-view .bbPlotMeta{display:none!important}body.cluster-view .bbAxis{font-size:9px}
 body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{display:flex!important;flex:0 0 52px;height:52px;padding:6px 8px;margin:0;border-top:1px solid var(--divider)}body.cluster-view .bbGReadoutCol{gap:3px}body.cluster-view .bbGReadoutLbl{font:9px var(--mono)}body.cluster-view .bbGReadoutVal{font:500 21px/1.1 var(--mono);margin:0}body.cluster-view .bbGDivider{height:28px}
 body.cluster-view.cluster-peaks .bbClusterPeaks{display:flex;flex:1;min-height:0;flex-direction:column}.bbPeakGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 18px;flex:1;align-items:center}.bbPeakGrid dt{font:10px var(--mono);color:var(--text-tertiary);letter-spacing:.06em;margin-bottom:5px}.bbPeakGrid dd{font:500 clamp(20px,3.5vw,30px)/1 var(--mono);letter-spacing:-.06em}.bbPeakGrid small{font-size:12px;color:var(--text-secondary);letter-spacing:0}.bbPeakNote{display:flex;align-items:center;justify-content:center;flex:0 0 52px;border-top:1px solid var(--divider);font:10px/1.4 var(--mono);color:var(--text-tertiary);text-align:center;padding:6px 10px}
-@media(max-height:360px){body.cluster-view .bbTopbar{height:52px;min-height:52px}body.cluster-view .bbApp{padding-top:5px;gap:8px}body.cluster-view .bbLapMain{padding:8px 12px;gap:3px 10px}body.cluster-view .bbGTopLeft{padding:8px 12px}body.cluster-view .bbApp .bbSpeed{font-size:72px}body.cluster-view .bbLapTime{--timing-font:34px;font-size:34px}body.cluster-view .bbLapProgress{font-size:9px;padding-bottom:5px}body.cluster-view .bbReferenceLabel{font-size:9px}body.cluster-view .bbLapHistValue{--timing-font:16px;font-size:16px}body.cluster-view .bbLapMeta{right:12px}body.cluster-view .bbDeltaBar{padding-left:10px}body.cluster-view .bbDeltaBar::before{font-size:8px}body.cluster-view .bbStatusCluster{gap:6px;font-size:9px}}
+@media(max-height:360px){body.cluster-view .bbTopbar{height:52px;min-height:52px}body.cluster-view .bbApp{padding-top:5px;gap:8px}body.cluster-view .bbLapMain{padding:8px 12px;gap:3px 10px}body.cluster-view .bbGTopLeft{padding:8px 12px}body.cluster-view .bbApp .bbSpeed{font-size:72px}body.cluster-view .bbLapTime{--timing-font:34px;font-size:34px}body.cluster-view .bbLapProgress{font-size:9px;padding-bottom:5px}body.cluster-view .bbReferenceLabel{font-size:9px}body.cluster-view .bbLapHistValue{--timing-font:16px;font-size:16px}body.cluster-view .bbLapMeta{right:12px}body.cluster-view .bbDeltaBar{padding-left:10px}body.cluster-view .bbDeltaLabel{font-size:10px}body.cluster-view .bbStatusCluster{gap:6px;font-size:9px}}
 
 .bbForceTools{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;font:9px var(--mono);color:var(--text-tertiary)}.bbForceTools button{white-space:nowrap;flex-shrink:0;min-height:44px;padding:0 8px;border:0;background:none;color:var(--text-secondary);font:inherit;cursor:pointer}
 body.cluster-view.cluster-forces .bbApp .bbGPlotWrap{flex-direction:column;padding:0 10px 4px;gap:0}body.cluster-view.cluster-forces .bbGPlotFrame{min-height:0;flex:1}body.cluster-view.cluster-forces .bbForceTools{flex:0 0 44px}body.cluster-view.cluster-forces .bbApp .bbGPlotFrame{height:calc(100% - 44px)}
@@ -530,7 +532,6 @@ body.cluster-view .bbInstrumentReveal,body.cluster-view .bbClusterTabs button{fo
 body.cluster-view .bbInstrumentReveal::after{content:"";display:inline-block;border:4px solid transparent;border-top-color:currentColor;margin:0 0 -3px 7px}
 body.cluster-view .bbLapHistLabel,body.cluster-view .bbElapsedLabel,body.cluster-view .bbInstrumentLabel,body.cluster-view .bbReferenceLabel{font-size:11px}
 body.cluster-view .bbLapCount,body.cluster-view .bbLapState{font-size:11px}
-body.cluster-view .bbDeltaBar::before{font-size:11px}
 body.cluster-view .bbDeltaBar.no-ref .bbDeltaText{font-size:32px;line-height:1}
 body.cluster-view .bbLapResult{background:var(--surface);color:var(--text);font-size:12px}
 body.cluster-view .bbLapResult.new-best{color:var(--ok)}
@@ -611,7 +612,12 @@ body.analysis-view .bbGPlotFrame{display:flex;align-items:center;justify-content
 body.cluster-view.cluster-forces .bbClusterSpeed,body.cluster-view.cluster-peaks .bbClusterSpeed,body.cluster-view.cluster-runs .bbClusterSpeed{display:flex}
 body.cluster-view .bbClusterSpeed+button{margin-left:auto}
 body.cluster-view.cluster-forces .bbClusterSpeed+button,body.cluster-view.cluster-peaks .bbClusterSpeed+button,body.cluster-view.cluster-runs .bbClusterSpeed+button{margin-left:0}
-.telemetry-stale .bbClusterSpeed{opacity:.4}
+.bbSpeedStatus{min-height:1.35em;margin-top:4px;color:var(--amber);font:600 12px/1.35 Inter,sans-serif}
+#cluster-gps[data-unavailable="true"]{color:var(--amber)}
+.bbClusterSpeedStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.cluster-view .bbSpeedStatus{display:none}
+.drive-view .bbLapHeading{display:contents}
+body:not(.drive-view) .bbLapMain{padding-top:10px}
 /* A real reference match owns this rail; compact layout never suppresses it. */
 body.cluster-view .bbLapProgress:not([hidden]){display:flex;align-items:center;gap:8px;flex:0 0 24px;min-height:24px;padding:3px 14px;border-top:1px solid var(--divider);font:10px/1 var(--mono)}
 body.cluster-view .bbLapProgress progress{flex:1;min-width:0;height:4px;margin:0}
@@ -689,7 +695,7 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
     <div class="bbQuickActions" aria-label="Session controls"><button id="quick-tracks">Tracks</button><button id="quick-record">Record session</button><button id="quick-data">Saved data</button></div>
     <div id="save-status" class="bbSaveStatus" role="status" hidden></div>
     <section class="bbCard bbLapCard inactive" id="lap-section">
-        <div class="bbClusterHeader"><span class="bbClusterHealth"><span id="cluster-link">Connecting</span><span id="cluster-gps">GPS —</span><span id="cluster-rec">REC OFF</span></span><span class="bbClusterSpeed" aria-label="Speed"><span class="bbNum" id="cluster-speed-value"><span class="bbSpeedPadding">00</span>0</span><span id="cluster-speed-unit">km/h</span></span><button id="cluster-controls" aria-expanded="false">Controls</button></div>
+        <div class="bbClusterHeader"><span class="bbClusterHealth"><span id="cluster-link">Connecting</span><span id="cluster-gps" data-unavailable="true">Waiting for GPS</span><span class="bbClusterSpeedStatus" id="cluster-speed-status" role="status">Waiting for GPS</span><span id="cluster-rec">REC OFF</span></span><span class="bbClusterSpeed" role="group" aria-label="Speed" aria-describedby="cluster-link cluster-gps"><span class="bbNum" id="cluster-speed-value">—</span><span id="cluster-speed-unit">km/h</span></span><button id="cluster-controls" aria-expanded="false">Controls</button></div>
         <div class="bbDrivePanel" id="drive-panel">
             <div class="bbDriveState" id="drive-state" role="status">Ready to record</div>
             <div class="bbDriveBody" tabindex="0" aria-label="Recording metrics and health"><div class="bbDriveMetrics"><div><div class="bbDriveLabel">Duration</div><div class="bbDriveNumber" id="drive-duration">—</div></div><div><div class="bbDriveLabel">Distance · partial</div><div class="bbDriveNumber"><span id="drive-distance">—</span><small id="drive-distance-unit">km</small></div></div></div>
@@ -701,10 +707,13 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
             <button class="bbLapSetupBtn" id="btn-tracks">Select track</button>
         </div>
         <div class="bbLapActive" id="lap-active">
-            <button class="bbLapStop" id="btn-lap-stop" onclick="event.stopPropagation();confirmStopTiming();" title="Stop timing" aria-label="Stop timing">×</button>
             <div class="bbLapMain">
-                <div class="bbElapsedLabel">Elapsed</div><div class="bbLapTime bbNum" id="lap-time">0:00.000</div>
-                <div class="bbReferenceLabel" id="reference-label"></div><div class="bbDeltaBar no-ref" id="delta-bar"><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
+                <div class="bbLapHeading">
+                    <div class="bbElapsedLabel">Elapsed</div>
+                    <button class="bbLapStop" id="btn-lap-stop" type="button" onclick="event.stopPropagation();confirmStopTiming();">Stop timing</button>
+                </div>
+                <div class="bbLapTime bbNum" id="lap-time">0:00.000</div>
+                <div class="bbReferenceLabel" id="reference-label"></div><div class="bbDeltaBar no-ref" id="delta-bar" role="group" aria-labelledby="delta-label"><span class="bbDeltaLabel" id="delta-label">Reference delta</span><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack" aria-hidden="true"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
                 <div class="bbLapTrackName" id="lap-track-name"></div>
                 <div class="bbLapMeta">
                     <span class="bbLapCount" id="lap-count">Lap 1</span>
@@ -742,7 +751,8 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
         <div class="bbClusterRuns"><div class="bbRunTitle"><div class="bbRunChooser" id="run-chooser"><button class="bbRunChoice" id="run-interval" aria-label="Run interval: 80–120 km/h" aria-expanded="false" aria-controls="run-options">80–120 km/h</button><div class="bbRunOptions" id="run-options" role="group" aria-label="Run interval choices" hidden><button class="bbRunChoice" id="run-lower" aria-pressed="false">50–100 km/h</button><button class="bbRunChoice" id="run-overtaking" aria-pressed="true">80–120 km/h</button><button class="bbRunChoice" id="run-short" aria-pressed="false">80–100 km/h</button><button class="bbRunChoice" id="run-upper" aria-pressed="false">100–130 km/h</button><button class="bbRunChoice" id="run-standing" aria-pressed="false">0–100 km/h</button><button class="bbRunChoice" id="run-quarter" aria-pressed="false">1/4 mile</button></div></div></div><dl class="bbPeakGrid"><div><dt>LAST</dt><dd id="run-last">—</dd></div><div><dt>BEST</dt><dd id="run-best">—</dd></div></dl><p id="run-status" role="status">Record to measure</p><button class="bbRunAction" id="run-record">Record session</button><div class="bbPeakNote" id="run-note">GPS estimate · no rollout</div></div><div class="bbClusterPeaks" title="Strongest sample-ending 0.5-second averages, moving samples this page session"><span class="bbPeakScope">0.5 s peaks</span><dl class="bbPeakGrid"><div><dt>ACCEL</dt><dd><span id="effort-accel">—</span><small> g</small></dd></div><div><dt>BRAKING</dt><dd><span id="effort-brake">—</span><small> g</small></dd></div><div><dt>LEFT</dt><dd><span id="effort-left">—</span><small> g</small></dd></div><div><dt>RIGHT</dt><dd><span id="effort-right">—</span><small> g</small></dd></div></dl></div>
         <div class="bbGTop">
             <div class="bbGTopLeft">
-                <div class="bbInstrumentLabel">Speed</div><div class="bbSpeedLine"><span class="bbSpeed bbNum" id="speed"><span class="bbSpeedPadding">00</span>0</span><span class="bbUnit" id="speed-unit">km/h</span></div>
+                <div class="bbInstrumentLabel">Speed</div><div class="bbSpeedLine" role="group" aria-label="Speed" aria-describedby="speed-status"><span class="bbSpeed bbNum" id="speed">—</span><span class="bbUnit" id="speed-unit">km/h</span></div>
+                <div class="bbSpeedStatus" id="speed-status" role="status">Waiting for GPS</div>
                 <div class="bbManeuver" id="maneuver">—</div>
             </div>
             <div class="bbGTopRight bbSpeedMaximum" title="Maximum speed with fresh GPS since opening this page"><span class="bbInstrumentLabel">Max</span><span><span class="bbNum" id="speed-maximum">—</span> <span id="speed-maximum-unit">km/h</span></span></div>
@@ -3382,17 +3392,45 @@ let maximumFreshSpeed=null;
 let speed_ema=0,displaySessionStart=performance.now();
 // Speed display preferences. Stored/data-processing units remain unchanged.
 let speedUnit='km/h';try{if(localStorage.getItem('blackbox-speed-unit')==='mph')speedUnit='mph'}catch{}
+let liveSpeed=null,liveSpeedAt=null,speedStatus='Waiting for GPS';
 function speedForDisplay(kmh,unit=speedUnit){return Math.round(kmh/(unit==='mph'?1.609344:1))}
 function renderSpeedValue(value){
-    const digits=String(value),padding='0'.repeat(Math.max(0,3-digits.length));
-    const html=(padding?'<span class="bbSpeedPadding">'+padding+'</span>':'')+digits;
+    const digits=value===null?'—':String(value),padding=value===null?'':'0'.repeat(Math.max(0,3-digits.length));
+    const html=(padding?'<span class="bbSpeedPadding" aria-hidden="true">'+padding+'</span>':'')+digits;
     for(const id of ['speed','cluster-speed-value'])if($(id).innerHTML!==html)$(id).innerHTML=html;
+}
+function renderLiveSpeed(){
+    if(liveSpeed!==null&&performance.now()-liveSpeedAt>300){
+        liveSpeed=null;
+        speedStatus='No fresh data';
+    }
+    const unavailable=liveSpeed===null;
+    renderSpeedValue(unavailable?null:speedForDisplay(liveSpeed<1?0:liveSpeed));
+    if(unavailable)$('speed').classList.remove('peak');
+    const status=$('speed-status');
+    if(status.textContent!==speedStatus)status.textContent=speedStatus;
+    const clusterStatus=$('cluster-speed-status'),announcement=speedStatus||'GPS ready';
+    if(clusterStatus.textContent!==announcement)clusterStatus.textContent=announcement;
+    const clusterGps=$('cluster-gps'),rate=$('gpsHz').textContent;
+    let clusterLabel=speedStatus;
+    if(!unavailable)clusterLabel=rate==='GPS --'?'GPS ready':rate;
+    else if(speedStatus==='No fresh data')clusterLabel='No GPS data';
+    else if(speedStatus==='Offline'||speedStatus==='Invalid data')clusterLabel='GPS —';
+    if(clusterGps.textContent!==clusterLabel)clusterGps.textContent=clusterLabel;
+    if(clusterGps.dataset.unavailable!==String(unavailable))clusterGps.dataset.unavailable=String(unavailable);
+}
+function updateLiveSpeed(speed,status=''){
+    const now=performance.now();
+    liveSpeed=speed===null||liveSpeed===null||now-liveSpeedAt>300?speed:0.7*speed+0.3*liveSpeed;
+    liveSpeedAt=now;
+    speedStatus=status;
+    renderLiveSpeed();
 }
 function renderSpeedUnits(){
     if(typeof renderDrive==='function')renderDrive();
     $('speed-unit').textContent=$('speed-maximum-unit').textContent=$('cluster-speed-unit').textContent=speedUnit;
     $('menu-units').textContent='Speed units: '+speedUnit;
-    renderSpeedValue(speed_ema<1?0:speedForDisplay(speed_ema));
+    renderLiveSpeed();
     $('speed-maximum').textContent=maximumFreshSpeed===null?'—':speedForDisplay(maximumFreshSpeed);
     if(typeof syncRunUnits==='function')syncRunUnits();
 }
@@ -3564,7 +3602,11 @@ const telemetryStartedAt=performance.now();
 let lastTelemetryAt=null,telemetryUnavailable=false;
 function checkTelemetryFreshness(){
     const age=performance.now()-(lastTelemetryAt??telemetryStartedAt);
-    if(age>300){clearForces('No fresh force data');if(typeof trackAutoDetector!=='undefined')trackAutoDetector.withdraw()}
+    if(age>300){
+        if(lastTelemetryAt!==null&&!telemetryUnavailable)updateLiveSpeed(null,'No fresh data');
+        clearForces('No fresh force data');
+        if(typeof trackAutoDetector!=='undefined')trackAutoDetector.withdraw();
+    }
     if(age>1500&&!telemetryUnavailable){telemetryUnavailable=true;markTelemetryUnavailable('No fresh data')}
 }
 // End receipt freshness watchdog.
@@ -3618,23 +3660,23 @@ function process(buf,timing=null){
     emaGy=alpha*lng+(1-alpha)*emaGy;
 
     speed_ema=0.7*sp+0.3*speed_ema;
-    const dspd=speed_ema<1?0:speedForDisplay(speed_ema);
 
     const mag=Math.sqrt(emaGx*emaGx+emaGy*emaGy);
     const noise=speed_ema<5?0.04:0.015;
     const gx=mag<noise?0:emaGx,gy=mag<noise?0:emaGy;
 
+    const freshGps=gpsOk===1&&Number.isFinite(timing?.gps_age_ms)&&timing.gps_age_ms>=0&&timing.gps_age_ms<=300;
+    updateLiveSpeed(freshGps?sp:null,freshGps?'':gpsOk===1?'GPS stale':'Waiting for GPS');
     const speedEl=$('speed');
-    if(speed_ema>peak){
-        peak=speed_ema;speedEl.classList.add('peak');
+    if(freshGps&&liveSpeed>peak){
+        peak=liveSpeed;speedEl.classList.add('peak');
         if(peakHighlightTimeout)clearTimeout(peakHighlightTimeout);
         peakHighlightTimeout=setTimeout(()=>speedEl.classList.remove('peak'),900);
     }
-    renderSpeedValue(dspd);
-    if(gpsOk===1&&Number.isFinite(timing?.gps_age_ms)&&timing.gps_age_ms>=0&&timing.gps_age_ms<=300)maximumFreshSpeed=Math.max(maximumFreshSpeed??0,sp);
+    if(freshGps)maximumFreshSpeed=Math.max(maximumFreshSpeed??0,sp);
     $('speed-maximum').textContent=maximumFreshSpeed===null?'—':speedForDisplay(maximumFreshSpeed);
 
-    driveReadiness={at:performance.now(),gps:gpsOk===1&&Number.isFinite(timing?.gps_age_ms)&&timing.gps_age_ms>=0&&timing.gps_age_ms<=300,imu:Number.isFinite(timing?.imu_age_ms)&&timing.imu_age_ms>=0&&timing.imu_age_ms<=200};
+    driveReadiness={at:performance.now(),gps:freshGps,imu:Number.isFinite(timing?.imu_age_ms)&&timing.imu_age_ms>=0&&timing.imu_age_ms<=200};
     const modeUsable=forcesUsable(gpsOk,timing?.gps_age_ms,timing?.imu_age_ms);
     currentModeColor=getModeColorHex(modeUsable?mo:0);
     const el=$('maneuver');
@@ -3714,11 +3756,16 @@ function markTelemetryUnavailable(label){
     $('lap-result').hidden=true;lapResultGeneration++;
     if(lapTimerActive){$('lap-state').textContent='Timing unconfirmed';$('lap-state').classList.remove('timing');$('lap-section').classList.remove('timing')}
     if(lapTracker)lapTracker.invalidate();updateLapProgress(false);updateDeltaBar({deltaMs:null,hasRef:!!referenceLap});
-    $('liveDot').classList.remove('on');$('gpsDot').classList.remove('on');$('stxt').textContent=label;
-    $('gpsHz').textContent='GPS --';$('cluster-link').textContent=label;$('cluster-gps').textContent='GPS —';currentPos.valid=false;lastGpsState=false;
-    document.body.classList.add('telemetry-stale');$('connection-notice').hidden=false;
-    $('connection-notice').title=label==='Invalid data'?'Invalid telemetry rejected. Values below are from the last accepted sample.':label==='Offline'?'Connection lost. Showing last received values; reconnect to Blackbox Wi-Fi.':'Telemetry paused. Values below are not live.';
-    $('connection-notice').textContent=label==='Invalid data'?'Invalid telemetry · values frozen':label==='Offline'?'Disconnected · values frozen':'Telemetry paused · values frozen';
+    $('liveDot').classList.remove('on');$('gpsDot').classList.remove('on');
+    const linkStatus=$('stxt');if(linkStatus.textContent!==label)linkStatus.textContent=label;
+    $('gpsHz').textContent='GPS --';$('cluster-link').textContent=label;currentPos.valid=false;lastGpsState=false;
+    updateLiveSpeed(null,label);
+    document.body.classList.add('telemetry-stale');
+    const notice=$('connection-notice');
+    const message=label==='Invalid data'?'Invalid telemetry · values frozen':label==='Offline'?'Disconnected · values frozen':'Telemetry paused · values frozen';
+    notice.title=label==='Invalid data'?'Invalid telemetry rejected.':label==='Offline'?'Connection lost. Reconnect to Blackbox Wi-Fi.':'Telemetry paused. Timing is unconfirmed.';
+    if(notice.textContent!==message)notice.textContent=message;
+    notice.hidden=false;
 }
 async function poll(){
     const started=performance.now();
@@ -3736,7 +3783,10 @@ async function poll(){
             try{process(a.buffer,j.timing||null)}catch(error){markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
             lastSeq=j.seq;lastTelemetryAt=performance.now();telemetryUnavailable=false;
             document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
-            $('liveDot').classList.add('on');$('stxt').textContent='LIVE';
+            $('liveDot').classList.add('on');
+            const linkStatus=$('stxt'),clusterLink=$('cluster-link');
+            if(linkStatus.textContent!=='LIVE')linkStatus.textContent='LIVE';
+            if(clusterLink.textContent!=='LIVE')clusterLink.textContent='LIVE';
         }
         setTimeout(poll,Math.max(0,33-(performance.now()-started)));
     }catch(e){markTelemetryUnavailable('Offline');setTimeout(poll,500)}
@@ -4738,7 +4788,7 @@ setInterval(()=>{
     $('session-time').textContent=fmtTime(Math.max(0,performance.now()-displaySessionStart));
     if(lastGpsState){$('gpsDot').classList.add('on');$('gpsHz').textContent='GPS '+Math.round(fusion.gps_rate)}
     else{$('gpsDot').classList.remove('on');$('gpsHz').textContent='GPS --'}
-    $('cluster-link').textContent=$('stxt').textContent;$('cluster-gps').textContent=$('gpsHz').textContent;$('cluster-rec').textContent=$('cluster-recording').textContent;$('cluster-rec').classList.toggle('recording',rec);
+    $('cluster-link').textContent=$('stxt').textContent;renderLiveSpeed();$('cluster-rec').textContent=$('cluster-recording').textContent;$('cluster-rec').classList.toggle('recording',rec);
     $('gps-acc').textContent=lastGpsState&&currentPos&&currentPos.sigma>0?currentPos.sigma.toFixed(1):'--';
     updateRecUI();
 },1000);

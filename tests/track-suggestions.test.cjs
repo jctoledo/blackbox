@@ -40,7 +40,7 @@ test('presentation rechecks generation and fresh GPS; only explicit activation c
 });
 test('receipt watchdog and offline handler withdraw suggestions without another telemetry callback',async()=>{
  const p=setup(),detected=await p.detect();p.c.showTrackDetectedToast(detected.track,detected.generation);
- Object.assign(p.c,{clearForces(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,referenceLap:null,updateLapProgress(){},updateDeltaBar(){}});
+ Object.assign(p.c,{clearForces(){},updateLiveSpeed(){},lapResultGeneration:0,lapTimerActive:false,lapTracker:null,referenceLap:null,updateLapProgress(){},updateDeltaBar(){}});
  vm.runInContext(slice('// Receipt freshness watchdog.', '// End receipt freshness watchdog.')+slice('function markTelemetryUnavailable(', 'async function poll()'),p.c);vm.runInContext('lastTelemetryAt=performance.now()',p.c);
  p.advance(301);p.c.checkTelemetryFreshness();assert.equal(p.$('track-suggestion').hidden,true);
  p.advance(3100);const again=await p.detect();p.c.showTrackDetectedToast(again.track,again.generation);p.c.markTelemetryUnavailable('Offline');assert.equal(p.$('track-suggestion').hidden,true);assert.equal(p.c.currentPos.valid,false);
