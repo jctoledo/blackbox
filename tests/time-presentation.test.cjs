@@ -2,8 +2,14 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const html=fs.readFileSync('sensors/blackbox/web/dashboard.html','utf8');
 const c={};vm.createContext(c);vm.runInContext(html.slice(html.indexOf('function timeTextParts('),html.indexOf('function decorateTimeElement(')),c);
 test('all duration formats retain exact text and fade only leading integer zeros',()=>{
- for(const [text,dim] of [['0:03.284','00'],['0:00.003','000'],['1:03:09.020','00'],['10:10.100',''],['+0.18s','0'],['−0.02 s','0'],['±0.00s','0'],['0.12 s','0'],['0:00','000'],['≥ 0:03','00'],['BEST LAP 0:46.744','0'],['0s','0']]){
+ for(const [text,dim] of [['0:03.284','00'],['0:00.003','000'],['1:03:09.020','00'],['10:10.100',''],['0.12 s','0'],['0:00','000'],['≥ 0:03','00'],['BEST LAP 0:46.744','0'],['0s','0']]){
   const parts=c.timeTextParts(text);assert.equal(parts.map(p=>p.text).join(''),text);assert.equal(parts.filter(p=>p.dim).map(p=>p.text).join(''),dim,text);
+ }
+});
+test('signed deltas keep the sign, zero and decimal point at full emphasis',()=>{
+ for(const text of ['+0.18s','−0.02 s','-0.02s','±0.00s','+12.4s']){
+  const parts=c.timeTextParts(text);assert.equal(parts.length,1,text);assert.equal(parts[0].text,text);
+  assert.equal(parts.some(part=>part.dim||part.separator),false,text);
  }
 });
 test('non-time values and fractional precision do not receive padding treatment',()=>{

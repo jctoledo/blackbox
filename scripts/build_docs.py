@@ -27,7 +27,6 @@ PAGES = {'BACKUP.md': ('backup', 'Back up and restore long Blackbox recordings s
          'LAP_TIMER.md': ('lap-timer', 'GPS lap timer setup and troubleshooting'),
          'SENSOR_FUSION.md': ('sensor-fusion', 'GPS and IMU sensor fusion in Rust'),
          'ENGINEERING.md': ('engineering-review', 'How Blackbox works: timing, telemetry, and data ownership')}
-STYLE = '''body{margin:0;background:#090d12;color:#edf3f8;font:17px/1.8 system-ui,sans-serif}header,main,footer{max-width:880px;margin:auto;padding:28px}header{border-bottom:1px solid #344554;display:flex;gap:24px;flex-wrap:wrap}a{color:#d7ff45}header a{font-size:14px}h1,h2,h3{line-height:1.2;letter-spacing:-.025em}h1{font-size:clamp(32px,5vw,48px)}h2{margin-top:2em}pre{background:#151f29;color:#e5eddd;overflow:auto;padding:20px;border-radius:8px;font-size:13px}code{font-size:.85em}table{display:block;overflow:auto;border-collapse:collapse;font-size:14px}th,td{padding:12px;border:1px solid #344554;text-align:left;min-width:100px}blockquote{border-left:3px solid #7b9c60;padding-left:20px;color:#b1c0cc}img{max-width:100%;height:auto}footer{font-size:13px;color:#b1c0cc}:focus-visible{outline:3px solid #c78029;outline-offset:3px}h2,h3{scroll-margin-top:20px}'''
 
 
 def link(match):
@@ -53,7 +52,44 @@ def main():
         content = content.replace('src="assets/', 'src="../assets/')
         url = BASE + f'guides/{slug}.html'
         title = html.escape(description + ' | Blackbox')
-        document = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><meta name="description" content="{html.escape(description)}: implementation, setup, known limits, and reproducible checks for the open-source ESP32-C3 telemetry project."><link rel="canonical" href="{url}"><meta name="robots" content="index,follow,max-image-preview:large"><meta property="og:type" content="article"><meta property="og:title" content="{title}"><meta property="og:url" content="{url}"><meta property="og:description" content="{html.escape(description)}"><meta property="og:image" content="{BASE}dashboard-cluster-v14.jpg"><meta name="twitter:card" content="summary_large_image"><style>{STYLE}</style><link rel="stylesheet" href="../site-theme.css"></head><body class="bbSite bbGuide"><header><a href="../">BLACKBOX /</a><a href="diy-gps-lap-timer.html">Start here</a><a href="lap-timer.html">Lap timing</a><a href="sensor-fusion.html">Sensor fusion</a><a href="engineering-review.html">How it works</a><a href="build.html">Build</a><a href="recording-replay.html">Record / replay</a><a href="maths-and-rates.html">Maths</a></header><main>{content}</main><footer>Open source under MIT. <a href="https://github.com/jctoledo/blackbox/blob/main/docs/{source}">View the maintained source</a>. Published firmware may lag source changes.</footer></body></html>'''
+        document = f'''<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{title}</title>
+    <meta name="description" content="{html.escape(description)}: implementation, setup, known limits, and reproducible checks for the open-source ESP32-C3 telemetry project.">
+    <link rel="canonical" href="{url}">
+    <meta name="robots" content="index,follow,max-image-preview:large">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="{title}">
+    <meta property="og:url" content="{url}">
+    <meta property="og:description" content="{html.escape(description)}">
+    <meta property="og:image" content="{BASE}dashboard-cluster-v15.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="guide">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="guide-header">
+        <nav class="guide-nav" aria-label="Guides">
+            <a class="nav-brand" href="../">Blackbox</a>
+            <a href="diy-gps-lap-timer.html">Start here</a>
+            <a href="lap-timer.html">Lap timing</a>
+            <a href="sensor-fusion.html">Sensor fusion</a>
+            <a href="engineering-review.html">How it works</a>
+            <a href="build.html">Build</a>
+            <a href="recording-replay.html">Record and replay</a>
+            <a href="maths-and-rates.html">Maths</a>
+        </nav>
+    </header>
+    <main id="main" tabindex="-1">
+{content}
+    </main>
+    <footer>Open source under MIT. <a href="https://github.com/jctoledo/blackbox/blob/main/docs/{source}">View the maintained source</a>. Published firmware may lag source changes.</footer>
+</body>
+</html>
+'''
         (directory / f'{slug}.html').write_text(document)
         urls.append(url)
     sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
