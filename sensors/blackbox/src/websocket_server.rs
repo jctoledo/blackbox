@@ -230,6 +230,12 @@ impl TelemetryServerState {
         }
     }
 
+    pub fn record_gps_altitude(&self, altitude: ublox_gps::AltitudeFix) {
+        if let Ok(mut log) = self.gps_log.lock() {
+            log.update_altitude(altitude);
+        }
+    }
+
     pub fn update_telemetry(&self, data: &[u8], mut timing: TimingTelemetry) {
         if let Ok(log) = self.gps_log.lock() {
             let (boot_id, event) = log.latest();
@@ -511,7 +517,10 @@ impl TelemetryServer {
             "/api/gps-log",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
-                let snapshot = gps_state.gps_log.lock().ok().map(|log| log.snapshot());
+                let snapshot = gps_state.gps_log.lock().ok().map(|mut log| {
+                    let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                    log.snapshot(now_us)
+                });
                 let json = serde_json::to_string(&snapshot).unwrap_or_else(|_| "null".into());
                 let mut response = req.into_response(
                     200,

@@ -133,6 +133,9 @@ pub struct GpsFix {
     pub second: u8,
     /// Altitude above mean sea level (meters) - from GGA
     pub altitude: f32,
+    /// The GGA altitude has the same receiver epoch as this accepted RMC.
+    pub altitude_valid: bool,
+    pub altitude_fix: Option<AltitudeFix>,
     /// Number of satellites in use - from GGA
     pub satellites: u8,
     /// Fix quality indicator - from GGA
@@ -143,6 +146,14 @@ pub struct GpsFix {
     pub pdop: f32,
     /// Vertical dilution of precision - from GSA
     pub vdop: f32,
+}
+
+/// A GGA height and optional GST altitude-error standard deviation, in metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AltitudeFix {
+    pub utc_us: u64,
+    pub msl_m: f32,
+    pub vertical_accuracy_m: Option<f32>,
 }
 
 /// Metadata for each checksum-valid RMC sentence, including invalid-status fixes.
@@ -185,6 +196,8 @@ pub struct NmeaParser {
     /// Flag set when a new valid RMC fix is received (cleared by take_new_fix)
     new_fix_available: bool,
     rmc_timing: RmcTiming,
+    gga_altitude: Option<(u64, f32)>,
+    gst_accuracy: Option<(u64, f32)>,
 }
 
 impl NmeaParser {
@@ -213,6 +226,8 @@ impl NmeaParser {
             position_based_speed: 0.0,
             new_fix_available: false,
             rmc_timing: RmcTiming::default(),
+            gga_altitude: None,
+            gst_accuracy: None,
         }
     }
 
@@ -402,103 +417,69 @@ impl NmeaParser {
             self.parse_rmc(line);
         } else if line.starts_with("$GPGGA") || line.starts_with("$GNGGA") {
             self.parse_gga(line);
+        } else if line.starts_with("$GPGST") || line.starts_with("$GNGST") {
+            self.parse_gst(line);
         } else if line.starts_with("$GPGSA") || line.starts_with("$GNGSA") {
             self.parse_gsa(line);
         }
     }
 
-    /// Parse GGA sentence for altitude, satellites, fix quality, and HDOP
-    /// Format: $GPGGA,hhmmss.ss,lat,N/S,lon,E/W,quality,numSV,hdop,alt,M,sep,M,age,refID*CS
-    #[cfg(not(any(test, feature = "std")))]
+    /// Parse GGA satellite status and timestamped mean-sea-level altitude.
     fn parse_gga(&mut self, line: &str) {
-        let mut field_idx = 0;
-        let mut field_start = 0;
-        let mut fields: [&str; 15] = [""; 15];
-
-        for (i, &byte) in line.as_bytes().iter().enumerate() {
-            if byte == b',' || byte == b'*' || i == line.len() - 1 {
-                if field_idx < 15 {
-                    let end = if byte == b',' || byte == b'*' {
-                        i
-                    } else {
-                        i + 1
-                    };
-                    fields[field_idx] = &line[field_start..end];
-                    field_idx += 1;
-                }
-                field_start = i + 1;
-            }
+        let mut fields = [""; 11];
+        for (i, field) in line.split([',', '*']).take(fields.len()).enumerate() {
+            fields[i] = field;
         }
-
-        if field_idx < 10 {
-            return;
-        }
-
-        // Field 6: Fix quality (0=invalid, 1=GPS, 2=DGPS, etc.)
-        if let Ok(q) = fields[6].parse::<u8>() {
-            self.last_fix.fix_quality = match q {
-                0 => FixQuality::NoFix,
-                1 => FixQuality::GpsFix,
-                2 => FixQuality::DgpsFix,
-                3 => FixQuality::PpsFix,
-                4 => FixQuality::RtkFixed,
-                5 => FixQuality::RtkFloat,
-                6 => FixQuality::DeadReckoning,
-                _ => FixQuality::NoFix,
-            };
-        }
-
-        // Field 7: Number of satellites
-        if let Ok(sats) = fields[7].parse::<u8>() {
+        self.last_fix.fix_quality = match fields[6] {
+            "1" => FixQuality::GpsFix,
+            "2" => FixQuality::DgpsFix,
+            "3" => FixQuality::PpsFix,
+            "4" => FixQuality::RtkFixed,
+            "5" => FixQuality::RtkFloat,
+            "6" => FixQuality::DeadReckoning,
+            _ => FixQuality::NoFix,
+        };
+        if let Ok(sats) = fields[7].parse() {
             self.last_fix.satellites = sats;
         }
-
-        // Field 8: HDOP
-        if let Ok(hdop) = parse_f32(fields[8]) {
+        if let Ok(hdop) = fields[8].parse() {
             self.last_fix.hdop = hdop;
         }
-
-        // Field 9: Altitude (meters above mean sea level)
-        if let Ok(alt) = parse_f32(fields[9]) {
-            self.last_fix.altitude = alt;
-        }
+        self.gga_altitude =
+            utc_us_of_day(fields[1]).zip(fields[9].parse::<f32>().ok().filter(|altitude| {
+                altitude.is_finite()
+                    && fields[10] == "M"
+                    && self.last_fix.fix_quality != FixQuality::NoFix
+            }));
+        self.refresh_altitude();
     }
 
-    #[cfg(any(test, feature = "std"))]
-    fn parse_gga(&mut self, line: &str) {
-        let fields: Vec<&str> = line.split([',', '*']).collect();
+    /// GST contains the receiver's altitude-error standard deviation in metres.
+    fn parse_gst(&mut self, line: &str) {
+        let mut fields = line.split([',', '*']).skip(1);
+        let epoch = fields.next().and_then(utc_us_of_day);
+        let accuracy = fields
+            .nth(6)
+            .and_then(|field| field.parse::<f32>().ok())
+            .filter(|value| value.is_finite() && *value >= 0.0);
+        self.gst_accuracy = epoch.zip(accuracy);
+        self.refresh_altitude();
+    }
 
-        if fields.len() < 10 {
-            return;
-        }
-
-        // Field 6: Fix quality
-        if let Ok(q) = fields[6].parse::<u8>() {
-            self.last_fix.fix_quality = match q {
-                0 => FixQuality::NoFix,
-                1 => FixQuality::GpsFix,
-                2 => FixQuality::DgpsFix,
-                3 => FixQuality::PpsFix,
-                4 => FixQuality::RtkFixed,
-                5 => FixQuality::RtkFloat,
-                6 => FixQuality::DeadReckoning,
-                _ => FixQuality::NoFix,
-            };
-        }
-
-        // Field 7: Number of satellites
-        if let Ok(sats) = fields[7].parse::<u8>() {
-            self.last_fix.satellites = sats;
-        }
-
-        // Field 8: HDOP
-        if let Ok(hdop) = fields[8].parse::<f32>() {
-            self.last_fix.hdop = hdop;
-        }
-
-        // Field 9: Altitude
-        if let Ok(alt) = fields[9].parse::<f32>() {
-            self.last_fix.altitude = alt;
+    fn refresh_altitude(&mut self) {
+        self.last_fix.altitude_fix = self.gga_altitude.and_then(|(utc_us, msl_m)| {
+            (self.last_fix.valid && self.rmc_timing.utc_us == Some(utc_us)).then(|| AltitudeFix {
+                utc_us,
+                msl_m,
+                vertical_accuracy_m: self
+                    .gst_accuracy
+                    .filter(|(gst_utc_us, _)| *gst_utc_us == utc_us)
+                    .map(|(_, accuracy)| accuracy),
+            })
+        });
+        self.last_fix.altitude_valid = self.last_fix.altitude_fix.is_some();
+        if let Some(altitude) = self.last_fix.altitude_fix {
+            self.last_fix.altitude = altitude.msl_m;
         }
     }
 
@@ -572,6 +553,8 @@ impl NmeaParser {
     // Shared by std and no_std builds: only complete, valid fixes may advance timing.
     fn parse_rmc(&mut self, line: &str) {
         self.last_fix.valid = false;
+        self.last_fix.altitude_valid = false;
+        self.last_fix.altitude_fix = None;
         self.new_fix_available = false;
         let mut fields = [""; 12];
         let mut count = 0;
@@ -582,13 +565,19 @@ impl NmeaParser {
         let utc = parse_utc(fields[1]);
         self.rmc_timing = RmcTiming {
             sequence: self.rmc_timing.sequence.wrapping_add(1),
-            utc_us: utc.map(|(h, m, s, us, _)| {
-                ((h as u64 * 3600 + m as u64 * 60 + s as u64) * 1_000_000) + us as u64
-            }),
+            utc_us: utc.map(utc_parts_to_us),
             fractional_digits: utc.map(|(_, _, _, _, digits)| digits),
             date_ddmmyy: parse_date(fields[9]),
             status_active: fields[2] == "A",
         };
+        let epoch = self.rmc_timing.utc_us;
+        let valid_epoch = count >= 10 && fields[2] == "A" && epoch.is_some();
+        self.gga_altitude = self
+            .gga_altitude
+            .filter(|(utc_us, _)| valid_epoch && Some(*utc_us) == epoch);
+        self.gst_accuracy = self
+            .gst_accuracy
+            .filter(|(utc_us, _)| valid_epoch && Some(*utc_us) == epoch);
         if count < 10 || fields[2] != "A" {
             return;
         }
@@ -643,6 +632,7 @@ impl NmeaParser {
             return;
         }
         self.last_fix.valid = true;
+        self.refresh_altitude();
         self.new_fix_available = true;
     }
 }
@@ -714,6 +704,14 @@ fn parse_coordinate(coord_str: &str, dir_str: &str) -> Option<f64> {
 
 /// Parse UTC without floating-point rounding. Retain up to microseconds, truncating
 /// any finer fractional digits; report source precision separately.
+fn utc_us_of_day(value: &str) -> Option<u64> {
+    parse_utc(value).map(utc_parts_to_us)
+}
+
+fn utc_parts_to_us((h, m, s, us, _): (u8, u8, u8, u32, u8)) -> u64 {
+    (u64::from(h) * 3600 + u64::from(m) * 60 + u64::from(s)) * 1_000_000 + u64::from(us)
+}
+
 fn parse_utc(value: &str) -> Option<(u8, u8, u8, u32, u8)> {
     let b = value.as_bytes();
     if b.len() < 6 || !b[..6].iter().all(u8::is_ascii_digit) {
@@ -981,6 +979,101 @@ mod timestamp_tests {
             parser.feed_byte(b);
         }
     }
+    fn rmc(parser: &mut NmeaParser, time: &str, status: &str) {
+        feed(
+            parser,
+            &format!("GNRMC,{time},{status},3723.2475,N,12158.3416,W,10.0,90.0,201126,,,A"),
+        );
+    }
+
+    fn gga(parser: &mut NmeaParser, time: &str, altitude: &str) {
+        feed(
+            parser,
+            &format!("GNGGA,{time},3723.2475,N,12158.3416,W,1,08,0.9,{altitude},M,0.0,M,,"),
+        );
+    }
+
+    fn gst(parser: &mut NmeaParser, time: &str, accuracy: &str) {
+        feed(parser, &format!("GPGST,{time},1.8,,,,1.7,1.3,{accuracy}"));
+    }
+
+    #[test]
+    fn altitude_and_accuracy_join_only_at_the_same_epoch_in_either_order() {
+        let mut parser = NmeaParser::with_warmup_fixes(1);
+        rmc(&mut parser, "123456.00", "A");
+        for (time, utc_us, before, altitude) in [
+            ("123456.04", 45_296_040_000, true, "-12.5"),
+            ("123456.08", 45_296_080_000, false, "0"),
+            ("000000.00", 0, false, "1234.5"),
+        ] {
+            if before {
+                gst(&mut parser, time, "2.2");
+                gga(&mut parser, time, altitude);
+            }
+            rmc(&mut parser, time, "A");
+            if !before {
+                assert_eq!(parser.last_fix().altitude_fix, None);
+                gga(&mut parser, time, altitude);
+                assert_eq!(
+                    parser.last_fix().altitude_fix.unwrap().vertical_accuracy_m,
+                    None
+                );
+                gst(&mut parser, time, "2.2");
+            }
+            assert_eq!(
+                parser.last_fix().altitude_fix,
+                Some(AltitudeFix {
+                    utc_us,
+                    msl_m: altitude.parse().unwrap(),
+                    vertical_accuracy_m: Some(2.2),
+                })
+            );
+            assert!(parser.last_fix().altitude_valid);
+        }
+        rmc(&mut parser, "000000.04", "A");
+        assert_eq!(parser.last_fix().altitude_fix, None);
+    }
+
+    #[test]
+    fn unusable_altitude_or_accuracy_and_fix_loss_leave_fields_missing() {
+        let mut parser = NmeaParser::with_warmup_fixes(1);
+        rmc(&mut parser, "123456.00", "A");
+        rmc(&mut parser, "123456.04", "A");
+        for tail in [
+            "0,08,0.9,100.0,M",
+            "1,08,0.9,,M",
+            "1,08,0.9,NaN,M",
+            "1,08,0.9,inf,M",
+            "1,08,0.9,100.0,F",
+            "1,08,0.9",
+        ] {
+            feed(
+                &mut parser,
+                &format!("GPGGA,123456.04,3723.2475,N,12158.3416,W,{tail}"),
+            );
+            assert_eq!(parser.last_fix().altitude_fix, None, "{tail}");
+        }
+        gga(&mut parser, "123456.04", "10");
+        for accuracy in ["", "-1", "NaN", "inf"] {
+            gst(&mut parser, "123456.04", accuracy);
+            assert_eq!(
+                parser.last_fix().altitude_fix.unwrap().vertical_accuracy_m,
+                None
+            );
+        }
+        gst(&mut parser, "123456.08", "2.2");
+        assert_eq!(
+            parser.last_fix().altitude_fix.unwrap().vertical_accuracy_m,
+            None
+        );
+        rmc(&mut parser, "123456.04", "V");
+        rmc(&mut parser, "123456.04", "A");
+        assert_eq!(parser.last_fix().altitude_fix, None);
+        gga(&mut parser, "235959.96", "10");
+        rmc(&mut parser, "000000.00", "A");
+        assert_eq!(parser.last_fix().altitude_fix, None);
+    }
+
     #[test]
     fn utc_precision_midnight_and_leap_second_are_not_rounded() {
         assert_eq!(parse_utc("123456.04"), Some((12, 34, 56, 40000, 2)));

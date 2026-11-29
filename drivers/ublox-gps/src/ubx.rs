@@ -14,6 +14,7 @@ const UBX_SYNC_2: u8 = 0x62;
 const UBX_CLASS_CFG: u8 = 0x06;
 
 /// UBX CFG message IDs
+const UBX_CFG_MSG: u8 = 0x01;
 const UBX_CFG_VALSET: u8 = 0x8A; // Configuration value set (M9+)
 
 /// CFG-VALSET layers (bitfield)
@@ -27,6 +28,9 @@ const CFG_UART1_BAUDRATE: u32 = 0x40520001; // U4: UART1 baud rate
 const CFG_RATE_MEAS: u32 = 0x30210001; // U2: Measurement period (ms)
 const CFG_RATE_NAV: u32 = 0x30210002; // U2: Navigation rate (cycles)
 const CFG_NAVSPG_DYNMODEL: u32 = 0x20110021; // E1: Dynamic platform model
+
+const CFG_MSGOUT_NMEA_GGA_UART1: u32 = 0x209100bb;
+const CFG_MSGOUT_NMEA_GST_UART1: u32 = 0x209100d4;
 
 /// Dynamic platform model
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -108,6 +112,30 @@ fn write_u16(buffer: &mut [u8], offset: usize, value: u16) {
 pub struct UbxCommands;
 
 impl UbxCommands {
+    /// Request same-cadence GGA and GST on UART1, about once per second.
+    /// The altitude configuration lives only in receiver RAM.
+    pub fn cfg_m9n_altitude(rate_hz: u8, buffer: &mut [u8]) -> usize {
+        let mut payload = [0; 14];
+        payload[1] = LAYER_RAM;
+        write_key(&mut payload, 4, CFG_MSGOUT_NMEA_GGA_UART1);
+        write_key(&mut payload, 9, CFG_MSGOUT_NMEA_GST_UART1);
+        let divider = rate_hz.max(1);
+        payload[8] = divider;
+        payload[13] = divider;
+        build_ubx_message(UBX_CLASS_CFG, UBX_CFG_VALSET, &payload, buffer)
+    }
+
+    /// Enable GST on the current port using the u-blox 6 CFG-MSG format.
+    /// Keep the receiver's existing GGA and navigation-rate settings.
+    pub fn cfg_6m_altitude_accuracy(rate_hz: u8, buffer: &mut [u8]) -> usize {
+        build_ubx_message(
+            UBX_CLASS_CFG,
+            UBX_CFG_MSG,
+            &[0xf0, 0x07, rate_hz.max(1)],
+            buffer,
+        )
+    }
+
     /// Generate UBX-CFG-VALSET to set measurement rate (M9N)
     ///
     /// # Arguments
@@ -293,6 +321,21 @@ pub fn generate_init_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn altitude_configuration_uses_matched_m9n_rates_and_legacy_gst() {
+        let mut buffer = [0; 22];
+        let len = UbxCommands::cfg_m9n_altitude(25, &mut buffer);
+        assert_eq!(len, 22);
+        assert_eq!(&buffer[2..10], &[0x06, 0x8a, 14, 0, 0, LAYER_RAM, 0, 0]);
+        assert_eq!(
+            &buffer[10..20],
+            &[0xbb, 0x00, 0x91, 0x20, 25, 0xd4, 0x00, 0x91, 0x20, 25]
+        );
+        let len = UbxCommands::cfg_6m_altitude_accuracy(5, &mut buffer);
+        assert_eq!(len, 11);
+        assert_eq!(&buffer[2..9], &[0x06, 0x01, 3, 0, 0xf0, 0x07, 5]);
+    }
 
     #[test]
     fn test_ubx_checksum() {

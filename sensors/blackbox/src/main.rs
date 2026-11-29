@@ -461,6 +461,23 @@ fn main() {
         info!("GPS configuration saved to flash");
     }
 
+    // Request the receiver's GST altitude uncertainty. Support for the
+    // command is separate from the presence of a valid GST measurement.
+    let mut altitude_config = [0; 22];
+    let altitude_config_len = match config.gps.model {
+        crate::config::GpsModel::NeoM9n => ublox_gps::ubx::UbxCommands::cfg_m9n_altitude(
+            config.gps.update_rate_hz,
+            &mut altitude_config,
+        ),
+        crate::config::GpsModel::Neo6m => ublox_gps::ubx::UbxCommands::cfg_6m_altitude_accuracy(
+            config.gps.update_rate_hz,
+            &mut altitude_config,
+        ),
+    };
+    if let Err(error) = gps_uart.write(&altitude_config[..altitude_config_len]) {
+        info!("Failed to request GPS altitude accuracy: {:?}", error);
+    }
+
     if let Some(ref mut snapshot) = recording_metadata {
         snapshot.imu = if detected_baud == 0 {
             recording_metadata::Imu::selected(

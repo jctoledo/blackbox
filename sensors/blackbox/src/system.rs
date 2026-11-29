@@ -310,6 +310,7 @@ impl SensorManager {
             }
             for &byte in buf.iter().take(n) {
                 let before = self.gps_parser.rmc_timing().sequence;
+                let previous_altitude = self.gps_parser.last_fix().altitude_fix;
                 if crate::gps_ingest::feed_byte(&mut self.gps_parser, byte, diagnostics) {
                     new_fix = true;
                     let timing = self.gps_parser.rmc_timing();
@@ -324,7 +325,13 @@ impl SensorManager {
                             self.stationary.invalidate();
                         }
                         if let Some(server) = server {
-                            server.record_gps_event(timing, self.gps_parser.last_fix(), host_us);
+                            server.record_gps_event(timing, &fix, host_us);
+                        }
+                    } else if let (Some(server), Some(altitude)) =
+                        (server, self.gps_parser.last_fix().altitude_fix)
+                    {
+                        if previous_altitude != Some(altitude) {
+                            server.record_gps_altitude(altitude);
                         }
                     }
                 }
