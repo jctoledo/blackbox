@@ -65,7 +65,7 @@ def main():
     <meta property="og:title" content="{title}">
     <meta property="og:url" content="{url}">
     <meta property="og:description" content="{html.escape(description)}">
-    <meta property="og:image" content="{BASE}dashboard-cluster-v15.jpg">
+    <meta property="og:image" content="{BASE}dashboard-cluster-v16.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="stylesheet" href="../assets/site.css">
 </head>

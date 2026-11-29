@@ -10,11 +10,11 @@
     <meta property="og:title" content="Blackbox - Open Source Vehicle Telemetry">
     <meta property="og:description" content="Build an open-source GPS lap timer with Rust firmware. Compare laps and save telemetry in your browser.">
     <meta property="og:url" content="https://jctoledo.github.io/blackbox/">
-    <meta property="og:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v15.jpg">
+    <meta property="og:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v16.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Blackbox | GPS lap timing and open vehicle telemetry">
     <meta name="twitter:description" content="An ESP32-C3 lap timer with Rust firmware, GPS and IMU sensing, and a dashboard on local Wi-Fi.">
-    <meta name="twitter:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v15.jpg">
+    <meta name="twitter:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v16.jpg">
     <meta name="robots" content="index,follow,max-image-preview:large">
     <meta name="theme-color" content="#090d12">
     <link rel="sitemap" type="application/xml" href="sitemap.xml">
@@ -54,7 +54,7 @@
 }
     </script>
 
-    <link rel="stylesheet" href="assets/site.css">
+    <link rel="stylesheet" href="assets/site.css?v=manual-laps">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -89,57 +89,56 @@
         </div>
         <div class="intro-inner">
             <div class="intro-copy">
-                <h1>Every lap.<br>Your data.</h1>
+                <h1>Every lap.<br><span>Your data.</span></h1>
                 <p class="hero-sub">Build an open-source GPS lap timer with an ESP32-C3. Your phone is the dashboard.</p>
                 <div class="hero-ctas">
                     <a href="demo.html?v=hallmark-1" class="btn btn-primary">Try the dashboard</a>
                     <a href="#flash" class="btn btn-secondary">Install firmware</a>
                 </div>
-                <a href="real-drive.html" class="hero-link">Replay a real drive</a>
+                <a href="#real-drive" class="hero-link">Compare two real laps <span aria-hidden="true">↓</span></a>
             </div>
             <figure class="cluster-stage">
                 <div class="screen-label"><span>Landscape dashboard</span><span>Simulated telemetry</span></div>
-                <a class="screen-link" href="dashboard-cluster-v15.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v15.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" fetchpriority="high"></a>
-                <figcaption><span>In the dashboard, tap the instrument name or swipe to switch.</span><a href="dashboard-cluster-v15.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
+                <a class="screen-link" href="dashboard-cluster-v16.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v16.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" fetchpriority="high"></a>
+                <figcaption><span>Tap or swipe to switch instruments in the demo.</span><a href="dashboard-cluster-v16.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
             </figure>
         </div>
-        <details class="motion-preferences"><summary>Display preferences</summary><button class="motion-toggle" id="motion-toggle" aria-pressed="false" aria-controls="hero-video real-drive replay-preview">Pause page motion</button></details>
+        <div class="motion-preferences"><button class="motion-toggle" id="motion-toggle" type="button" aria-controls="hero-video" hidden>Pause background video</button></div>
         <div class="signal-strip"><span><strong>25 Hz</strong> M9N GPS target</span><span><strong>200 Hz</strong> configurable IMU output</span><span>Local Wi-Fi and recordings</span><span>MIT licensed</span></div>
     </section>
 
     <section class="section recorded-laps" id="real-drive" aria-labelledby="real-drive-title">
         <div class="section-inner lap-preview-spread">
             <div class="section-head lap-preview-copy">
-                <h2 id="real-drive-title">Compare two recorded laps</h2>
-                <p>Follow both laps from the start and watch where the gap opens.</p>
+                <h2 id="real-drive-title">Two recorded laps</h2>
+                <p class="lap-result"><strong>5.223<span> s</span></strong><span>Lap 2’s finish advantage</span></p>
                 <dl class="lap-preview-times">
-                    <div><dt>Lap 1</dt><dd>1:21.135</dd></div>
-                    <div><dt>Lap 2</dt><dd>1:15.912</dd></div>
+                    <div><dt><i class="lap-key-one" aria-hidden="true"></i>Lap 1</dt><dd>1:21.135</dd></div>
+                    <div class="lap-winner"><dt><i class="lap-key-two" aria-hidden="true"></i>Lap 2 · Faster</dt><dd>1:15.912</dd></div>
                 </dl>
-                <p><a class="btn btn-primary" href="real-drive.html">Watch the two laps</a></p>
-                <p class="capture-note">This Blackbox recording uses relative coordinates. We had no independent timing reference. The dashboard demo uses simulated data.</p>
+                <a class="btn btn-primary" href="real-drive.html" data-full-replay>Open full replay</a>
+                <p class="capture-note">Recorded with Blackbox. The route uses relative coordinates, and the lap times come from the track export. No independent timing reference was used.</p>
             </div>
             <figure class="lap-preview" hidden>
-                <figcaption>
-                    <span>Recorded positions</span>
-                    <output for="lap-preview-time" class="lap-preview-clock" aria-live="off">0:00.0</output>
-                </figcaption>
-                <svg class="lap-preview-map" viewBox="0 0 440 245" role="img" aria-labelledby="lap-preview-map-title lap-preview-map-desc">
-                    <title id="lap-preview-map-title">Two GPS laps at the same elapsed time</title>
-                    <desc id="lap-preview-map-desc">The outlined route shows local coordinates. Lap 1 uses a hollow circle and lap 2 uses a filled diamond. Move the elapsed time slider to compare their positions.</desc>
-                    <path class="lap-preview-route" fill="none"/>
-                    <line class="lap-preview-start"/>
-                    <circle class="lap-preview-one" r="8"/>
-                    <path class="lap-preview-two" d="M0 -6 6 0 0 6 -6 0Z"/>
-                </svg>
+                <figcaption><span>Position at the same elapsed time</span></figcaption>
+                <div class="lap-preview-plot">
+                    <svg class="lap-preview-map" viewBox="0 0 440 245" role="img" aria-labelledby="lap-preview-map-title lap-preview-map-desc">
+                        <title id="lap-preview-map-title">Two recorded GPS laps at the same elapsed time</title>
+                        <desc id="lap-preview-map-desc">The outlined route shows relative coordinates. Lap 1 uses a hollow circle and Lap 2 uses a filled diamond. Move the elapsed time slider to compare their positions.</desc>
+                        <path class="lap-preview-route" fill="none"/>
+                        <line class="lap-preview-start"/>
+                        <circle class="lap-preview-one" r="8"/>
+                        <path class="lap-preview-two" d="M0 -7 7 0 0 7 -7 0Z"/>
+                    </svg>
+                </div>
                 <div class="lap-preview-key">
-                    <span><i class="lap-key-one" aria-hidden="true"></i>Lap 1 <span data-lap-finish="0" hidden>finished</span></span>
-                    <span><i class="lap-key-two" aria-hidden="true"></i>Lap 2 <span data-lap-finish="1" hidden>finished</span></span>
+                    <span><i class="lap-key-one" aria-hidden="true"></i>Lap 1 <span data-lap-finish="0">On course</span></span>
+                    <span><i class="lap-key-two" aria-hidden="true"></i>Lap 2 <span data-lap-finish="1">On course</span></span>
                 </div>
                 <div class="lap-preview-controls">
-                    <label for="lap-preview-time">Elapsed time</label>
-                    <button class="lap-preview-follow" type="button" hidden>Follow scrolling</button>
-                    <input id="lap-preview-time" type="range" min="0" value="0" step="0.1">
+                    <div><label for="lap-preview-time">Elapsed time</label><output for="lap-preview-time" class="lap-preview-clock" aria-live="off">0:00.0</output></div>
+                    <input id="lap-preview-time" type="range" min="0" value="0" step="any">
+                    <button class="lap-preview-finish" type="button">Lap 2 finish</button>
                 </div>
             </figure>
         </div>
@@ -157,10 +156,10 @@
         <div class="section-inner">
             <div class="cockpit-heading"><div><h2 id="cockpit-title">Your phone as an instrument panel</h2></div><p>Timing stays visible when you switch between Speed, G-meter, Peaks and Runs. With no track selected, Drive shows recording duration, partial GPS distance and any data gaps.</p></div>
             <div class="instrument-previews">
-                <details><summary>Explore the G-meter view</summary><a class="screen-link" href="dashboard-forces-v15.jpg" target="_blank" rel="noopener"><img src="dashboard-forces-v15.jpg" alt="Occupant load map with measured combined G, directional components and a three-second trace beside timing" width="844" height="390" loading="lazy"></a><p>Measured components drive the combined-G readout and load map. A right turn loads the left; braking moves forward. The scale stays fixed, and missing data clears the target and numbers.</p></details>
-                <details><summary>Explore the Peaks view</summary><a class="screen-link" href="dashboard-peaks-v15.jpg" target="_blank" rel="noopener"><img src="dashboard-peaks-v15.jpg" alt="Peak acceleration, braking, left and right half-second force averages beside lap timing" width="844" height="390" loading="lazy"></a><p>Peaks shows the strongest half-second averages since you opened the page. It uses fresh samples while the car is moving, so a single spike cannot set a peak on its own.</p></details>
-                <details><summary>Explore the Runs view</summary><a class="screen-link" href="dashboard-runs-v15.jpg" target="_blank" rel="noopener"><img src="dashboard-runs-v15.jpg" alt="Runs instrument with experimental 0–100 km/h GPS launch estimates from labelled synthetic receiver evidence" width="844" height="390" loading="lazy"></a><p>Choose from six tests: four rolling ranges, experimental 0 to 60 mph and 0 to 100 km/h, and a quarter-mile. Standing tests use a GPS launch estimate with no rollout. The menu follows your units; each named test keeps its own times, GPS evidence and rejected attempts. <a href="guides/rolling-runs.html">Timing rules and limits</a> <a href="dashboard-runs-chooser-v15.jpg" target="_blank" rel="noopener">View the interval picker</a></p></details>
-                <details><summary>Record an ordinary drive</summary><a class="screen-link" href="dashboard-drive-v14.jpg" target="_blank" rel="noopener"><img src="dashboard-drive-v14.jpg" alt="No-track Drive panel showing recording duration, partial GPS observed distance and storage health beside speed" width="844" height="390" loading="lazy"></a><p>Record without selecting a track. Drive shows duration and partial GPS distance, with any gaps marked. Stop recording to save the summary. <a href="demo.html?view=drive&amp;v=hallmark-1">Try the Drive panel</a> <a href="guides/drive-recording.html">Distance and recovery</a></p></details>
+                <details><summary>Explore the G-meter view</summary><a class="screen-link" href="dashboard-forces-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-forces-v16.jpg" alt="Occupant load map with measured combined G, directional components and a three-second trace beside timing" width="844" height="390" loading="lazy"></a><p>Measured components drive the combined-G readout and load map. A right turn loads the left; braking moves forward. The scale stays fixed, and missing data clears the target and numbers.</p></details>
+                <details><summary>Explore the Peaks view</summary><a class="screen-link" href="dashboard-peaks-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-peaks-v16.jpg" alt="Peak acceleration, braking, left and right half-second force averages beside lap timing" width="844" height="390" loading="lazy"></a><p>Peaks shows the strongest half-second averages since you opened the page. It uses fresh samples while the car is moving, so a single spike cannot set a peak on its own.</p></details>
+                <details><summary>Explore the Runs view</summary><a class="screen-link" href="dashboard-runs-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-runs-v16.jpg" alt="Runs instrument with experimental 0–100 km/h GPS launch estimates from labelled synthetic receiver evidence" width="844" height="390" loading="lazy"></a><p>Choose from six tests: four rolling ranges, experimental 0 to 60 mph and 0 to 100 km/h, and a quarter-mile. Standing tests use a GPS launch estimate with no rollout. The menu follows your units; each named test keeps its own times, GPS evidence and rejected attempts. <a href="guides/rolling-runs.html">Timing rules and limits</a> <a href="dashboard-runs-chooser-v16.jpg" target="_blank" rel="noopener">View the interval picker</a></p></details>
+                <details><summary>Record an ordinary drive</summary><a class="screen-link" href="dashboard-drive-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-drive-v16.jpg" alt="No-track Drive panel showing recording duration, partial GPS observed distance and storage health beside speed" width="844" height="390" loading="lazy"></a><p>Record without selecting a track. Drive shows duration and partial GPS distance, with any gaps marked. Stop recording to save the summary. <a href="demo.html?view=drive&amp;v=hallmark-1">Try the Drive panel</a> <a href="guides/drive-recording.html">Distance and recovery</a></p></details>
                 <details><summary>Review a saved drive</summary><a class="screen-link summary-preview" href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener"><img src="assets/recording-summary-v2.jpg" alt="Saved synthetic circuit recording with maximum speed and sustained acceleration, braking, left and right force estimates, qualified sample counts and provenance" width="390" height="844" loading="lazy"></a><p>For each saved recording, see its highest qualified speed, strongest half-second force estimates, and where samples were missing or unusable. <a href="guides/recording-summary.html">Read the summary rules</a></p></details>
                 <details><summary>Inspect sensor readiness</summary><a class="screen-link" href="assets/diagnostics-landscape-v1.jpg" target="_blank" rel="noopener"><img src="assets/diagnostics-landscape-v1.jpg" alt="Diagnostics SIM view showing synthetic receiver and IMU rate counters and a visible Dashboard return button" width="667" height="375" loading="lazy"></a><p>Check sensor status and actual update rates before setting off. The screenshot uses simulated values. Check your own rates in Diagnostics and in your exports. <a href="guides/maths-and-rates.html">What the rates mean</a></p></details>
             <details><summary>Name a captured track while recording continues</summary><p>Park, name your captured route, then save it and arm timing. The naming panel keeps browser collection running while you decide. <a href="assets/recording-name-portrait-v1.png">See portrait naming</a> <a href="assets/recording-name-landscape-v1.png">See landscape naming</a>. Actual interface with synthetic demo data. <a href="guides/gps-logging.html">Recording limits and GPS evidence</a>.</p></details>
@@ -171,7 +170,7 @@
                 <article><h3>Progress and status</h3><p>Check route progress, connection and recording status on the same screen.</p></article>
             </div>
             <div class="portrait-showcase">
-                <figure class="portrait-stage"><a class="screen-link" href="dashboard-portrait-v15.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot"><img src="dashboard-portrait-v15.jpg" alt="Portrait Blackbox dashboard showing track and recording controls above lap timing and speed" width="390" height="844" loading="lazy"></a><figcaption>Portrait dashboard</figcaption></figure>
+                <figure class="portrait-stage"><a class="screen-link" href="dashboard-portrait-v16.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot"><img src="dashboard-portrait-v16.jpg" alt="Portrait Blackbox dashboard showing track and recording controls above lap timing and speed" width="390" height="844" loading="lazy"></a><figcaption>Portrait dashboard</figcaption></figure>
                 <div class="portrait-copy"><h3>Set up and review in portrait</h3><p>In portrait, you can select a circuit or stage, start recording, or open a saved session while keeping the timing display in view.</p><ul><li>Export Session and GPS timestamp CSVs. New recordings keep their firmware and sensor settings, and you can back up recordings and tracks together.</li><li>Open a saved recording’s Summary for maximum speed, sustained forces and data gaps. Use Analysis to inspect live forces while parked.</li><li>Use Full screen if the browser supports it. Phone setup explains how to add Blackbox to the Home Screen on Android and iPhone.</li></ul><a class="btn btn-primary" href="demo.html?v=hallmark-1">Try the dashboard</a><p class="capture-note"><a href="assets/recording-details-v2.png" target="_blank" rel="noopener">See recording context</a> <a href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener">See a saved drive summary</a> Synthetic examples.</p><p class="capture-note">These screenshots use simulated telemetry in the actual dashboard. The device includes the same fonts for offline use. Rotate the phone to switch between setup and the landscape cluster.</p></div>
             </div>
         </div>
@@ -366,8 +365,8 @@
     </footer>
 
     <script src="replay-preview.js"></script>
-    <script src="site-motion.js?v=scroll-1"></script>
-    <script src="lap-preview.js" defer></script>
+    <script src="site-motion.js?v=hero-video"></script>
+    <script src="lap-preview.js?v=manual-laps" defer></script>
     <script src="projects-config.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/adam-weber/esp-webflash-toolkit@c9b61384b1217545bdb70e7762e4e4fa36dfdc7c/dist/esp-webflash-toolkit.min.js"></script>
     <script src="flasher.js?v=auto-reset-1"></script>

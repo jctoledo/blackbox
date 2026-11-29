@@ -8,8 +8,8 @@
   const staticPreference=reduced.matches||!!connection?.saveData;
   const still=paused||staticPreference;
   document.documentElement.classList.toggle('site-motion-paused',still);
-  button.hidden=staticPreference;
-  button.setAttribute('aria-pressed',String(paused));button.textContent=paused?'Resume page motion':'Pause page motion';
+  button.hidden=staticPreference||failed;
+  button.textContent=paused?'Resume background video':'Pause background video';
   if(still||document.hidden||!visible||failed){video.pause();return}
   if(!video.getAttribute('src'))video.src=video.dataset.src;
   video.muted=true;

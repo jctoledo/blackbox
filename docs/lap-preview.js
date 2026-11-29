@@ -1,20 +1,15 @@
 /* Positions come from the public replay's relative-coordinate recording. */
 (() => {
     const section = document.getElementById('real-drive');
-    const spread = section.querySelector('.lap-preview-spread');
     const figure = section.querySelector('.lap-preview');
     const slider = figure.querySelector('input');
     const clock = figure.querySelector('output');
-    const follow = figure.querySelector('button');
+    const finishButton = figure.querySelector('.lap-preview-finish');
     const finish = [...figure.querySelectorAll('[data-lap-finish]')];
     const markers = [figure.querySelector('.lap-preview-one'), figure.querySelector('.lap-preview-two')];
-    const layout = matchMedia('(min-width: 900px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)');
     let laps;
     let project;
     let duration;
-    let manual = false;
-    let frame = 0;
-    let shown;
 
     function format(seconds) {
         const ticks = Math.round(seconds * 10);
@@ -39,41 +34,21 @@
 
     function render(seconds) {
         const elapsed = Math.max(0, Math.min(duration, seconds));
-        // Sub-frame changes are useful only when the recorded position changes visibly.
-        const tick = Math.round(elapsed * 30);
-        if (tick === shown) return;
-        shown = tick;
         clock.textContent = format(elapsed);
-        slider.value = elapsed === duration ? slider.max : elapsed;
-        slider.setAttribute('aria-valuetext', clock.textContent);
+        const finishedLaps = [];
         laps.forEach((lap, index) => {
             const [x, y] = position(lap, elapsed);
             markers[index].setAttribute('transform', `translate(${x} ${y})`);
-            finish[index].hidden = elapsed < lap.duration;
+            const finished = elapsed >= lap.duration;
+            finish[index].textContent = finished ? 'Finished' : 'On course';
+            if (finished) finishedLaps.push(lap.name);
         });
-    }
-
-    function update() {
-        frame = 0;
-        if (!layout.matches || manual || !section.classList.contains('lap-scroll-active')) return;
-        const rect = section.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > innerHeight) return;
-        const sectionStyle = getComputedStyle(section);
-        const top = parseFloat(getComputedStyle(spread).top);
-        const paddingStart = parseFloat(sectionStyle.paddingBlockStart);
-        const travel = rect.height - spread.offsetHeight - paddingStart - parseFloat(sectionStyle.paddingBlockEnd);
-        if (travel > 0) render(duration * (top - rect.top - paddingStart) / travel);
-    }
-
-    function queue() {
-        if (!frame) frame = requestAnimationFrame(update);
-    }
-
-    function syncLayout() {
-        const active = layout.matches && !document.documentElement.classList.contains('site-motion-paused');
-        section.classList.toggle('lap-scroll-active', active);
-        follow.hidden = !active || !manual;
-        queue();
+        const finishSummary = finishedLaps.length === 2 ? ', both laps finished' :
+            finishedLaps.length === 1 ? `, ${finishedLaps[0]} finished` : '';
+        const minutes = Math.floor(elapsed / 60);
+        const secondsIntoMinute = (elapsed % 60).toFixed(1);
+        const elapsedLabel = minutes ? `${minutes} minute, ${secondsIntoMinute} seconds` : `${secondsIntoMinute} seconds`;
+        slider.setAttribute('aria-valuetext', elapsedLabel + finishSummary);
     }
 
     function prepare(data) {
@@ -99,30 +74,20 @@
         const [x1, y1] = project(data.startLine.p1);
         const [x2, y2] = project(data.startLine.p2);
         for (const [attribute, value] of Object.entries({ x1, y1, x2, y2 })) line.setAttribute(attribute, value);
-        slider.max = Math.ceil(duration * 10) / 10;
+        slider.max = duration;
+        function showLapTwoFinish() {
+            slider.value = laps[1].duration;
+            render(laps[1].duration);
+        }
+        slider.addEventListener('input', () => render(Number(slider.value)));
+        finishButton.addEventListener('click', showLapTwoFinish);
+        showLapTwoFinish();
         figure.hidden = false;
-        render(0);
-        syncLayout();
-        addEventListener('scroll', queue, { passive: true });
-        addEventListener('resize', queue);
-        layout.addEventListener('change', syncLayout);
-        new MutationObserver(syncLayout).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-        slider.addEventListener('input', () => {
-            manual = true;
-            render(Number(slider.value));
-            follow.hidden = !section.classList.contains('lap-scroll-active');
-        });
-        follow.addEventListener('click', () => {
-            manual = false;
-            follow.hidden = true;
-            slider.focus({ preventScroll: true });
-            queue();
-        });
     }
 
     async function load() {
         try {
-            const response = await fetch(section.querySelector('a').href);
+            const response = await fetch(section.querySelector('[data-full-replay]').href);
             if (!response.ok) return;
             const replay = new DOMParser().parseFromString(await response.text(), 'text/html');
             const data = replay.querySelector('script[data-drive-data]');
