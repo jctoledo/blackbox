@@ -3,17 +3,17 @@
  const button=document.getElementById('motion-toggle'),hero=document.querySelector('.hero'),video=document.getElementById('hero-video');
  if(!button||!hero||!video)return;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)'),connection=navigator.connection;
- let paused=false,visible=!('IntersectionObserver' in window),failed=false,request=0;
+ let paused=false,visible=!('IntersectionObserver' in window),failed=false;
  const update=()=>{
-  const currentRequest=++request;
-  const stopped=paused||document.hidden||!visible||reduced.matches||connection?.saveData||failed;
-  button.hidden=reduced.matches||!!connection?.saveData||failed;
-  button.setAttribute('aria-pressed',String(paused));button.textContent=paused?'Play background':'Pause background';
-  if(stopped){video.pause();return}
+  const staticPreference=reduced.matches||!!connection?.saveData;
+  const still=paused||staticPreference;
+  document.documentElement.classList.toggle('site-motion-paused',still);
+  button.hidden=staticPreference;
+  button.setAttribute('aria-pressed',String(paused));button.textContent=paused?'Resume page motion':'Pause page motion';
+  if(still||document.hidden||!visible||failed){video.pause();return}
   if(!video.getAttribute('src'))video.src=video.dataset.src;
   video.muted=true;
-  const play=video.play();
-  if(play?.catch)play.catch(()=>{if(currentRequest!==request)return;paused=true;button.setAttribute('aria-pressed','true');button.textContent='Play background'});
+  video.play()?.catch(()=>{}); // The poster remains behind the video when playback is blocked.
  };
  button.addEventListener('click',()=>{paused=!paused;update()});
  video.addEventListener('error',()=>{failed=true;video.hidden=true;update()});

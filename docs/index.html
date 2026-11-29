@@ -82,7 +82,11 @@
 
     <main id="main" tabindex="-1">
     <section class="hero">
-        <video class="hero-video" id="hero-video" muted loop playsinline preload="none" poster="assets/circuit-poster.jpg" aria-hidden="true" tabindex="-1" data-src="assets/circuit-hero.mp4"></video>
+        <div class="hero-media" aria-hidden="true">
+            <div class="hero-plate">
+                <video class="hero-video" id="hero-video" muted loop playsinline preload="none" poster="assets/circuit-poster.jpg" tabindex="-1" data-src="assets/circuit-hero.mp4"></video>
+            </div>
+        </div>
         <div class="intro-inner">
             <div class="intro-copy">
                 <h1>Every lap.<br>Your data.</h1>
@@ -99,21 +103,47 @@
                 <figcaption><span>In the dashboard, tap the instrument name or swipe to switch.</span><a href="dashboard-cluster-v15.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
             </figure>
         </div>
-        <details class="motion-preferences"><summary>Display preferences</summary><button class="motion-toggle" id="motion-toggle" aria-pressed="false" aria-controls="hero-video">Pause background</button></details>
+        <details class="motion-preferences"><summary>Display preferences</summary><button class="motion-toggle" id="motion-toggle" aria-pressed="false" aria-controls="hero-video real-drive replay-preview">Pause page motion</button></details>
         <div class="signal-strip"><span><strong>25 Hz</strong> M9N GPS target</span><span><strong>200 Hz</strong> configurable IMU output</span><span>Local Wi-Fi and recordings</span><span>MIT licensed</span></div>
     </section>
 
-    <section class="section" id="real-drive" aria-labelledby="real-drive-title">
-        <div class="section-inner">
-            <div class="section-head">
+    <section class="section recorded-laps" id="real-drive" aria-labelledby="real-drive-title">
+        <div class="section-inner lap-preview-spread">
+            <div class="section-head lap-preview-copy">
                 <h2 id="real-drive-title">Compare two recorded laps</h2>
-                <p>One route, two laps, 5.223 seconds apart. Watch the recorded positions move around the route, then compare how speed changes through each lap. Press Play or drag the timeline to explore at your own pace.</p>
+                <p>Both laps start at the same elapsed time. Follow their recorded positions and see where the gap opens.</p>
+                <dl class="lap-preview-times">
+                    <div><dt>Lap 1</dt><dd>1:21.135</dd></div>
+                    <div><dt>Lap 2</dt><dd>1:15.912</dd></div>
+                </dl>
                 <p><a class="btn btn-primary" href="real-drive.html">Watch the two laps</a></p>
-                <p class="capture-note">Made from a real Blackbox recording: 1:21.135 and 1:15.912. This website replay uses relative coordinates and has no independent timing reference. The dashboard demo below uses simulated data.</p>
+                <p class="capture-note">A real Blackbox recording using relative coordinates, with no independent timing reference. The dashboard demo uses simulated data.</p>
             </div>
+            <figure class="lap-preview" hidden>
+                <figcaption>
+                    <span>Recorded positions</span>
+                    <output for="lap-preview-time" class="lap-preview-clock" aria-live="off">0:00.0</output>
+                </figcaption>
+                <svg class="lap-preview-map" viewBox="0 0 440 245" role="img" aria-labelledby="lap-preview-map-title lap-preview-map-desc">
+                    <title id="lap-preview-map-title">Two GPS laps at the same elapsed time</title>
+                    <desc id="lap-preview-map-desc">The outlined route shows local coordinates. Lap 1 uses a hollow circle and lap 2 uses a filled diamond. Move the elapsed time slider to compare their positions.</desc>
+                    <path class="lap-preview-route" fill="none"/>
+                    <line class="lap-preview-start"/>
+                    <circle class="lap-preview-one" r="8"/>
+                    <path class="lap-preview-two" d="M0 -6 6 0 0 6 -6 0Z"/>
+                </svg>
+                <div class="lap-preview-key">
+                    <span><i class="lap-key-one" aria-hidden="true"></i>Lap 1 <span data-lap-finish="0" hidden>finished</span></span>
+                    <span><i class="lap-key-two" aria-hidden="true"></i>Lap 2 <span data-lap-finish="1" hidden>finished</span></span>
+                </div>
+                <div class="lap-preview-controls">
+                    <label for="lap-preview-time">Elapsed time</label>
+                    <button class="lap-preview-follow" type="button" hidden>Follow scrolling</button>
+                    <input id="lap-preview-time" type="range" min="0" value="0" step="0.1">
+                </div>
+            </figure>
         </div>
     </section>
-
 
     <section class="section replay-feature" id="replay" aria-labelledby="replay-title">
       <div class="section-inner">
@@ -336,7 +366,8 @@
     </footer>
 
     <script src="replay-preview.js"></script>
-    <script src="site-motion.js?v=circuit-1"></script>
+    <script src="site-motion.js?v=scroll-1"></script>
+    <script src="lap-preview.js" defer></script>
     <script src="projects-config.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/adam-weber/esp-webflash-toolkit@c9b61384b1217545bdb70e7762e4e4fa36dfdc7c/dist/esp-webflash-toolkit.min.js"></script>
     <script src="flasher.js?v=auto-reset-1"></script>
