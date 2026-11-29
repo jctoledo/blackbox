@@ -1,7 +1,83 @@
 //! Application boundary between receiver ingestion and latest-only estimation.
 
 use crate::diagnostics::DiagnosticsState;
-use ublox_gps::NmeaParser;
+use sensor_fusion::Ekf;
+use ublox_gps::{AltitudeFix, NmeaParser};
+
+const ALTITUDE_ACCURACY_WAIT_US: u64 = 250_000;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ReceiverEpoch {
+    date_ddmmyy: Option<u32>,
+    utc_us: u64,
+}
+
+struct PendingAltitude {
+    epoch: ReceiverEpoch,
+    fix: AltitudeFix,
+    received_us: u64,
+}
+
+/// Assembles one altitude measurement per accepted receiver epoch.
+#[derive(Default)]
+pub struct GpsAltitude {
+    pending: Option<PendingAltitude>,
+    last_used: Option<ReceiverEpoch>,
+}
+
+impl GpsAltitude {
+    pub fn observe(&mut self, parser: &NmeaParser, now_us: u64, ekf: &mut Ekf) {
+        let timing = parser.rmc_timing();
+        let epoch = timing.utc_us.map(|utc_us| ReceiverEpoch {
+            date_ddmmyy: timing.date_ddmmyy,
+            utc_us,
+        });
+        // Once the next RMC arrives, the parser can no longer attach GST to the
+        // previous epoch. Commit its captured height before consuming the new one.
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|pending| Some(pending.epoch) != epoch)
+        {
+            self.commit(ekf);
+        }
+
+        let (Some(epoch), Some(fix)) = (epoch, parser.last_fix().altitude_fix) else {
+            return;
+        };
+        if self.last_used == Some(epoch) {
+            return;
+        }
+        let pending = self.pending.get_or_insert(PendingAltitude {
+            epoch,
+            fix,
+            received_us: now_us,
+        });
+        pending.fix = fix;
+        if fix.vertical_accuracy_m.is_some() {
+            self.commit(ekf);
+        }
+    }
+
+    pub fn flush_due(&mut self, now_us: u64, ekf: &mut Ekf) {
+        if self.pending.as_ref().is_some_and(|pending| {
+            now_us.saturating_sub(pending.received_us) >= ALTITUDE_ACCURACY_WAIT_US
+        }) {
+            self.commit(ekf);
+        }
+    }
+
+    fn commit(&mut self, ekf: &mut Ekf) {
+        if let Some(pending) = self.pending.take() {
+            self.last_used = Some(pending.epoch);
+            ekf.update_altitude(
+                pending.fix.msl_m,
+                pending.fix.vertical_accuracy_m,
+                pending.received_us,
+            );
+        }
+    }
+}
 
 /// Count each valid post-warmup RMC when parsed, before another sentence can
 /// replace its evidence. Timing and logging retain the same per-RMC events.
@@ -27,6 +103,7 @@ mod tests {
     const INVALID: &str = "GNRMC,123456.08,V,,,,,,,201126,,,N";
     const GGA: &str = "GNGGA,123456.04,3723.2475,N,12158.3416,W,1,08,0.9,10.0,M,0.0,M,,";
     const GSA: &str = "GNGSA,A,3,01,02,03,04,05,06,07,08,,,,,1.8,1.0,1.5";
+    const GST: &str = "GPGST,123456.04,1.8,,,,1.7,1.3,2.0";
 
     fn sentence(parser: &mut NmeaParser, diagnostics: &DiagnosticsState, body: &str) {
         let checksum = body.bytes().fold(0u8, |sum, byte| sum ^ byte);
@@ -43,6 +120,47 @@ mod tests {
         assert!(!take_latest_fix(&mut parser));
         assert_eq!(diagnostics.gps_fix_count(), 0);
         (parser, diagnostics)
+    }
+
+    #[test]
+    fn altitude_uses_late_gst_once_for_the_matching_epoch() {
+        let (mut parser, diagnostics) = warmed();
+        let mut altitude = GpsAltitude::default();
+        let mut ekf = Ekf::new();
+        for (now_us, body) in [(1, VALID), (2, GGA)] {
+            sentence(&mut parser, &diagnostics, body);
+            altitude.observe(&parser, now_us, &mut ekf);
+        }
+        assert_eq!(ekf.altitude_msl(2), None);
+        sentence(&mut parser, &diagnostics, GST);
+        altitude.observe(&parser, 3, &mut ekf);
+        assert_eq!(ekf.altitude_msl(3), Some(10.0));
+        for body in [VALID, GGA, GST] {
+            sentence(&mut parser, &diagnostics, body);
+            altitude.observe(&parser, 1_000_000, &mut ekf);
+        }
+        assert_eq!(ekf.altitude_msl(5_000_002), None);
+    }
+
+    #[test]
+    fn altitude_without_gst_survives_the_next_rmc_or_flushes_on_timeout() {
+        for next_rmc in [Some(INVALID), None] {
+            let (mut parser, diagnostics) = warmed();
+            let mut altitude = GpsAltitude::default();
+            let mut ekf = Ekf::new();
+            for body in [GGA, VALID] {
+                sentence(&mut parser, &diagnostics, body);
+                altitude.observe(&parser, 10, &mut ekf);
+            }
+            assert_eq!(ekf.altitude_msl(10), None);
+            if let Some(body) = next_rmc {
+                sentence(&mut parser, &diagnostics, body);
+                altitude.observe(&parser, 20, &mut ekf);
+            } else {
+                altitude.flush_due(10 + ALTITUDE_ACCURACY_WAIT_US, &mut ekf);
+            }
+            assert_eq!(ekf.altitude_msl(10 + ALTITUDE_ACCURACY_WAIT_US), Some(10.0));
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
 /// Extended Kalman Filter for vehicle state estimation
-/// 7-state: [x, y, ψ, vx, vy, bax, bay]
+/// Planar state: [x, y, ψ, vx, vy, bax, bay], with an independent GPS altitude state.
 ///
 /// Features:
 /// - Earth-frame acceleration integration (including measured centripetal acceleration)
@@ -8,6 +8,11 @@
 use core::f32::consts::PI;
 
 const N: usize = 7; // State dimension
+const ALTITUDE_STALE_US: u64 = 5_000_000;
+const ALTITUDE_PROCESS_VARIANCE_PER_SECOND: f32 = 4.0;
+const ALTITUDE_DEFAULT_SIGMA_M: f32 = 10.0;
+const ALTITUDE_MIN_SIGMA_M: f32 = 1.0;
+const ALTITUDE_GATE_SIGMAS: f32 = 4.0;
 
 /// Chi-squared thresholds for innovation gating (1 DOF)
 /// These values determine how many standard deviations a measurement can be
@@ -62,6 +67,12 @@ pub enum UpdateResult {
 /// Heuristic diagnostic floor, not a receiver accuracy specification.
 const POS_SIGMA_FLOOR: f32 = 2.5;
 
+struct AltitudeState {
+    msl_m: f32,
+    variance: f32,
+    host_us: u64,
+}
+
 /// EKF state and covariance
 pub struct Ekf {
     /// State: [x, y, ψ, vx, vy, bax, bay]
@@ -69,6 +80,8 @@ pub struct Ekf {
 
     /// Covariance matrix (diagonal approximation for efficiency)
     pub p: [f32; N],
+
+    altitude: Option<AltitudeState>,
 
     /// Filter configuration
     pub config: EkfConfig,
@@ -109,6 +122,7 @@ impl Ekf {
         Self {
             x: [0.0; N],
             p: [100.0, 100.0, 100.0, 100.0, 100.0, 1.0, 1.0],
+            altitude: None,
             config,
             rejected_position: 0,
             rejected_velocity: 0,
@@ -156,6 +170,63 @@ impl Ekf {
     /// Get position (x, y)
     pub fn position(&self) -> (f32, f32) {
         (self.x[0], self.x[1])
+    }
+
+    /// Return filtered altitude above mean sea level while GPS evidence is fresh.
+    pub fn altitude_msl(&self, now_us: u64) -> Option<f32> {
+        self.altitude
+            .as_ref()
+            .filter(|state| now_us.saturating_sub(state.host_us) < ALTITUDE_STALE_US)
+            .map(|state| state.msl_m)
+    }
+
+    /// Update the independent scalar altitude state from a single GPS epoch.
+    /// The prediction holds height constant and grows its variance with elapsed time.
+    pub fn update_altitude(
+        &mut self,
+        msl_m: f32,
+        vertical_accuracy_m: Option<f32>,
+        host_us: u64,
+    ) -> UpdateResult {
+        if !msl_m.is_finite() {
+            return UpdateResult::Rejected;
+        }
+        let sigma = vertical_accuracy_m
+            .filter(|sigma| sigma.is_finite() && *sigma >= 0.0)
+            .unwrap_or(ALTITUDE_DEFAULT_SIGMA_M)
+            .max(ALTITUDE_MIN_SIGMA_M);
+        let measurement_variance = sigma * sigma;
+        if !measurement_variance.is_finite() {
+            return UpdateResult::Rejected;
+        }
+
+        let mut next = AltitudeState {
+            msl_m,
+            variance: measurement_variance,
+            host_us,
+        };
+        if let Some(previous) = &self.altitude {
+            let Some(elapsed_us) = host_us.checked_sub(previous.host_us) else {
+                return UpdateResult::Rejected;
+            };
+            if elapsed_us < ALTITUDE_STALE_US {
+                let prior_variance = previous.variance
+                    + ALTITUDE_PROCESS_VARIANCE_PER_SECOND * (elapsed_us as f32 * 1e-6);
+                let residual = msl_m - previous.msl_m;
+                let innovation_variance = prior_variance + measurement_variance;
+                if !innovation_variance.is_finite()
+                    || residual.abs() > ALTITUDE_GATE_SIGMAS * innovation_variance.sqrt()
+                {
+                    return UpdateResult::Rejected;
+                }
+                let gain = prior_variance / innovation_variance;
+                next.msl_m = previous.msl_m + gain * residual;
+                next.variance = (measurement_variance / innovation_variance) * prior_variance;
+            }
+        }
+
+        self.altitude = Some(next);
+        UpdateResult::Accepted
     }
 
     /// Get yaw (ψ)
@@ -628,6 +699,45 @@ fn wrap_angle(angle: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn altitude_uses_measurement_accuracy_and_leaves_the_planar_state_alone() {
+        let mut precise = Ekf::new();
+        let mut fallback = Ekf::new();
+        assert_eq!(precise.altitude_msl(0), None);
+        for ekf in [&mut precise, &mut fallback] {
+            assert_eq!(ekf.update_altitude(-5.0, None, 0), UpdateResult::Accepted);
+            assert_eq!(ekf.altitude_msl(0), Some(-5.0));
+        }
+        precise.update_altitude(0.0, Some(1.0), 1_000_000);
+        fallback.update_altitude(0.0, None, 1_000_000);
+        let precise_m = precise.altitude_msl(1_000_000).unwrap();
+        let fallback_m = fallback.altitude_msl(1_000_000).unwrap();
+        assert!(fallback_m < precise_m && precise_m < 0.0);
+        assert_eq!(precise.x, Ekf::new().x);
+        assert_eq!(precise.p, Ekf::new().p);
+    }
+
+    #[test]
+    fn altitude_rejects_outliers_and_reacquires_after_an_outage() {
+        let mut ekf = Ekf::new();
+        ekf.update_altitude(0.0, Some(0.0), 0);
+        assert_eq!(
+            ekf.update_altitude(f32::NAN, None, 1),
+            UpdateResult::Rejected
+        );
+        assert_eq!(
+            ekf.update_altitude(400.0, Some(1.0), 1_000_000),
+            UpdateResult::Rejected
+        );
+        assert_eq!(ekf.altitude_msl(4_999_999), Some(0.0));
+        assert_eq!(ekf.altitude_msl(5_000_000), None);
+        assert_eq!(
+            ekf.update_altitude(400.0, Some(1.0), 5_000_000),
+            UpdateResult::Accepted
+        );
+        assert_eq!(ekf.altitude_msl(5_000_000), Some(400.0));
+    }
 
     #[test]
     fn test_ekf_init() {

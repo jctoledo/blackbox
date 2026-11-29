@@ -573,7 +573,8 @@ fn main() {
     info!("=== Entering main loop ===");
 
     loop {
-        let now_ms = unsafe { (esp_idf_svc::sys::esp_timer_get_time() / 1000) as u32 };
+        let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+        let now_ms = (now_us / 1000) as u32;
         loop_count += 1;
         diagnostics.record_loop();
 
@@ -738,6 +739,7 @@ fn main() {
                 yaw_sigma_deg,
                 estimator.ekf.x[5], // bias_x
                 estimator.ekf.x[6], // bias_y
+                estimator.ekf.altitude_msl(now_us),
             );
 
             // GPS health (includes GPS reference point for lap timer coordinate alignment)
@@ -857,9 +859,11 @@ fn main() {
         }
 
         // Poll GPS and update EKF correction
-        let gps_updated = sensors.poll_gps(telemetry_state.as_deref(), &diagnostics);
+        let gps_updated =
+            sensors.poll_gps(telemetry_state.as_deref(), &diagnostics, &mut estimator.ekf);
         // UART parsing can advance the clock beyond the loop-start timestamp.
         let gps_now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+        sensors.flush_gps_altitude(gps_now_us, &mut estimator.ekf);
         let now_ms = (gps_now_us / 1000) as u32;
         pending_lap_flags |= sensors.replay_gps_timing(&mut lap_timer, gps_now_us);
         if gps_updated {

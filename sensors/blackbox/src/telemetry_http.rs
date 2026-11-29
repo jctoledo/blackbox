@@ -46,7 +46,8 @@ pub fn diagnostics_json(d: &DiagnosticsSnapshot) -> String {
         },
         "ekf": {
             "pos_sigma": d.ekf_health.position_sigma, "vel_sigma": d.ekf_health.velocity_sigma,
-            "yaw_sigma_deg": d.ekf_health.yaw_sigma_deg, "bias_x": d.ekf_health.bias_x, "bias_y": d.ekf_health.bias_y
+            "yaw_sigma_deg": d.ekf_health.yaw_sigma_deg, "bias_x": d.ekf_health.bias_x, "bias_y": d.ekf_health.bias_y,
+            "altitude_msl_m": d.ekf_health.altitude_msl_m
         },
         "system": {
             "heap_free": d.system_health.free_heap_bytes, "uptime_s": d.system_health.uptime_seconds,
@@ -96,6 +97,11 @@ mod tests {
         assert_eq!(value["wifi"]["ssid"], d.wifi_status.ssid);
         assert!(value["fusion"]["gps_accel"].is_null());
         assert!(value["ekf"]["pos_sigma"].is_null());
+        assert!(value["ekf"]["altitude_msl_m"].is_null());
+
+        d.ekf_health.altitude_msl_m = Some(-2.5);
+        let value: serde_json::Value = serde_json::from_str(&diagnostics_json(&d)).unwrap();
+        assert_eq!(value["ekf"]["altitude_msl_m"], -2.5);
     }
     #[test]
     fn imu_age_serializes_in_timing_metadata() {

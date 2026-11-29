@@ -36,6 +36,8 @@ pub struct EkfHealth {
     pub velocity_sigma: f32,
     /// Yaw uncertainty (sqrt of P[2,2]) in degrees
     pub yaw_sigma_deg: f32,
+    /// Filtered GPS height above mean sea level, in metres.
+    pub altitude_msl_m: Option<f32>,
     /// Estimated X-axis accelerometer bias (m/s^2)
     pub bias_x: f32,
     /// Estimated Y-axis accelerometer bias (m/s^2)
@@ -317,6 +319,7 @@ impl DiagnosticsState {
         yaw_sigma_deg: f32,
         bias_x: f32,
         bias_y: f32,
+        altitude_msl_m: Option<f32>,
     ) {
         if let Ok(mut inner) = self.inner.lock() {
             inner.ekf_health.position_sigma = pos_sigma;
@@ -324,6 +327,7 @@ impl DiagnosticsState {
             inner.ekf_health.yaw_sigma_deg = yaw_sigma_deg;
             inner.ekf_health.bias_x = bias_x;
             inner.ekf_health.bias_y = bias_y;
+            inner.ekf_health.altitude_msl_m = altitude_msl_m;
         }
     }
 

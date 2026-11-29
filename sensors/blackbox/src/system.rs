@@ -13,6 +13,7 @@ use sensor_fusion::velocity::select_best_velocity;
 use crate::{
     binary_telemetry,
     gps::NmeaParser,
+    gps_ingest::GpsAltitude,
     gps_timing::GpsTimingQueue,
     imu::{ImuBias, PacketType, Wt901Parser},
     imu_bias_collection::{BiasCollection, CALIB_SAMPLES},
@@ -42,6 +43,7 @@ pub struct SensorManager {
     last_angle_us: u64,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
+    gps_altitude: GpsAltitude,
 }
 
 impl SensorManager {
@@ -60,6 +62,7 @@ impl SensorManager {
             last_angle_us: 0,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
+            gps_altitude: GpsAltitude::default(),
         }
     }
 
@@ -300,6 +303,7 @@ impl SensorManager {
         &mut self,
         server: Option<&TelemetryServerState>,
         diagnostics: &crate::diagnostics::DiagnosticsState,
+        ekf: &mut Ekf,
     ) -> bool {
         let mut buf = [0u8; 64];
         let mut new_fix = false;
@@ -316,6 +320,7 @@ impl SensorManager {
                     let timing = self.gps_parser.rmc_timing();
                     if timing.sequence != before {
                         let host_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                        self.gps_altitude.observe(&self.gps_parser, host_us, ekf);
                         let fix = *self.gps_parser.last_fix();
                         self.gps_timing.push(fix, host_us);
                         if fix.valid {
@@ -327,10 +332,15 @@ impl SensorManager {
                         if let Some(server) = server {
                             server.record_gps_event(timing, &fix, host_us);
                         }
-                    } else if let (Some(server), Some(altitude)) =
-                        (server, self.gps_parser.last_fix().altitude_fix)
+                    } else if let Some(altitude) = self
+                        .gps_parser
+                        .last_fix()
+                        .altitude_fix
+                        .filter(|altitude| previous_altitude != Some(*altitude))
                     {
-                        if previous_altitude != Some(altitude) {
+                        let host_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                        self.gps_altitude.observe(&self.gps_parser, host_us, ekf);
+                        if let Some(server) = server {
                             server.record_gps_altitude(altitude);
                         }
                     }
@@ -338,6 +348,10 @@ impl SensorManager {
             }
         }
         new_fix
+    }
+
+    pub fn flush_gps_altitude(&mut self, now_us: u64, ekf: &mut Ekf) {
+        self.gps_altitude.flush_due(now_us, ekf);
     }
 
     pub fn replay_gps_timing(&mut self, timer: &mut sensor_fusion::LapTimer, now_us: u64) -> u8 {

@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.4-beta.ekf-altitude] - 2026-11-29
+
+### Added
+
+- Estimate height above mean sea level from a GPS altitude measurement matched to an accepted GPS position fix. The estimator weighs the measurement by the receiver’s vertical accuracy when available and clears the estimate after five seconds without accepted altitude.
+- Show filtered altitude under Diagnostics → EKF Health → Altitude MSL. Session and GPS CSVs retain the original receiver heights.
+
 ## [0.0.4-rc.16] - 2026-11-22
 
 ### Fixed

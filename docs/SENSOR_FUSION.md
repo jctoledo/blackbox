@@ -69,6 +69,8 @@ Defaults in `framework/src/ekf.rs`: `q_acc=0.40`, `q_gyro=0.005`, `q_bias=0.001`
 
 The position diagnostic combines diagonal variance, accepted-update residual statistics, discrepancy from the last accepted GPS fix, and a 2.5 m heuristic floor. It is **not a calibrated 68% error radius**. Gating biases accepted-only residual statistics. Do not turn these values into a physical accuracy claim or tune away real failures just to make the display look healthy.
 
+The EKF also estimates altitude above mean sea level as a scalar random walk. Each GGA height must match an accepted RMC epoch. The update uses the matched GST vertical standard deviation with a 1 m floor, or a 10 m fallback when GST is unavailable. Variance grows by 4 m² per second between observations, and the update rejects residuals beyond four innovation standard deviations. The estimate expires after five seconds without an accepted height and initializes again from the next valid height. Diagnostics reports it as `ekf.altitude_msl_m`. Session and GPS CSVs retain the receiver height. Vertical IMU integration and road grade estimation require separate validation.
+
 ## Acceleration and orientation correction
 
 `GpsAcceleration` differentiates scalar GPS speed using the application sample interval, filters the result, and expires stale data. Differentiation amplifies noise; it is a reference signal, not ground truth. `speed × bias-corrected earth_vertical_rate` estimates lateral acceleration under approximately planar motion and limited sideslip. Banking, slip, vibration and mounting errors violate those assumptions.
