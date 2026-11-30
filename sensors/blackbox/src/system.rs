@@ -8,7 +8,7 @@ use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::uart::UartDriver;
 // Import from framework crate
 use sensor_fusion::ekf::Ekf;
-use sensor_fusion::velocity::select_best_velocity;
+use sensor_fusion::velocity::{select_best_velocity_with_source, VelocitySource};
 
 use crate::{
     binary_telemetry,
@@ -122,13 +122,13 @@ impl SensorManager {
     /// - Prefers fresh, warmed, valid GPS velocity (including zero)
     /// - Falls back to bounded EKF velocity when GPS is unavailable
     /// - Returns zeros if no valid source available
-    pub fn get_velocity(&self, ekf: Option<&Ekf>, now_ms: u32) -> (f32, f32, f32) {
+    fn get_velocity(&self, ekf: Option<&Ekf>, now_ms: u32) -> ((f32, f32, f32), VelocitySource) {
         let ekf_velocity = ekf.map(|e| e.velocity());
         let gps_velocity = self
             .gps_parser
             .get_velocity_enu()
             .filter(|_| self.gps_parser.is_warmed_up() && self.gps_is_fresh(now_ms));
-        select_best_velocity(ekf_velocity, gps_velocity)
+        select_best_velocity_with_source(ekf_velocity, gps_velocity)
     }
 
     /// Get best available speed estimate (m/s)
@@ -136,7 +136,8 @@ impl SensorManager {
     /// Convenience wrapper around get_velocity() for consumers
     /// that only need scalar speed.
     pub fn get_speed(&self, ekf: Option<&Ekf>, now_ms: u32) -> f32 {
-        self.get_velocity(ekf, now_ms).2
+        let ((_, _, speed_mps), _) = self.get_velocity(ekf, now_ms);
+        speed_mps
     }
 
     /// Calibrate stationary bias using fresh AHRS gravity projection.
@@ -544,7 +545,8 @@ impl TelemetryPublisher {
 
         // Use fresh receiver velocity before an unvalidated estimator fallback
         // Returns consistent (vx, vy, speed) tuple from same source
-        let (mut vx, mut vy, speed_ms) = sensors.get_velocity(Some(&estimator.ekf), now_ms);
+        let ((mut vx, mut vy, speed_ms), speed_source) =
+            sensors.get_velocity(Some(&estimator.ekf), now_ms);
         let mut display_speed_kmh = speed_ms * 3.6;
 
         // Zero out very low speeds to clean up display
@@ -604,6 +606,7 @@ impl TelemetryPublisher {
         // Update HTTP server state if available (AP mode)
         if let Some(ref http_state) = self.http_state {
             let fix = sensors.gps_parser.last_fix();
+            let ekf_speed = estimator.ekf.speed();
             let status = crate::websocket_server::TimingTelemetry {
                 revision: lap_timer_data.map_or(0, |(_, _, revision)| revision),
                 state: lap_timer_data.map_or("idle", |(timer, _, _)| match timer.state() {
@@ -621,6 +624,10 @@ impl TelemetryPublisher {
                 imu_age_ms: sensors.motion_evidence(now_ms).map(|e| e.age_ms),
                 gps_boot_id: None,
                 gps_event: None,
+                gps_speed_mps: (sensors.gps_is_fresh(now_ms) && fix.speed.is_finite())
+                    .then_some(fix.speed),
+                ekf_speed_mps: ekf_speed.is_finite().then_some(ekf_speed),
+                display_speed_source: Some(speed_source as u8),
             };
             http_state.update_telemetry(bytes, status, fusion_diagnostics);
             sent = true;
