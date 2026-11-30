@@ -56,7 +56,7 @@ New Session CSV rows record three speed fields at the same device telemetry time
 | --- | --- |
 | `gps_speed_mps` | Receiver speed in m/s from the latest accepted, fresh fix. Blank without a fresh fix. |
 | `ekf_speed_mps` | Magnitude of the EKF velocity in m/s before source selection or speedometer processing. Blank for a nonfinite estimate. |
-| `display_speed_source` | `ekf`, `gps`, or `unavailable`. The source describes the firmware's choice before its low-speed deadband. A selected source can yield zero on the speedometer. |
+| `display_speed_source` | `ekf`, `gps`, or `unavailable`. The source describes the input used for the speedometer update. When the browser suppresses speed because GPS is unavailable or stale, the source is `unavailable`. A selected source can yield zero on the speedometer. |
 
 The existing `speed` column is the selected firmware speed in km/h after its deadband. The browser smooths that stream before drawing the speedometer. Older recordings and firmware leave the new fields blank.
 

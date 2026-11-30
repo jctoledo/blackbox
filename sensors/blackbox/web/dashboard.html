@@ -3717,7 +3717,7 @@ function process(buf,timing=null){
         chunkBuffer.push({t:now,
             gpsSpeedMps:Number.isFinite(gpsSpeedMps)&&gpsSpeedMps>=0?gpsSpeedMps:null,
             ekfSpeedMps:Number.isFinite(ekfSpeedMps)&&ekfSpeedMps>=0?ekfSpeedMps:null,
-            displaySpeedSource:Number.isInteger(displaySpeedSource)&&displaySpeedSource>=0&&displaySpeedSource<=2?displaySpeedSource:null,
+            displaySpeedSource:Number.isInteger(displaySpeedSource)&&displaySpeedSource>=0&&displaySpeedSource<=2?(freshGps?displaySpeedSource:0):null,
             gpsSynthetic:timing?.simulated?1:0,deviceTimeMs:d.getUint32(3,true),lapTimeMs,lapCnt,lapFlags,lastLapMs:timing?.last_lap_ms,bestLapMs:timing?.best_lap_ms,gpsAgeMs:timing?.gps_age_ms,imuAgeMs:timing?.imu_age_ms,timingRevision:timing?.revision,gpsBootId:timing?.gps_boot_id,gpsSeq:timing?.gps_event?.seq,gpsHostUs:timing?.gps_event?.host_us,gpsUtcUs:timing?.gps_event?.utc_us,gpsDate:timing?.gps_event?.date_ddmmyy,gpsFractionDigits:timing?.gps_event?.fractional_digits,gpsElevationM:timing?.gps_event?.altitude_msl_m??null,sp,ax,ay,wz,mo,latg,lng,lat,lon,gpsOk,ekfX,ekfY,ekfYaw,gpsCourse,lon_imu:fusion.lon_imu,lon_gps:fusion.lon_gps,gps_wt:fusion.gps_wt,pitch_c:fusion.pitch_c,pitch_cf:fusion.pitch_cf,roll_c:fusion.roll_c,roll_cf:fusion.roll_cf,tilt_x:fusion.tilt_x,tilt_y:fusion.tilt_y});
         if(chunkBuffer.length>=MAX_PENDING_SAMPLES){checkpointDrive(recordingContext,'interrupt');rec=false;recordingError='Recording stopped: too many unsaved samples. Keep this tab open and export.';updateRecUI()}
         else if(recordingSaveDue()&&!chunkWrite)saveChunk().catch(console.error);
