@@ -7,6 +7,14 @@
 /// Below this, an EKF-only fallback is suppressed as near-zero drift
 pub const VELOCITY_THRESHOLD: f32 = 0.1;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum VelocitySource {
+    Unavailable = 0,
+    Ekf = 1,
+    Gps = 2,
+}
+
 /// Select a consistent (east m/s, north m/s, magnitude m/s) tuple.
 ///
 /// Prefer fresh receiver velocity, including a valid zero, over an unvalidated
@@ -17,24 +25,49 @@ pub fn select_best_velocity(
     ekf_velocity: Option<(f32, f32)>,
     gps_velocity: Option<(f32, f32)>,
 ) -> (f32, f32, f32) {
+    select_best_velocity_with_source(ekf_velocity, gps_velocity).0
+}
+
+/// Select velocity and report the source chosen by the same decision.
+pub fn select_best_velocity_with_source(
+    ekf_velocity: Option<(f32, f32)>,
+    gps_velocity: Option<(f32, f32)>,
+) -> ((f32, f32, f32), VelocitySource) {
     let bounded = |(vx, vy): (f32, f32)| {
         let speed = (vx * vx + vy * vy).sqrt();
         (speed.is_finite() && speed < 100.0).then_some((vx, vy, speed))
     };
     if let Some(gps) = gps_velocity.and_then(bounded) {
-        return gps;
+        return (gps, VelocitySource::Gps);
     }
     if let Some(ekf) = ekf_velocity.and_then(bounded) {
         if ekf.2 > VELOCITY_THRESHOLD {
-            return ekf;
+            return (ekf, VelocitySource::Ekf);
         }
     }
-    (0.0, 0.0, 0.0)
+    ((0.0, 0.0, 0.0), VelocitySource::Unavailable)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_the_selected_source_even_at_zero_gps_speed() {
+        let ekf = Some((3.0, 4.0));
+        assert_eq!(
+            select_best_velocity_with_source(ekf, Some((0.0, 0.0))),
+            ((0.0, 0.0, 0.0), VelocitySource::Gps)
+        );
+        assert_eq!(
+            select_best_velocity_with_source(ekf, None),
+            ((3.0, 4.0, 5.0), VelocitySource::Ekf)
+        );
+        assert_eq!(
+            select_best_velocity_with_source(Some((f32::NAN, 0.0)), None),
+            ((0.0, 0.0, 0.0), VelocitySource::Unavailable)
+        );
+    }
 
     #[test]
     fn gps_components_and_magnitude_share_one_source() {

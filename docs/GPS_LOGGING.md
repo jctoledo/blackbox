@@ -50,6 +50,18 @@ Session CSV gains `gps_boot_id`, `gps_rmc_seq`, `gps_host_parse_us`, `gps_receiv
 
 The historical Session CSV name `ekf_yaw` holds the packet's **display heading**, in clockwise compass basis, with a learned GPS reference offset when available. It is not the estimator's internal counterclockwise mathematical yaw. Its absolute reference is unverified before alignment; the CSV field does not carry an alignment-valid flag. Keep firmware identity when comparing files: the heading basis correction after rc.12 fixes opposite turn sense during turns, without recalculating older recordings.
 
+New Session CSV rows record three speed fields at the same device telemetry timestamp:
+
+| Field | Meaning |
+| --- | --- |
+| `gps_speed_mps` | Receiver speed in m/s from the latest accepted, fresh fix. Blank without a fresh fix. |
+| `ekf_speed_mps` | Magnitude of the EKF velocity in m/s before source selection or speedometer processing. Blank for a nonfinite estimate. |
+| `display_speed_source` | `ekf`, `gps`, or `unavailable`. The source describes the input used for the speedometer update. When the browser suppresses speed because GPS is unavailable or stale, the source is `unavailable`. A selected source can yield zero on the speedometer. |
+
+The existing `speed` column is the selected firmware speed in km/h after its deadband. The browser smooths that stream before drawing the speedometer. Older recordings and firmware leave the new fields blank.
+
+When both measurements are present, subtract `gps_speed_mps` from `ekf_speed_mps` to see where the estimator runs high or low relative to GPS. A telemetry row can reuse a receiver fix, so use the boot ID and RMC sequence to count distinct fixes. The EKF uses GPS corrections, so this difference measures agreement with the receiver. Absolute speed accuracy requires an independent reference.
+
 ## Analyze without publishing your route
 
 For the ordinary **Session CSV**, run:

@@ -15,6 +15,9 @@ pub struct TimingTelemetry {
     pub imu_age_ms: Option<u32>,
     pub gps_boot_id: Option<u32>,
     pub gps_event: Option<crate::gps_log::GpsEvent>,
+    pub gps_speed_mps: Option<f32>,
+    pub ekf_speed_mps: Option<f32>,
+    pub display_speed_source: Option<u8>,
 }
 
 /// Latest binary packet and the sidecars captured in its publication tick.
@@ -268,5 +271,21 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_str(&telemetry_json(1, "AA==", &status, None)).unwrap();
         assert_eq!(json["timing"]["imu_age_ms"], 321);
+    }
+
+    #[test]
+    fn speed_evidence_is_serialized_with_the_packet_and_keeps_missing_and_zero_distinct() {
+        let timing = TimingTelemetry {
+            gps_speed_mps: None,
+            ekf_speed_mps: Some(0.0),
+            display_speed_source: Some(0),
+            ..Default::default()
+        };
+        let json: serde_json::Value =
+            serde_json::from_str(&telemetry_json(1, "packet", &timing, None)).unwrap();
+        assert_eq!(json["data"], "packet");
+        assert!(json["timing"]["gps_speed_mps"].is_null());
+        assert_eq!(json["timing"]["ekf_speed_mps"], 0.0);
+        assert_eq!(json["timing"]["display_speed_source"], 0);
     }
 }

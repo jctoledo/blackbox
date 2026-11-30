@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.4-rc.24] - 2026-11-29
+
+### Added
+- Session CSV and backups record receiver GPS speed, raw EKF speed, and the dashboard speed source together on each telemetry sample. Both raw speed columns use m/s. Old recordings export blank values for the new fields.
+
 ## [0.0.4-rc.23] - 2026-11-29
 
 ### Added

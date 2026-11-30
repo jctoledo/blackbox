@@ -77,3 +77,39 @@ test('Runs refuses no attempts and more than 1000 attempts without downloading',
   await assert.rejects(c.exportSessionById(1,true,true),rows.length===1?/No performance attempts/:/More than 1000 attempts/);assert.equal(downloads.length,0);db.close();
  }
 });
+
+test('Session CSV keeps each recorded speed and selected source together',async()=>{
+ const rows=[
+  {t:1,deviceTimeMs:100,sp:36,gpsSpeedMps:9,ekfSpeedMps:10,displaySpeedSource:1},
+  {t:2,deviceTimeMs:133,sp:36,gpsSpeedMps:10,ekfSpeedMps:0.05,displaySpeedSource:2},
+  {t:3,deviceTimeMs:166,sp:0,gpsSpeedMps:0,ekfSpeedMps:0,displaySpeedSource:2},
+  {t:4,deviceTimeMs:199,sp:0,gpsSpeedMps:null,ekfSpeedMps:null,displaySpeedSource:0},
+  {t:5,deviceTimeMs:232,sp:9},
+  gps(0,9)
+ ];
+ const db=await database([chunk(0,rows)]),{c,blobs}=context(db);
+ await c.exportSessionById(1);
+ const [header,...data]=(await blobs[0].text()).trimEnd().split('\n');
+ const columns=header.split(','),fields=['device_time_ms','speed','gps_speed_mps','ekf_speed_mps','display_speed_source'];
+ assert.deepEqual(data.map(line=>fields.map(field=>line.split(',')[columns.indexOf(field)])),[
+  ['100','36','9','10','ekf'],['133','36','10','0.05','gps'],['166','0','0','0','gps'],
+  ['199','0','','','unavailable'],['232','9','','','']
+ ]);
+ db.close();
+});
+
+test('recording distinguishes a hidden speedometer from the firmware fallback',()=>{
+ const c=context(null).c;
+ Object.assign(c,{rec:true,now:100,d:{getUint32:()=>200},timing:{gps_speed_mps:null,ekf_speed_mps:12,display_speed_source:1},
+  freshGps:false,fusion:{},MAX_PENDING_SAMPLES:10,recordingSaveDue:()=>false});
+ for(const key of ['lapTimeMs','lapCnt','lapFlags','sp','ax','ay','wz','mo','latg','lng','lat','lon','gpsOk','ekfX','ekfY','ekfYaw','gpsCourse'])c[key]=0;
+ const capture=slice('    // Recording\n    if(rec){','\n}\n\n// Read the complete bounded body');
+ vm.runInContext(capture,c);
+ c.freshGps=true;c.timing={gps_speed_mps:0,ekf_speed_mps:12,display_speed_source:2};
+ vm.runInContext(capture,c);
+ c.timing={};
+ vm.runInContext(capture,c);
+ assert.deepEqual(c.chunkBuffer.map(row=>[row.deviceTimeMs,row.gpsSpeedMps,row.ekfSpeedMps,row.displaySpeedSource]),[
+  [200,null,12,0],[200,0,12,2],[200,null,null,null]
+ ]);
+});

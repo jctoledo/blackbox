@@ -62,8 +62,11 @@ test('new complete-evidence demo fixtures preserve old examples and user recordi
 test('live demo boot identity reaches actual stored telemetry rows and saved force windows across scenarios',async()=>{
  const c=fixture();let now=0;c.performance.now=()=>now;c.chunkBuffer=[];c.fusion={};
  const parse=html.slice(html.indexOf('function process(buf'),html.indexOf('    // Track GPS reference -'));
- const push=html.match(/chunkBuffer\.push\(\{t:now,gpsSynthetic:[^\n]+/)[0];
- vm.runInContext(html.slice(html.indexOf('function forcesUsable('),html.indexOf('function clearForces('))+html.slice(html.indexOf('class EffortPeaks{'),html.indexOf('const effortPeaks='))+';this.Summary=RecordingSummary;'+parse+'const now=Date.now();'+push+'return chunkBuffer.pop();};this.storedRowForTest=process;',c);
+ const captureStart=html.indexOf('    // Recording\n    if(rec){');
+ const captureEnd=html.indexOf('\n}\n\n// Read the complete bounded body',captureStart);
+ const capture=html.slice(captureStart,captureEnd);
+ const setup='const now=Date.now(),rec=true,MAX_PENDING_SAMPLES=Infinity,recordingSaveDue=()=>false,freshGps=gpsOk===1&&timing?.gps_age_ms<=300;';
+ vm.runInContext(html.slice(html.indexOf('function forcesUsable('),html.indexOf('function clearForces('))+html.slice(html.indexOf('class EffortPeaks{'),html.indexOf('const effortPeaks='))+';this.Summary=RecordingSummary;'+parse+setup+capture+'return chunkBuffer.pop();};this.storedRowForTest=process;',c);
  let previousBoot;
  for(const scenario of ['circuit','rolling']){
   if(scenario==='rolling'){await c.events.get('DOMContentLoaded')();await c.elements.get('demo-interval').onclick({target:{}})}
