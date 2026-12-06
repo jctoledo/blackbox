@@ -210,7 +210,7 @@ impl Default for StationaryConfig {
         Self {
             acc_threshold: 0.18,
             wz_threshold: 12.0,
-            gps_speed_threshold: 3.5,
+            gps_speed_threshold: sensor_fusion::stationary::STATIONARY_RELEASE_KMH,
             position_speed_threshold: 5.0,
             required_count: 5,
         }

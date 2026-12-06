@@ -45,7 +45,7 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbGCard{flex:1;display:flex;flex-direction:column;margin-bottom:4px}
 .bbGTop{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 18px 6px;flex-shrink:0}
 .bbSpeedLine{display:flex;align-items:baseline;gap:4px}
-.bbSpeedPadding,.bbTimePadding{opacity:.2}
+
 .bbSpeed{display:inline-block;min-inline-size:3ch;flex-shrink:0;text-align:right}
 .bbSpeed{font-size:26px;font-weight:700;opacity:.85;transition:color 0.3s,opacity 0.3s;letter-spacing:-0.02em}
 .bbSpeed.peak{color:var(--amber);opacity:1;text-shadow:0 0 20px rgba(255,149,0,0.4)}
@@ -159,8 +159,8 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbLapHistValue.delta{font-size:18px}
 .bbLapHistValue.delta.faster{color:var(--ok)}
 .bbLapHistValue.delta.slower{color:var(--red)}
-.bbLapFlash{animation:lapFlash 0.8s ease-out}
-@keyframes lapFlash{0%{background:rgba(52,199,89,0.35);transform:scale(1.01)}15%{background:rgba(52,199,89,0.45);transform:scale(1.02)}100%{background:var(--surface);transform:scale(1)}}
+.bbLapFlash .bbLapHistory{animation:lapFlash 0.8s ease-out}
+@keyframes lapFlash{from{box-shadow:inset 0 2px var(--ok)}to{box-shadow:inset 0 2px transparent}}
 .bbLapBestFlash{animation:bestFlash 0.8s ease-out}
 @keyframes bestFlash{0%,30%{transform:scale(1.05)}100%{transform:scale(1)}}
 .bbStartLineIndicator{display:none;padding:10px 16px;border-top:1px solid var(--divider);text-align:center}
@@ -606,7 +606,7 @@ body.analysis-view .bbGPlotFrame{display:flex;align-items:center;justify-content
  body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{flex-basis:46px;height:46px;padding:4px 10px}
  body.cluster-view.cluster-forces .bbGReadoutVal{font-size:18px}
 }
-.bbTimeSeparator{opacity:.35}
+
 .bbForceFigure .bbForceWide{font-size:.72em}
 
 .bbClusterSpeed{display:none;margin-left:auto;align-items:baseline;gap:4px;white-space:nowrap;font:600 22px/1 var(--mono);letter-spacing:-.04em}
@@ -615,10 +615,25 @@ body.cluster-view.cluster-forces .bbClusterSpeed,body.cluster-view.cluster-peaks
 body.cluster-view .bbClusterSpeed+button{margin-left:auto}
 body.cluster-view.cluster-forces .bbClusterSpeed+button,body.cluster-view.cluster-peaks .bbClusterSpeed+button,body.cluster-view.cluster-runs .bbClusterSpeed+button{margin-left:0}
 .telemetry-stale .bbClusterSpeed{opacity:.4}
-/* A real reference match owns this rail; compact layout never suppresses it. */
-body.cluster-view .bbLapProgress:not([hidden]){display:flex;align-items:center;gap:8px;flex:0 0 24px;min-height:24px;padding:3px 14px;border-top:1px solid var(--divider);font:10px/1 var(--mono)}
-body.cluster-view .bbLapProgress progress{flex:1;min-width:0;height:4px;margin:0}
-body.cluster-view #lap-progress-label{white-space:nowrap}
+/* The bottom band is a distance gauge. The field stays empty until a route match exists. */
+.bbLapProgress:not([hidden]),body.cluster-view .bbLapProgress:not([hidden]){
+    position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;
+    order:5;flex:0 0 clamp(30px,18cqh,60px);min-height:32px;padding:4px 14px;
+    background:var(--surface);color:var(--text);border-top:1px solid var(--divider);
+    font:600 11px/1.2 var(--mono);letter-spacing:.04em;
+}
+.bbLapProgress progress,body.cluster-view .bbLapProgress progress{
+    position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:0;appearance:none;
+    background:transparent;z-index:-1;color:color-mix(in srgb,var(--ok) 32%,var(--surface));
+}
+.bbLapProgress progress::-webkit-progress-bar{background:transparent}
+.bbLapProgress progress::-webkit-progress-value{background:color-mix(in srgb,var(--ok) 32%,var(--surface));border-right:2px solid var(--ok)}
+.bbLapProgress progress::-moz-progress-bar{background:color-mix(in srgb,var(--ok) 32%,var(--surface));border-right:2px solid var(--ok)}
+.bbLapProgress progress[hidden]{display:none}
+.bbLapProgress:has(progress:not([hidden]))::after{content:"";position:absolute;inset:auto 0 0;height:6px;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--text-secondary) calc(25% - 1px) 25%)}
+.bbLapProgress strong{font:600 15px var(--mono);font-variant-numeric:tabular-nums}
+.bbLapMain .bbLapTime small{font-size:.68em;letter-spacing:-.04em}
+body.cluster-view .bbClusterSpeed>span:first-child{min-width:3ch;text-align:right}
 @media(max-width:700px){body.cluster-view .bbClusterHeader{gap:7px;padding-inline:10px}.bbClusterSpeed{font-size:20px}body.cluster-view .bbClusterHealth{font-size:10px;gap:6px}}
 
 body.cluster-view.cluster-forces .bbForceFigure{font-size:clamp(40px,18cqw,52px);letter-spacing:-.065em}
@@ -626,6 +641,72 @@ body.cluster-view.cluster-forces .bbForceSummary{padding-inline:12px}
 body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
 @container cluster-card (max-height:250px){body.cluster-view.cluster-forces .bbForceFigure{font-size:32px}body.cluster-view.cluster-forces .bbForceSummary{padding:0 8px 0 0}}
 @container cluster-card (max-height:228px){body.cluster-view.cluster-forces .bbForceSummary{padding:0 14px}}
+.bbRunTabs{display:flex;position:sticky;top:0;background:var(--surface);z-index:1}.bbRunTabs button{flex:1;min-height:44px;border:0;border-bottom:2px solid transparent;background:var(--surface);color:var(--text);cursor:pointer}.bbRunTabs button[aria-pressed=true]{border-color:currentColor;font-weight:700}.bbRunOptions .bbRunChoice[hidden]{display:none}
+
+/* Recording instruments share one data source in either orientation. */
+.bbCaptureEvidence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:10px;border-top:1px solid var(--divider)}
+.bbCaptureEvidence dt{font:11px/1.3 Inter,sans-serif;color:var(--text-secondary)}
+.bbCaptureEvidence dd{margin:3px 0 0;font:500 18px/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.bbDriveBody #drive-coverage:empty{display:none}
+.bbDriveState{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--text)}
+.bbDrivePanel:has(button.recording) .bbDriveState:before{content:"";width:8px;height:8px;background:var(--red);border-radius:50%}
+.bbDriveActions button:first-child{border-color:var(--text-secondary)}
+body.cluster-view .bbDriveBody{overflow:auto}
+body.cluster-view:has(.bbLapCard.inactive) .bbApp{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+body.cluster-view .bbDriveMetrics{flex:0 0 auto}
+body.cluster-view .bbCaptureEvidence{padding-top:6px}
+body.cluster-view .bbDrivePanel{gap:6px}
+body:not(.analysis-view):not(.cluster-peaks):not(.cluster-runs):not(.cluster-forces) .bbApp .bbGReadoutRow{display:flex!important;flex:none;width:100%;margin:0;padding:10px 8px;border-top:1px solid var(--divider)}
+body:not(.analysis-view) .bbGReadoutVal{font:500 22px/1.2 var(--mono)}
+.bbGReadoutVal .bbVal{font:inherit}
+body:not(.analysis-view) .bbGReadoutLbl{font:11px/1.2 Inter,sans-serif;color:var(--text-secondary)}
+body:not(.cluster-view):not(.analysis-view) .bbClusterTabs{display:flex;min-height:44px;border-block:1px solid var(--divider);background:var(--surface)}
+body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button{font-size:13px;color:var(--text-secondary)}
+body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{color:var(--text);border-bottom:3px solid currentColor}
+body:not(.cluster-view):not(.analysis-view).cluster-runs .bbClusterRuns,
+body:not(.cluster-view):not(.analysis-view).cluster-peaks .bbClusterPeaks{display:flex;flex-direction:column}
+body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotWrap,
+body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGReadoutRow{display:flex!important}
+body:not(.cluster-view):not(.analysis-view) .bbForceSummary{width:100%;max-width:360px}
+body:not(.cluster-view):not(.analysis-view) .bbGExpand{display:none}
+body:not(.cluster-view):not(.analysis-view) .bbLapCard.inactive{padding:0}
+body:not(.cluster-view):not(.analysis-view) .bbDriveActions{display:none}
+body.drive-view:not(.cluster-view) .bbDriveActions{display:flex}
+body:not(.cluster-view):not(.analysis-view) .bbGCard{display:flex!important;flex-direction:column}
+body:not(.cluster-view):not(.analysis-view) .bbGTop{order:-1}
+body:not(.cluster-view):not(.analysis-view) .bbRunOptions{position:static;max-height:210px}
+body:not(.cluster-view):not(.analysis-view) .bbPeakGrid dd{font:500 26px var(--mono);margin:4px 0 0}
+body:not(.cluster-view):not(.analysis-view) .bbPeakScope,body:not(.cluster-view):not(.analysis-view) .bbPeakNote{padding:10px 18px;font:12px Inter,sans-serif;color:var(--text-secondary)}
+body:not(.cluster-view):not(.analysis-view) .bbNoticeStack{order:-4}
+body:not(.cluster-view):not(.analysis-view) .bbLapCard.active{order:-3}
+body:not(.cluster-view):not(.analysis-view) .bbGCard{order:-2}
+body:not(.cluster-view):not(.analysis-view) .bbLapCard.inactive{order:-1}
+body:not(.cluster-view):not(.analysis-view) .bbClusterRuns .bbRunAction{display:none}
+body.drive-view:not(.cluster-view).cluster-runs .bbClusterRuns .bbRunAction{display:block}
+.bbLapProgress progress::-webkit-progress-value{background:color-mix(in srgb,var(--text-secondary) 25%,var(--surface));border-right-color:var(--text)}
+.bbLapProgress progress::-moz-progress-bar{background:color-mix(in srgb,var(--text-secondary) 25%,var(--surface));border-right-color:var(--text)}
+@media(max-height:360px){body.cluster-view .bbCaptureEvidence{padding-top:3px}body.cluster-view .bbCaptureEvidence dd{font-size:15px}}
+
+body:not(.analysis-view) .bbSpeed.peak{color:var(--text);text-shadow:none}
+body:not(.analysis-view):not(.cluster-view) .bbApp .bbSpeed{font-size:clamp(64px,18vw,94px)}
+body:not(.cluster-view):not(.analysis-view) .bbDriveNumber{font-size:clamp(30px,9vw,48px)}
+body:not(.analysis-view) #drive-health{margin-top:auto;padding-top:8px;border-top:1px solid var(--divider);font:500 12px/1.35 Inter,sans-serif}
+body:not(.analysis-view) #drive-health[data-unavailable=true]{color:var(--amber);font-weight:700}
+body:not(.analysis-view) .bbGReadoutCol{position:relative;padding-bottom:8px}
+.bbLoadRail{display:none}
+body:not(.analysis-view):not(.cluster-forces) .bbLoadRail{display:block;position:absolute;inset:auto 12% 0;height:4px;background:linear-gradient(to right,transparent 49.5%,var(--text-secondary) 49.5% 50.5%,transparent 50.5%),var(--divider)}
+.bbLoadRail::after{content:"";position:absolute;left:var(--start);width:var(--fill);height:100%;background:var(--text-secondary)}
+@media(max-width:600px){body:not(.cluster-view) .bbTopbar{flex-direction:row;align-items:center;justify-content:space-between}body:not(.cluster-view) .bbTopRight{flex:0 1 auto}}
+body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{width:min(52vw,210px);height:min(52vw,210px);margin:8px auto}
+/* Reserve a row for crossing feedback so it cannot cover Last and Best. */
+body.cluster-view .bbLapActive .bbLapResult:not([hidden]){position:static;order:2;flex:none;padding:4px 12px}
+body.cluster-view .bbLapHistory{order:3}
+.bbCaptureHealth{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1.2fr auto;align-items:center;gap:8px;min-height:44px;flex:none;padding:5px 14px;background:var(--surface);border:1px solid var(--divider);border-radius:8px;color:var(--text);text-align:left;cursor:pointer}
+.bbCaptureHealth small,.bbCaptureHealth b{display:block}.bbCaptureHealth small{font:11px/1.2 Inter,sans-serif;color:var(--text-secondary)}.bbCaptureHealth b{font:500 14px/1.4 var(--mono);font-variant-numeric:tabular-nums}
+.bbCaptureHealth b[data-warn=true]{color:var(--amber)}
+body:not(.cluster-view) .bbCaptureHealth{order:-3}
+body.cluster-view .bbCaptureHealth{grid-row:2;min-height:44px}
+@media (min-width:600px){.bbCaptureHealth>span{display:flex;align-items:baseline;gap:9px}}
 </style></head>
 <body>
 
@@ -653,14 +734,17 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
         <div id="connection-notice" class="bbConnectionNotice bbWarningNotice" hidden><span id="connection-notice-message" role="status"></span><button type="button" id="connection-notice-dismiss" class="bbNoticeDismiss" aria-label="Dismiss connection warning">×</button></div>
         <section id="track-suggestion" class="bbTrackSuggestion" aria-label="Track suggestion" hidden><div class="bbTrackSuggestionText" role="status"><strong>Track nearby</strong><span id="track-suggestion-name"></span></div><div class="bbTrackSuggestionActions"><button id="track-suggestion-activate" class="bbToastBtn primary">Activate</button><button id="track-suggestion-dismiss" class="bbToastBtn secondary">Dismiss</button></div></section>
     </div>
+    <button id="capture-health" class="bbCaptureHealth" hidden title="Open device diagnostics">
+        <span><small>GPS</small><b id="capture-gps">Waiting</b></span><span><small>Motion sensor</small><b id="capture-imu">—</b></span><span><small>Last local save</small><b id="capture-save">Waiting</b></span><span aria-hidden="true">›</span>
+    </button>
     <div class="bbQuickActions" aria-label="Session controls"><button id="quick-tracks">Tracks</button><button id="quick-record">Record session</button><button id="quick-data">Saved data</button></div>
     <div id="save-status" class="bbSaveStatus" role="status" hidden></div>
     <section class="bbCard bbLapCard inactive" id="lap-section">
-        <div class="bbClusterHeader"><span class="bbClusterHealth"><span id="cluster-link">Connecting</span><span id="cluster-gps">GPS —</span><span id="cluster-rec">REC OFF</span></span><span class="bbClusterSpeed" aria-label="Speed"><span class="bbNum" id="cluster-speed-value"><span class="bbSpeedPadding">00</span>0</span><span id="cluster-speed-unit">km/h</span></span><button id="cluster-controls" aria-expanded="false">Controls</button></div>
+        <div class="bbClusterHeader"><span class="bbClusterHealth"><span id="cluster-link">Connecting</span><span id="cluster-gps">GPS —</span><span id="cluster-rec">REC OFF</span></span><span class="bbClusterSpeed" aria-label="Speed"><span class="bbNum" id="cluster-speed-value">0</span><span id="cluster-speed-unit">km/h</span></span><button id="cluster-controls" aria-expanded="false">Controls</button></div>
         <div class="bbDrivePanel" id="drive-panel">
             <div class="bbDriveState" id="drive-state" role="status">Ready to record</div>
             <div class="bbDriveBody" tabindex="0" aria-label="Recording metrics and health"><div class="bbDriveMetrics"><div><div class="bbDriveLabel">Duration</div><div class="bbDriveNumber" id="drive-duration">—</div></div><div><div class="bbDriveLabel">Distance · partial</div><div class="bbDriveNumber"><span id="drive-distance">—</span><small id="drive-distance-unit">km</small></div></div></div>
-            <p id="drive-coverage">GPS distance uses qualified receiver evidence</p><p id="drive-health" role="status">Checking sensors and browser storage…</p></div>
+            <dl class="bbCaptureEvidence"><div><dt>GPS time observed</dt><dd id="drive-observed">—</dd></div><div><dt>GPS exclusions</dt><dd id="drive-exclusions">—</dd></div></dl><p id="drive-coverage">GPS distance uses qualified receiver evidence</p><p id="drive-health" role="status">Checking sensors and browser storage…</p></div>
             <div class="bbDriveActions"><button id="drive-record">Record session</button><button id="drive-tracks">Tracks</button><button id="drive-data">Saved data</button></div>
         </div>
         <div class="bbLapSetup" id="lap-setup">
@@ -670,7 +754,7 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
         <div class="bbLapActive" id="lap-active">
             <button class="bbLapStop" id="btn-lap-stop" onclick="event.stopPropagation();confirmStopTiming();" title="Stop timing" aria-label="Stop timing">×</button>
             <div class="bbLapMain">
-                <div class="bbElapsedLabel">Elapsed</div><div class="bbLapTime bbNum" id="lap-time">0:00.000</div>
+                <div class="bbElapsedLabel">Elapsed</div><div class="bbLapTime bbNum" id="lap-time">0<small>.000</small></div>
                 <div class="bbReferenceLabel" id="reference-label"></div><div class="bbDeltaBar no-ref" id="delta-bar"><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
                 <div class="bbLapTrackName" id="lap-track-name"></div>
                 <div class="bbLapMeta">
@@ -678,7 +762,7 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
                     <span class="bbLapState" id="lap-state" role="status">Ready for start</span>
                 </div>
             </div>
-            <div class="bbLapProgress" id="lap-progress" hidden><span id="lap-progress-label">Estimated distance</span><progress id="lap-progress-bar" max="100" value="0" aria-label="Matched position along reference route"></progress></div>
+            <div class="bbLapProgress" id="lap-progress" hidden><progress id="lap-progress-bar" max="100" value="0" aria-label="Matched progress along reference route"></progress><span id="lap-progress-label">Lap distance</span><strong id="lap-progress-value">—</strong></div>
             <div class="bbLapResult" id="lap-result" role="status" hidden></div>
             <div class="bbLapHistory">
                 <div class="bbLapHistItem">
@@ -705,11 +789,11 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
         </div>
     </section>
     <section class="bbCard bbGCard" id="g-card">
-        <button class="bbInstrumentReveal" id="instrument-reveal" aria-controls="instrument-options" aria-expanded="false" aria-label="Choose instrument">Speed</button><div class="bbClusterTabs" id="instrument-options" role="group" aria-label="Cluster instrument"><button id="cluster-speed" aria-pressed="true">Speed</button><button id="cluster-forces" aria-pressed="false">G-meter</button><button id="cluster-peaks" aria-pressed="false">Peaks</button><button id="cluster-runs" aria-pressed="false">Runs</button></div>
-        <div class="bbClusterRuns"><div class="bbRunTitle"><div class="bbRunChooser" id="run-chooser"><button class="bbRunChoice" id="run-interval" aria-label="Run interval: 80–120 km/h" aria-expanded="false" aria-controls="run-options">80–120 km/h</button><div class="bbRunOptions" id="run-options" role="group" aria-label="Run interval choices" hidden><button class="bbRunChoice" id="run-lower" aria-pressed="false">50–100 km/h</button><button class="bbRunChoice" id="run-overtaking" aria-pressed="true">80–120 km/h</button><button class="bbRunChoice" id="run-short" aria-pressed="false">80–100 km/h</button><button class="bbRunChoice" id="run-upper" aria-pressed="false">100–130 km/h</button><button class="bbRunChoice" id="run-standing" aria-pressed="false">0–100 km/h</button><button class="bbRunChoice" id="run-quarter" aria-pressed="false">1/4 mile</button></div></div></div><dl class="bbPeakGrid"><div><dt>LAST</dt><dd id="run-last">—</dd></div><div><dt>BEST</dt><dd id="run-best">—</dd></div></dl><p id="run-status" role="status">Record to measure</p><button class="bbRunAction" id="run-record">Record session</button><div class="bbPeakNote" id="run-note">GPS estimate · no rollout</div></div><div class="bbClusterPeaks" title="Strongest sample-ending 0.5-second averages, moving samples this page session"><span class="bbPeakScope">0.5 s peaks</span><dl class="bbPeakGrid"><div><dt>ACCEL</dt><dd><span id="effort-accel">—</span><small> g</small></dd></div><div><dt>BRAKING</dt><dd><span id="effort-brake">—</span><small> g</small></dd></div><div><dt>LEFT</dt><dd><span id="effort-left">—</span><small> g</small></dd></div><div><dt>RIGHT</dt><dd><span id="effort-right">—</span><small> g</small></dd></div></dl></div>
+        <button class="bbInstrumentReveal" id="instrument-reveal" aria-controls="instrument-options" aria-expanded="false" aria-label="Choose instrument">Speed</button><div class="bbClusterTabs" id="instrument-options" role="group" aria-label="Driving instrument"><button id="cluster-speed" aria-pressed="true">Speed</button><button id="cluster-forces" aria-pressed="false">G-meter</button><button id="cluster-peaks" aria-pressed="false">Peaks</button><button id="cluster-runs" aria-pressed="false">Runs</button></div>
+        <div class="bbClusterRuns"><div class="bbRunTitle"><div class="bbRunChooser" id="run-chooser"><button class="bbRunChoice" id="run-interval" aria-label="Run interval: 80–120 km/h" aria-expanded="false" aria-controls="run-options">80–120 km/h</button><div class="bbRunOptions" id="run-options" role="group" aria-label="Run interval choices" hidden><div class="bbRunTabs" role="group" aria-label="Run category"><button id="run-tab-Accel" aria-pressed="true">Accel</button><button id="run-tab-Brake" aria-pressed="false">Brake</button><button id="run-tab-Launch" aria-pressed="false">Launch</button></div><button class="bbRunChoice" id="run-response" aria-pressed="false"></button><button class="bbRunChoice" id="run-lower" aria-pressed="false"></button><button class="bbRunChoice" id="run-overtaking" aria-pressed="true"></button><button class="bbRunChoice" id="run-short" aria-pressed="false"></button><button class="bbRunChoice" id="run-upper" aria-pressed="false"></button><button class="bbRunChoice" id="run-brakeLow" aria-pressed="false"></button><button class="bbRunChoice" id="run-brakeHigh" aria-pressed="false"></button><button class="bbRunChoice" id="run-standing" aria-pressed="false"></button><button class="bbRunChoice" id="run-quarter" aria-pressed="false"></button></div></div></div><dl class="bbPeakGrid"><div><dt>LAST</dt><dd id="run-last">—</dd></div><div><dt>BEST</dt><dd id="run-best">—</dd></div></dl><p id="run-status" role="status">Record to measure</p><button class="bbRunAction" id="run-record">Record session</button><div class="bbPeakNote" id="run-note">GPS estimate · no rollout</div></div><div class="bbClusterPeaks" title="Strongest sample-ending 0.5-second averages, moving samples this page session"><span class="bbPeakScope">0.5 s peaks</span><dl class="bbPeakGrid"><div><dt>ACCEL</dt><dd><span id="effort-accel">—</span><small> g</small></dd></div><div><dt>BRAKING</dt><dd><span id="effort-brake">—</span><small> g</small></dd></div><div><dt>LEFT</dt><dd><span id="effort-left">—</span><small> g</small></dd></div><div><dt>RIGHT</dt><dd><span id="effort-right">—</span><small> g</small></dd></div></dl></div>
         <div class="bbGTop">
             <div class="bbGTopLeft">
-                <div class="bbInstrumentLabel">Speed</div><div class="bbSpeedLine"><span class="bbSpeed bbNum" id="speed"><span class="bbSpeedPadding">00</span>0</span><span class="bbUnit" id="speed-unit">km/h</span></div>
+                <div class="bbInstrumentLabel">Speed</div><div class="bbSpeedLine"><span class="bbSpeed bbNum" id="speed">0</span><span class="bbUnit" id="speed-unit">km/h</span></div>
                 <div class="bbManeuver" id="maneuver">—</div>
             </div>
             <div class="bbGTopRight bbSpeedMaximum" title="Maximum speed with fresh GPS since opening this page"><span class="bbInstrumentLabel">Max</span><span><span class="bbNum" id="speed-maximum">—</span> <span id="speed-maximum-unit">km/h</span></span></div>
@@ -723,7 +807,7 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
             <div class="bbGPlotFrame"><canvas class="bbGPlot" id="gcanvas" role="img" aria-label="Occupant load view: a right turn moves the marker left; braking moves it forward (up), acceleration rearward (down). Derived from horizontal vehicle acceleration, with fixed per-axis scale and three-second history"></canvas></div>
             <button class="bbGExpand" id="expand-g" aria-expanded="false" aria-controls="gcanvas">Expand G-meter</button>
         </div>
-        <div class="bbGReadoutRow">
+        <div class="bbGReadoutRow" title="Load bars extend left or right from zero. Each half spans 1 g.">
             <div class="bbGReadoutCol">
                 <div class="bbGReadoutLbl" id="lat-force-label">Lateral</div>
                 <div class="bbGReadoutVal bbNum" id="lat-g">—</div>
@@ -765,6 +849,7 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
         <div class="bbCardHead">Recording</div>
         <div class="bbRow"><span class="bbLbl">Status</span><span class="bbVal" id="rec-status">Inactive</span></div>
         <div class="bbRow"><span class="bbLbl">Duration</span><span class="bbVal bbNum" id="rec-duration">--</span></div>
+        <label class="bbRow"><span class="bbLbl">Record EKF and crossing diagnostics</span><input type="checkbox" id="capture-fusion" checked></label>
         <div class="bbRow"><span class="bbLbl">Chunks Saved</span><span class="bbVal bbNum" id="rec-chunks">0</span></div>
         <div class="bbRow"><span class="bbLbl">Last Save</span><span class="bbVal bbNum" id="rec-lastsave">--</span></div>
         <div style="padding-top:12px;display:flex;gap:8px">
@@ -775,6 +860,7 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
     <section class="bbDiagCard">
         <div class="bbCardHead">Sensors</div>
         <div class="bbRow"><span class="bbLbl">IMU Rate</span><span class="bbVal bbNum" id="imu-rate">--</span></div>
+        <div class="bbRow"><span class="bbLbl">EKF Prediction Rate</span><span class="bbVal bbNum" id="ekf-prediction-rate">--</span></div>
         <div class="bbRow"><span class="bbLbl">GPS Rate</span><span class="bbVal bbNum" id="gps-rate">--</span></div>
         <div class="bbRow"><span class="bbLbl">Loop Rate</span><span class="bbVal bbNum" id="loop-rate">--</span></div>
         <div class="bbRow"><span class="bbLbl">ZUPT Rate</span><span class="bbVal bbNum" id="zupt-rate">--</span></div>
@@ -802,9 +888,9 @@ body.cluster-view.cluster-forces .bbForceUnit{color:var(--ok)}
     <div class="bbGrid">
     <section class="bbDiagCard">
         <div class="bbCardHead">Sensor Fusion</div>
-        <div class="bbRow"><span class="bbLbl">Lon Raw</span><span class="bbVal bbNum" id="lon-raw">--</span></div>
-        <div class="bbRow"><span class="bbLbl">Lon Filtered</span><span class="bbVal bbNum" id="lon-filt">--</span></div>
-        <div class="bbRow"><span class="bbLbl">Lon Blended</span><span class="bbVal bbNum" id="lon-blend">--</span></div>
+        <div class="bbRow"><span class="bbLbl">Forward acceleration · raw</span><span class="bbVal bbNum" id="lon-raw">--</span></div>
+        <div class="bbRow"><span class="bbLbl">Forward acceleration · filtered</span><span class="bbVal bbNum" id="lon-filt">--</span></div>
+        <div class="bbRow"><span class="bbLbl">Forward acceleration · blended</span><span class="bbVal bbNum" id="lon-blend">--</span></div>
         <div class="bbRow"><span class="bbLbl">GPS Weight</span><span class="bbVal bbNum" id="gps-wt">--</span></div>
         <div class="bbRow"><span class="bbLbl">GPS Accel</span><span class="bbVal bbNum" id="d-gps-acc">--</span></div>
         <div class="bbRow"><span class="bbLbl">GPS Rejected</span><span class="bbVal" id="gps-rej">--</span></div>
@@ -1190,7 +1276,14 @@ function projectRecordingSnapshot(value){
     const bias=c.accelerometer_bias_mps2,mount=c.mount_alignment;
     if(bias!==null&&(!object(bias)||!['x','y','z'].every(k=>Number.isFinite(bias[k])&&Math.abs(bias[k])<=3.4028234663852886e38)))fail();
     if(mount!==null&&(!object(mount)||typeof mount.is_calibrated!=='boolean'||!Number.isFinite(mount.yaw_offset_rad)||Math.abs(mount.yaw_offset_rad)>3.4028234663852886e38))fail();
-    return{version:1,simulated:value.simulated,boot_id:value.boot_id,captured_uptime_ms:value.captured_uptime_ms,build:{app_version:b.app_version,idf_version:b.idf_version,source_sha:b.source_sha,target:b.target},gps:{configured_model:g.configured_model,configured_rate_hz:g.configured_rate_hz,configured_uart_baud:g.configured_uart_baud,configuration_verified:false},imu:{model:i.model,transport:i.transport,configured_uart_baud:i.configured_uart_baud,baud_selection:i.baud_selection,configured_output_rate_hz:null},calibration:{accelerometer_bias_mps2:bias===null?null:{x:bias.x,y:bias.y,z:bias.z},mount_alignment:mount===null?null:{is_calibrated:mount.is_calibrated,yaw_offset_rad:mount.yaw_offset_rad}}};
+    const settings={};
+    if(value.ekf!=null){
+        for(const key of ['q_acc','q_gyro','q_bias','r_pos','r_vel','r_yaw']){
+            if(!Number.isFinite(value.ekf[key])||value.ekf[key]<0)fail();
+            settings[key]=value.ekf[key];
+        }
+    }
+    return{...(value.ekf!=null?{ekf:settings}:{}),version:1,simulated:value.simulated,boot_id:value.boot_id,captured_uptime_ms:value.captured_uptime_ms,build:{app_version:b.app_version,idf_version:b.idf_version,source_sha:b.source_sha,target:b.target},gps:{configured_model:g.configured_model,configured_rate_hz:g.configured_rate_hz,configured_uart_baud:g.configured_uart_baud,configuration_verified:false},imu:{model:i.model,transport:i.transport,configured_uart_baud:i.configured_uart_baud,baud_selection:i.baud_selection,configured_output_rate_hz:null},calibration:{accelerometer_bias_mps2:bias===null?null:{x:bias.x,y:bias.y,z:bias.z},mount_alignment:mount===null?null:{is_calibrated:mount.is_calibrated,yaw_offset_rad:mount.yaw_offset_rad}}};
 }
 function projectRecordingMetadata(value){
     if(!value||!Number.isSafeInteger(value.requestedAt)||value.requestedAt<0)throw Error('Invalid recording metadata time');
@@ -1233,6 +1326,7 @@ let rec=false,sessionId=null,chunkBuffer=[],chunkIndex=0,lastSaveMono=null,sessi
 let recordingContext=null,latestDriveRecording=null;
 let driveReadiness={at:null,gps:false,imu:false};
 let recoveredSessionCount=0;
+let recordFusionDiagnostics=true;
 let gpsCursor=null,gpsRequest=null,gpsLogStatus='GPS evidence is collected while recording.';
 let chunkWrite=null,recordingBusy=false,recordingError='';
 function commitStore(store,value){
@@ -1283,7 +1377,7 @@ async function startRecording(){
         if(!db)await openDB();
         await saveChunk();
         const started=Date.now(),metadata={status:'pending',requestedAt:started},id=await createRecordingSession(started,metadata);
-        const owner={sessionId:id,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
+        const owner={sessionId:id,diagnostics:recordFusionDiagnostics,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
         owner.driveSession.apply({owner:id,type:'start',...recordingClock()});latestDriveRecording=null;
         resetGpsLogHealth(id);if(typeof resetPerformanceRuns==='function')resetPerformanceRuns();gpsCursor=null;gpsLogStatus='Waiting for GPS timestamp log…';sessionId=id;sessionStart=started;chunkIndex=0;lastSaveMono=null;rec=true;recordingError='';
         void captureRecordingMetadata(db,owner);
@@ -1346,10 +1440,26 @@ function gpsRows(batch,cursor,receivedAt){
     for(const e of batch.events){
         const same=next&&next.boot===batch.boot_id;
         if(same&&e.seq<=next.seq)continue;
-        rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
+        rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),...gpsDiagnosticFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
         next={boot:batch.boot_id,seq:e.seq};
     }
     return{rows,cursor:next};
+}
+function gpsDiagnosticFields(event){
+    const fields={};
+    const put=(name,value)=>{if(value!=null){if(!Number.isFinite(value))throw Error('Invalid diagnostic '+name);fields[name]=value}};
+    const ekf=event.ekf;
+    if(ekf){
+        for(const [wire,prefix,unit] of [['predicted','pred','_mps'],['gps','gps','_mps'],['corrected','post','_mps'],['gain','gain',''],['bias','bias','_mps2']]){
+            if(ekf[wire]==null)continue;
+            put('ekf_'+prefix+'_east'+unit,ekf[wire][0]);
+            put('ekf_'+prefix+'_north'+unit,ekf[wire][1]);
+        }
+        put('ekf_yaw_rad',ekf.yaw_rad);put('ekf_update_us',ekf.update_us);put('ekf_outcome',ekf.outcome);
+        for(const [key,column] of Object.entries(predictionColumns()))put(column,ekf.window?.[key]);
+    }
+    if(event.crossing)for(const key of crossingColumns())put('crossing_'+key,event.crossing[key]);
+    return fields;
 }
 function gpsAltitudeFields(event){
     const gpsElevationM=Number.isFinite(event?.altitude_msl_m)?event.altitude_msl_m:null;
@@ -1381,7 +1491,8 @@ async function collectGpsLog(){
     const recording=sessionId;
     gpsRequest=(async()=>{
         try{
-            const response=await requestDevice('/api/gps-log');
+            const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
+            const response=await requestDevice('/api/gps-log?diag='+(recordingContext?.diagnostics===false?'0':'1')+cursor,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
@@ -1397,9 +1508,15 @@ async function collectGpsLog(){
 }
 function gpsSamplesToCSV(samples,includeHeader=true){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM'];
-    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+    const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k)];
+    keys.push(...diagnosticKeys);
+    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
 }
 
+function predictionColumns(){
+    return {packets:'imu_accel_packets',max_batch:'imu_max_batch',predictions:'imu_predictions',integrated_s:'imu_integrated_s',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
+}
+function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){
     const seconds=Math.floor(ms/1000),h=Math.floor(seconds/3600),m=Math.floor(seconds/60)%60,s=seconds%60;
     return(h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(s).padStart(2,'0');
@@ -1415,16 +1532,18 @@ function renderDrive(){
     $('drive-distance').textContent=driveDistance(state?.distanceM??null);
     $('drive-distance-unit').textContent=speedUnit==='mph'?'mi':'km';
     const gaps=state?Object.values(state.rejected).reduce((n,v)=>n+v,0):0;
+    $('drive-observed').textContent=state&&state.intervalCount?driveDuration(Math.round(state.knownGpsSeconds*1000)):'—';
+    $('drive-exclusions').textContent=state&&state.observedGpsRows>state.startAfterGpsRow?String(gaps):'—';
     const exclusions=state?Object.entries(state.rejected).filter(([,n])=>n).map(([k])=>({invalid:'invalid fix',sequence:'GPS gap',boundary:'restart/date',clock:'clock gap',implausible:'speed jump'})[k]).join(', '):'';
     $('drive-coverage').title=state?(state.distanceM===null?'GPS distance unavailable':state.knownGpsSeconds.toFixed(1)+' s GPS observed · partial')+(gaps?' · excluded: '+exclusions:'')+(state.durationStatus==='uncertain'?' · duration uncertain':state.durationStatus==='checkpoint'?' · duration lower bound':''):'GPS distance uses qualified receiver evidence';
-    $('drive-coverage').textContent=state?(state.distanceM===null?'GPS distance unavailable':gaps?'Partial · GPS gaps':'Partial distance')+(state.durationStatus==='uncertain'?' · time uncertain':state.durationStatus==='checkpoint'?' · checkpoint':''):'';
+    $('drive-coverage').textContent=state?(state.distanceM===null?'GPS distance unavailable':gaps?'Partial · GPS gaps':'')+(state.durationStatus==='uncertain'?' · time uncertain':state.durationStatus==='checkpoint'?' · checkpoint':''):'';
     const live=driveReadiness.at!==null&&performance.now()-driveReadiness.at<=1500;
     const storage=recordingError||(!db?'Storage unavailable':chunkWrite?'Saving…':chunkBuffer.length?'Data pending save':sessionId&&lastSaveMono!==null?'Saved in this browser':'Browser storage ready');
     const evidenceHealth=rec?gpsLogReadiness():null;
     const health=rec||!state?[live?'Connected':'No fresh telemetry',live&&driveReadiness.gps?'GPS ready':'GPS waiting',live&&driveReadiness.imu?'IMU ready':'IMU waiting',...(evidenceHealth?[evidenceHealth]:[]),storage].join(' · '):storage;
     const healthElement=$('drive-health');healthElement.title=health;
-    const compact=recordingError?'Save failed · keep tab open':!db?'Storage unavailable':evidenceHealth||((rec||!state)&&!live?'No fresh telemetry':(rec||!state)&&!driveReadiness.gps?'GPS waiting':(rec||!state)&&!driveReadiness.imu?'IMU waiting':chunkWrite?'Saving…':chunkBuffer.length?'Pending save':rec?'Sensors ready':'Storage ready');
-    if(healthElement.textContent!==compact)healthElement.textContent=compact;healthElement.setAttribute('data-unavailable',evidenceHealth||recordingError?'true':'false');
+    const compact=recordingError?'Save failed · keep tab open':!db?'Storage unavailable':evidenceHealth||((rec||!state)&&!live?'No fresh telemetry':(rec||!state)&&!driveReadiness.gps?'GPS waiting':(rec||!state)&&!driveReadiness.imu?'IMU waiting':rec?(lastSaveMono===null?'Waiting for first save':'Saving to this browser'):'Storage ready');
+    if(healthElement.textContent!==compact)healthElement.textContent=compact;healthElement.setAttribute('data-unavailable',evidenceHealth||recordingError||!db||((rec||!state)&&(!live||!driveReadiness.gps||!driveReadiness.imu))?'true':'false');
     const button=$('drive-record');button.textContent=rec?'Stop recording':state||historical?'Record new session':'Record session';button.disabled=recordingBusy;button.classList.toggle('recording',rec);
 }
 async function loadLatestDrive(database,sessions){
@@ -1446,11 +1565,29 @@ async function loadLatestDrive(database,sessions){
     if(!recordingContext)latestDriveRecording={sessionId:row.sessionId,drive};
 }
 
+// The recording strip reuses the diagnostics request already made once a second.
+let captureRates=null;
+function captureIndicators(snapshot,now,saveAge,hasSamples){
+    const fresh=snapshot&&now>=snapshot.at&&now-snapshot.at<=2500;
+    const rate=v=>Number.isFinite(v)&&v>=0?Math.round(v)+' Hz':'—';
+    return {gps:!fresh?'Waiting':snapshot.fix===false?'No fix':snapshot.fix===true?rate(snapshot.gps):'Waiting',
+        imu:fresh?rate(snapshot.imu):'—',save:hasSamples&&Number.isFinite(saveAge)?Math.floor(saveAge/1000)+' s ago':'Waiting',
+        gpsWarn:!fresh||snapshot.fix!==true||!(snapshot.gps>0),imuWarn:!fresh||!(snapshot.imu>0)};
+}
+function renderCaptureHealth(){
+    const strip=$('capture-health');strip.hidden=!rec;if(!rec)return;
+    const values=captureIndicators(captureRates,performance.now(),recordingSaveAgeMs(),chunkIndex>0);
+    for(const [id,value,warn] of [['capture-gps',values.gps,values.gpsWarn],['capture-imu',values.imu,values.imuWarn],['capture-save',values.save,!!recordingError]]){
+        const el=$(id);if(el.textContent!==value)el.textContent=value;el.dataset.warn=String(warn);
+    }
+}
 function updateRecUI(){
+    renderCaptureHealth();
     if(typeof renderDrive==='function')renderDrive();
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
     $('gps-log-status').textContent=gpsLogStatus;
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
+    $('capture-fusion').disabled=rec||recordingBusy;
     const dot=$('recDot'),txt=$('recTxt'),btn=$('menu-rec'),dbtn=$('diag-rec'),stat=$('rec-status');
     if(rec){
         dot.classList.add('rec');txt.textContent='REC';btn.textContent='Stop recording';dbtn.textContent='Stop recording';dbtn.classList.add('recording');
@@ -1470,8 +1607,9 @@ function updateRecUI(){
 }
 
 function samplesToCSV(samples,includeHeader=true){
-    const keys=['t', 'sp', 'ax', 'ay', 'wz', 'mo', 'latg', 'lng', 'lat', 'lon', 'gpsOk', 'ekfX', 'ekfY', 'ekfYaw', 'gpsCourse', 'lon_imu', 'lon_gps', 'gps_wt', 'pitch_c', 'pitch_cf', 'roll_c', 'roll_cf', 'tilt_x', 'tilt_y', 'deviceTimeMs', 'lapTimeMs', 'lapCnt', 'lapFlags', 'lastLapMs', 'bestLapMs', 'gpsAgeMs', 'imuAgeMs', 'timingRevision', 'gpsBootId', 'gpsSeq', 'gpsHostUs', 'gpsUtcUs', 'gpsDate', 'gpsFractionDigits', 'gpsSynthetic', 'gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM','ekfAltitudeMslM'];
-    return (includeHeader?'time,speed,ax,ay,wz,mode,lat_g,lon_g,gps_lat,gps_lon,gps_valid,ekf_x,ekf_y,ekf_yaw,gps_course,lon_imu,lon_gps,gps_weight,pitch_corr,pitch_conf,roll_corr,roll_conf,tilt_x,tilt_y,device_time_ms,lap_time_ms,lap_count,lap_flags,last_lap_ms,best_lap_ms,gps_age_ms,imu_age_ms,timing_revision,gps_boot_id,gps_rmc_seq,gps_host_parse_us,gps_receiver_utc_us_of_day,gps_receiver_date_ddmmyy,gps_utc_fractional_digits,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,ekf_altitude_msl_m\n':'')+samples.filter(r=>r.rowType!==1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+    const keys=['t', 'sp', 'ax', 'ay', 'wz', 'mo', 'latg', 'lng', 'lat', 'lon', 'gpsOk', 'ekfX', 'ekfY', 'ekfYaw', 'gpsCourse', 'lon_imu', 'lon_gps', 'gps_wt', 'pitch_c', 'pitch_cf', 'roll_c', 'roll_cf', 'tilt_x', 'tilt_y', 'deviceTimeMs', 'lapTimeMs', 'lapCnt', 'lapFlags', 'lastLapMs', 'bestLapMs', 'gpsAgeMs', 'imuAgeMs', 'timingRevision', 'gpsBootId', 'gpsSeq', 'gpsHostUs', 'gpsUtcUs', 'gpsDate', 'gpsFractionDigits', 'gpsSynthetic', 'gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM','ekfAltitudeMslM', 'gpsSpeedMps', 'ekfSpeedMps'];
+    const sources=['unavailable','ekf','gps'];
+    return (includeHeader?'time,speed,ax,ay,wz,mode,lat_g,lon_g,gps_lat,gps_lon,gps_valid,ekf_x,ekf_y,ekf_yaw,gps_course,lon_imu,lon_gps,gps_weight,pitch_corr,pitch_conf,roll_corr,roll_conf,tilt_x,tilt_y,device_time_ms,lap_time_ms,lap_count,lap_flags,last_lap_ms,best_lap_ms,gps_age_ms,imu_age_ms,timing_revision,gps_boot_id,gps_rmc_seq,gps_host_parse_us,gps_receiver_utc_us_of_day,gps_receiver_date_ddmmyy,gps_utc_fractional_digits,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,ekf_altitude_msl_m,gps_speed_mps,ekf_speed_mps,display_speed_source\n':'')+samples.filter(r=>r.rowType!==1).map(r=>[...keys.map(k=>Number.isFinite(r[k])?r[k]:''),Number.isInteger(r.displaySpeedSource)?sources[r.displaySpeedSource]??'':''].join(',')).join('\n')+'\n';
 }
 
 async function exportCSV(){
@@ -2485,7 +2623,7 @@ async function activateTrackCommand(track){
         sec.classList.toggle('has-ref',!!referenceLap);
         sec.classList.remove('timing');
         // Initialize timer display to Armed state
-        $('lap-time').textContent='0:00.000';
+        renderLapClock(0);
         $('lap-setup-text').textContent=track.name;
         $('lap-track-name').textContent=track.name;
         const unit=isP2P?'Run':'Lap';
@@ -2514,7 +2652,7 @@ async function deactivateTrackCommand(){
     sec.classList.remove('active','timing','p2p','first-run','has-ref');
     $('lap-setup-text').textContent='Select a track to start timing';
     $('lap-track-name').textContent='';
-    $('lap-time').textContent='0:00.000';
+    renderLapClock(0);
     $('lap-state').textContent='Ready for start';
     $('lap-state').classList.remove('timing','finished');
     updateActiveTrackDisplay();
@@ -2883,35 +3021,50 @@ class RollingRuns{
     abort(reason){if(this.attempt)this.save({...this.attempt,status:'rejected',reason,seconds:null});this.attempt=null;this.armed=false;this.leadSynthetic=0;this.status=reason}
     update(r){
         if(r.rowType!==1)return;
-        const {lo,hi}=this.interval;
+        // Signed progress increases toward the finish for both pulls and braking.
+        const sign=this.interval.kind==='braking'?-1:1;
+        const lo=sign*this.interval.lo,hi=sign*this.interval.hi;
+        const speed=sign*r.sp;
         if(r.gpsActive!==1||r.gpsAccepted!==1||!Number.isFinite(r.sp)||r.sp<0||r.sp>120||!Number.isFinite(r.gpsCourse)||!Number.isSafeInteger(r.gpsUtcUs)||r.gpsUtcUs<0||r.gpsUtcUs>=86401000000||!Number.isSafeInteger(r.gpsSeq)||r.gpsSeq<1||!Number.isInteger(r.gpsBootId)||r.gpsBootId<0||!Number.isInteger(r.gpsDate)||r.gpsDate<=0||!Number.isInteger(r.gpsFractionDigits)||r.gpsFractionDigits<2){this.abort('GPS evidence incomplete');this.previous=null;this.belowSince=null;return}
         const p=this.previous;
         if(p&&r.gpsBootId===p.gpsBootId&&r.gpsSeq===p.gpsSeq)return;
         this.previous=r;
-        if(!p){this.belowSince=r.sp<lo-.44704?r.gpsUtcUs:null;this.leadSynthetic=this.belowSince!==null&&r.gpsSynthetic?1:0;this.status='Waiting for speed';return}
+        const previousSpeed=p?sign*p.sp:null;
+        if(!p){this.belowSince=speed<lo-.44704?r.gpsUtcUs:null;this.leadSynthetic=this.belowSince!==null&&r.gpsSynthetic?1:0;this.status='Waiting for speed';return}
         const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
         if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
-        if(Math.abs(r.sp-p.sp)/dt>15){this.abort('Implausible speed change');this.belowSince=null;return}
-        if(r.sp<lo-.44704){
-            if(this.attempt)this.abort('Below start speed');
-            if(this.belowSince===null){this.belowSince=p.sp<lo-.44704?p.gpsUtcUs:r.gpsUtcUs;this.leadSynthetic=p.sp<lo-.44704&&p.gpsSynthetic?1:0}
+        if(Math.abs(speed-previousSpeed)/dt>15){this.abort('Implausible speed change');this.belowSince=null;return}
+        if(speed<lo-.44704){
+            if(this.attempt)this.abort(sign<0?'Above start speed':'Below start speed');
+            if(this.belowSince===null){this.belowSince=previousSpeed<lo-.44704?p.gpsUtcUs:r.gpsUtcUs;this.leadSynthetic=previousSpeed<lo-.44704&&p.gpsSynthetic?1:0}
             this.leadSynthetic=this.leadSynthetic||r.gpsSynthetic?1:0;
             this.armed=r.gpsUtcUs-this.belowSince>=200000;this.status='Ready';
         }else if(this.armed)this.leadSynthetic=this.leadSynthetic||r.gpsSynthetic?1:0;
         else{this.belowSince=null;this.leadSynthetic=0}
-        const crossing=v=>p.gpsUtcUs+(v-p.sp)/(r.sp-p.sp)*(r.gpsUtcUs-p.gpsUtcUs);
-        if(!this.attempt&&this.armed&&p.sp<lo&&r.sp>=lo){
+        const crossing=v=>p.gpsUtcUs+(v-previousSpeed)/(speed-previousSpeed)*(r.gpsUtcUs-p.gpsUtcUs);
+        if(!this.attempt&&this.armed&&previousSpeed<lo&&speed>=lo){
             // Eligibility and both interpolated endpoints are part of the evidence.
             this.attempt={interval:this.interval.label,startUs:crossing(lo),startSeq:p.gpsSeq,endUs:null,endSeq:null,boot:r.gpsBootId,date:r.gpsDate,course:r.gpsCourse,synthetic:this.leadSynthetic||p.gpsSynthetic||r.gpsSynthetic?1:0,confirmed:false};this.armed=false;this.belowSince=null;this.leadSynthetic=0;
             if(Math.abs(Math.atan2(Math.sin(r.gpsCourse-p.gpsCourse),Math.cos(r.gpsCourse-p.gpsCourse)))>Math.PI/12){this.abort('Direction changed at start');return}
         }
         const a=this.attempt;if(!a)return;
         a.synthetic=a.synthetic||r.gpsSynthetic?1:0;
-        if(!a.confirmed){if(r.sp<lo-.15){this.abort('Start not sustained');return}if(r.gpsUtcUs-a.startUs>=80000)a.confirmed=true}
+        if(!a.confirmed){if(speed<lo-.15){this.abort('Start not sustained');return}if(r.gpsUtcUs-a.startUs>=80000)a.confirmed=true}
         if(Math.abs(Math.atan2(Math.sin(r.gpsCourse-a.course),Math.cos(r.gpsCourse-a.course)))>Math.PI/12){this.abort('Direction changed');return}
         if(r.gpsUtcUs-a.startUs>120e6){this.abort('Interval timed out');return}
-        if(r.sp<hi-.15)a.endUs=null;
-        if(a.endUs===null&&p.sp<hi&&r.sp>=hi){a.endUs=crossing(hi);a.endSeq=r.gpsSeq}
+        if(speed<hi-.15)a.endUs=null;
+        if(a.endUs===null&&previousSpeed<hi&&speed>=hi){a.endUs=crossing(hi);a.endSeq=r.gpsSeq}
+        if(sign<0){
+            // Integrate actual receiver speed, clipping the first and last segments
+            // to the same interpolated crossings used for the elapsed time.
+            const start=Math.max(p.gpsUtcUs,a.startUs);
+            const speedAt=time=>p.sp+(r.sp-p.sp)*(time-p.gpsUtcUs)/(r.gpsUtcUs-p.gpsUtcUs);
+            const distanceTo=time=>(speedAt(start)+speedAt(time))*.5*(time-start)/1e6;
+            const before=a.travelM||0;
+            if(a.endUs!==null&&a.endUs>=start)a.brakingDistanceM=before+distanceTo(a.endUs);
+            a.travelM=before+distanceTo(r.gpsUtcUs);
+            if(a.endUs===null)a.brakingDistanceM=null;
+        }
         this.status='Measuring';
         if(a.confirmed&&a.endUs!==null&&r.gpsUtcUs-a.endUs>=80000){this.save({...a,status:'accepted',reason:'Uncorrected GPS estimate',seconds:(a.endUs-a.startUs)/1e6});this.attempt=null;this.status='Run complete'}
     }
@@ -2980,7 +3133,13 @@ const runIntervals=[{label:'45-70 mph',family:'overtaking',unit:'mph',lo:45*.447
     {label:'50-60 mph',family:'short',unit:'mph',lo:50*.44704,hi:60*.44704},{label:'80-100 km/h',family:'short',unit:'km/h',lo:80/3.6,hi:100/3.6},
     {label:'60-80 mph',family:'upper',unit:'mph',lo:60*.44704,hi:80*.44704},{label:'100-130 km/h',family:'upper',unit:'km/h',lo:100/3.6,hi:130/3.6},
     {label:'0-60 mph',family:'standing',unit:'mph',kind:'standing',hi:60*.44704},{label:'0-100 km/h',family:'standing',unit:'km/h',kind:'standing',hi:100/3.6},
-    {label:'1/4 mile',family:'quarter',unit:'any',kind:'standing',distanceM:402.336}];
+    {label:'1/4 mile',family:'quarter',unit:'any',kind:'standing',distanceM:402.336},
+    {label:'10-30 mph',family:'response',unit:'mph',lo:10*.44704,hi:30*.44704},
+    {label:'20-50 km/h',family:'response',unit:'km/h',lo:20/3.6,hi:50/3.6},
+    {label:'30-10 mph',family:'brakeLow',unit:'mph',kind:'braking',lo:30*.44704,hi:10*.44704},
+    {label:'50-20 km/h',family:'brakeLow',unit:'km/h',kind:'braking',lo:50/3.6,hi:20/3.6},
+    {label:'60-20 mph',family:'brakeHigh',unit:'mph',kind:'braking',lo:60*.44704,hi:20*.44704},
+    {label:'100-40 km/h',family:'brakeHigh',unit:'km/h',kind:'braking',lo:100/3.6,hi:40/3.6}];
 function createRunDetector(interval){return interval.kind==='standing'?new StandingRuns(interval):new RollingRuns(interval)}
 const runDetectors=runIntervals.map(createRunDetector);
 const rollingRuns=runDetectors[0];
@@ -2988,8 +3147,15 @@ let selectedRunFamily='overtaking',selectedRunDetector=rollingRuns;
 function resetPerformanceRuns(){runDetectors.forEach(d=>d.reset());renderPerformanceRuns()}
 function updatePerformanceRuns(rows){for(const row of rows)for(const detector of runDetectors)detector.update(row);renderPerformanceRuns()}
 function renderPerformanceRuns(){
-    const accepted=selectedRunDetector.results.filter(r=>r.status==='accepted'),last=accepted.at(-1),best=accepted.length?Math.min(...accepted.map(r=>r.seconds)):null;
-    $('run-last').textContent=last?last.seconds.toFixed(2)+' s':'—';$('run-best').textContent=best===null?'—':best.toFixed(2)+' s';
+    const braking=selectedRunDetector.interval.kind==='braking';
+    const accepted=selectedRunDetector.results.filter(r=>r.status==='accepted');
+    const metric=r=>braking?r.brakingDistanceM:r.seconds;
+    const format=r=>!r?'—':braking?(speedUnit==='mph'?(metric(r)*3.28084).toFixed(1)+' ft':metric(r).toFixed(1)+' m'):metric(r).toFixed(2)+' s';
+    const last=accepted.at(-1);
+    const best=accepted.reduce((best,r)=>!best||metric(r)<metric(best)?r:best,null);
+    $('run-last').textContent=format(last);
+    $('run-best').textContent=format(best);
+    if(braking)$('run-note').textContent=last?'Brake distance · '+last.seconds.toFixed(2)+' s last':'Brake interval distance';
     $('run-record').textContent=rec?'Stop recording':'Record session';$('run-record').disabled=recordingBusy;
     const readiness=rec?gpsLogReadiness():null,status=readiness||(rec?selectedRunDetector.status:last?(last.synthetic?'SIM example':'Stopped'):'Record to measure');
     const statusElement=$('run-status');if(statusElement.textContent!==status)statusElement.textContent=status;statusElement.setAttribute('data-unavailable',readiness?'true':'false');
@@ -3002,25 +3168,34 @@ function createRunExportDetectors(){return runIntervals.map(createRunDetector)}
 function runExportToCSV(detectors){
     for(const d of detectors)if(d.attempt)d.abort('Recording ended before completion');
     const detector={results:detectors.flatMap(d=>d.results),dropped:detectors.reduce((n,d)=>n+d.dropped,0)};
-    const header='interval,status,reason,seconds,start_utc_us,end_utc_us,start_seq,end_seq,boot_id,date_ddmmyy,start_convention,rollout_m,target_distance_m,launch_bracket_ms,start_speed_mps,finish_speed_mps,synthetic';
+    const header='interval,status,reason,seconds,start_utc_us,end_utc_us,start_seq,end_seq,boot_id,date_ddmmyy,start_convention,rollout_m,target_distance_m,launch_bracket_ms,start_speed_mps,finish_speed_mps,braking_interval_distance_m,synthetic';
     if(detector.dropped)throw Error('More than 1000 attempts: export GPS CSV for full evidence instead.');
     if(!detector.results.length)throw Error('No performance attempts found in GPS evidence. No result has been invented.');
-    return header+'\n'+detector.results.map(r=>[r.interval,r.status,r.reason,r.seconds??'',r.startUs,r.endUs??'',r.startSeq,r.endSeq??'',r.boot,r.date,r.startConvention??'rolling-crossing-v1',r.rolloutM??0,runIntervals.find(i=>i.label===r.interval)?.distanceM??'',r.launchBracketMs??'',r.startSpeedMps??'',r.finishSpeedMps??'',r.synthetic].join(',')).join('\n')+'\n';
+    return header+'\n'+detector.results.map(r=>[r.interval,r.status,r.reason,r.seconds??'',r.startUs,r.endUs??'',r.startSeq,r.endSeq??'',r.boot,r.date,r.startConvention??'rolling-crossing-v1',r.rolloutM??0,runIntervals.find(i=>i.label===r.interval)?.distanceM??'',r.launchBracketMs??'',r.startSpeedMps??'',r.finishSpeedMps??'',r.brakingDistanceM??'',r.synthetic].join(',')).join('\n')+'\n';
 }
 // End receiver-time rolling intervals.
 
 // Runs interval disclosure: units choose a purpose counterpart, never convert a result.
+const runCategories={Accel:['response','lower','overtaking','short','upper'],Brake:['brakeLow','brakeHigh'],Launch:['standing','quarter']};
+function showRunCategory(category){
+    for(const [name,families] of Object.entries(runCategories)){
+        $('run-tab-'+name).setAttribute('aria-pressed',String(name===category));
+        for(const family of families)$('run-'+family).hidden=name!==category;
+    }
+    $('run-options').scrollTop=0;
+}
+for(const category of Object.keys(runCategories))$('run-tab-'+category).onclick=()=>showRunCategory(category);
 function closeRunChooser(returnFocus=false){
     const wasOpen=!$('run-options').hidden;$('run-options').hidden=true;$('run-interval').setAttribute('aria-expanded','false');
     if(wasOpen&&returnFocus)$('run-interval').focus({preventScroll:true});
 }
 function renderRunChooser(){
-    const display=interval=>interval.label.replace('-','–');
+    const display=interval=>interval.kind==='braking'?interval.label.replace('-','→'):interval.label.replace('-','–');
     $('run-note').textContent=selectedRunDetector.interval.kind==='standing'?'Experimental · no rollout':'GPS estimate · no rollout';
     $('run-interval').textContent=display(selectedRunDetector.interval);$('run-interval').setAttribute('aria-label','Run interval: '+display(selectedRunDetector.interval));
-    for(const family of ['lower','overtaking','short','upper','standing','quarter']){
+    for(const family of Object.values(runCategories).flat()){
         const interval=runIntervals.find(i=>i.family===family&&(i.unit===speedUnit||i.unit==='any')),button=$('run-'+family);
-        button.textContent=display(interval);button.setAttribute('aria-pressed',String(family===selectedRunFamily));
+        button.textContent=interval.label.replace('-',interval.kind==='braking'?'→':'–');button.setAttribute('aria-pressed',String(family===selectedRunFamily));
     }
 }
 function syncRunUnits(){
@@ -3030,9 +3205,10 @@ function syncRunUnits(){
 $('run-interval').onclick=()=>{
     if(!$('run-options').hidden){closeRunChooser(true);return}
     $('run-options').hidden=false;$('run-interval').setAttribute('aria-expanded','true');
-    const button=$('run-'+selectedRunFamily);button.focus({preventScroll:true});$('run-options').scrollTop=button.offsetTop;
+    showRunCategory(Object.keys(runCategories).find(name=>runCategories[name].includes(selectedRunFamily)));
+    const button=$('run-'+selectedRunFamily);button.focus({preventScroll:true});$('run-options').scrollTop=Math.max(0,button.offsetTop-44);
 };
-for(const family of ['lower','overtaking','short','upper','standing','quarter'])$('run-'+family).onclick=()=>{selectedRunFamily=family;syncRunUnits();closeRunChooser(true)};
+for(const family of Object.values(runCategories).flat())$('run-'+family).onclick=()=>{selectedRunFamily=family;syncRunUnits();closeRunChooser(true)};
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('run-options').hidden){event.preventDefault();closeRunChooser(true)}});
 document.addEventListener('pointerdown',event=>{if(!$('run-chooser').contains(event.target))closeRunChooser(false)});
 document.addEventListener('focusin',event=>{if(!$('run-chooser').contains(event.target))closeRunChooser(false)});
@@ -3117,7 +3293,7 @@ function selectClusterInstrument(name){
     if(name!=='runs'&&typeof closeRunChooser==='function')closeRunChooser(false);
     $('instrument-reveal').textContent=({speed:'Speed',forces:'G-meter',peaks:'Peaks',runs:'Runs'})[name];
     const fromPicker=!!document.activeElement?.closest?.('#instrument-options');
-    closeInstrumentPicker(fromPicker);
+    closeInstrumentPicker(fromPicker&&document.body.classList.contains('cluster-view'));
     for(const mode of ['speed','forces','peaks','runs']){$('cluster-'+mode).setAttribute('aria-pressed',String(mode===name));document.body.classList.toggle('cluster-'+mode,mode===name)}
     requestAnimationFrame(()=>{resize();drawG()});
 }
@@ -3149,9 +3325,8 @@ let speed_ema=0,displaySessionStart=performance.now();
 let speedUnit='km/h';try{if(localStorage.getItem('blackbox-speed-unit')==='mph')speedUnit='mph'}catch{}
 function speedForDisplay(kmh,unit=speedUnit){return Math.round(kmh/(unit==='mph'?1.609344:1))}
 function renderSpeedValue(value){
-    const digits=String(value),padding='0'.repeat(Math.max(0,3-digits.length));
-    const html=(padding?'<span class="bbSpeedPadding">'+padding+'</span>':'')+digits;
-    for(const id of ['speed','cluster-speed-value'])if($(id).innerHTML!==html)$(id).innerHTML=html;
+    const digits=String(value);
+    for(const id of ['speed','cluster-speed-value'])if($(id).textContent!==digits)$(id).textContent=digits;
 }
 function renderSpeedUnits(){
     if(typeof renderDrive==='function')renderDrive();
@@ -3177,10 +3352,22 @@ function fmtTime(ms){const s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor
 
 function fmtLapTime(ms){if(ms===0)return'0:00.000';const mins=Math.floor(ms/60000),secs=Math.floor((ms%60000)/1000),millis=ms%1000;return mins+':'+String(secs).padStart(2,'0')+'.'+String(millis).padStart(3,'0')}
 
+function renderLapClock(ms){
+    const whole=Math.floor(ms/1000),minutes=Math.floor(whole/60);
+    const clock=minutes?minutes+':'+String(whole%60).padStart(2,'0'):String(whole);
+    $('lap-time').innerHTML=clock+'<small>.'+String(ms%1000).padStart(3,'0')+'</small>';
+}
 function updateLapProgress(active){
-    const value=active&&lapTracker?.reliable&&lapTracker.match?.valid?lapTracker.match.progress:null;
-    $('lap-progress').hidden=value===null;
-    if(value!==null){$('lap-progress-label').textContent=(activeTrack?.type==='point_to_point'?'Stage progress · ':'Lap progress · ')+value+'%';$('lap-progress-bar').value=value}
+    const band=$('lap-progress'),bar=$('lap-progress-bar');
+    band.hidden=!activeTrack;
+    if(band.hidden)return;
+    const match=active&&lapTracker?.reliable?lapTracker.match:null;
+    const value=match?.valid&&Number.isFinite(match.progress)?Math.min(99,Math.max(0,match.progress)):null;
+    bar.hidden=value===null;
+    bar.value=value??0;
+    const name=activeTrack.type==='point_to_point'?'Stage distance':'Lap distance';
+    $('lap-progress-label').textContent=value!==null?name:!referenceLap?'Reference lap needed':match?.reason||'Awaiting route match';
+    $('lap-progress-value').textContent=value===null?'—':value+'%';
 }
 let lapPersistenceError='',referencePersistenceError='',lapResultGeneration=0,referenceSaveGeneration=0;
 function showLapResult(time,previousBest){
@@ -3228,7 +3415,7 @@ function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
     const newBest=timing?countIncreased&&completedMs===timing.best_lap_ms:
         (lapFlags&LAP_FLAG_NEW_BEST)&&!(prevLapFlags&LAP_FLAG_NEW_BEST);
     // Update current lap time
-    $('lap-time').textContent=fmtLapTime(lapTimeMs);
+    renderLapClock(lapTimeMs);
     const isP2P=activeTrack&&activeTrack.type==='point_to_point';
     const unit=isP2P?'Run':'Lap';
     $('lap-count').textContent=unit+' '+Math.max(1,lapCnt+(lapTimeMs>0?1:0));
@@ -3304,8 +3491,10 @@ function updateReadouts(lat,lon){
     const combined=Math.hypot(lat,lon).toFixed(2);$('force-combined').textContent=combined;$('force-combined').className='bbNum'+(combined.length>4?' bbForceWide':'');
     $('lat-force-label').textContent=Math.abs(lat)<.005?'LATERAL':lat>0?'LEFT LOAD':'RIGHT LOAD';
     $('lon-force-label').textContent=Math.abs(lon)<.005?'LONGITUDINAL':lon>0?'ACCEL':'BRAKE';
-    $('lat-g').innerHTML='<span class="bbVal">'+Math.abs(lat).toFixed(2)+'</span><span class="bbGUnit">g</span>';
-    $('lon-g').innerHTML='<span class="bbVal">'+Math.abs(lon).toFixed(2)+'</span><span class="bbGUnit">g</span>';
+    // Each half of the centered scale spans 1 g. Numeric values remain unclipped.
+    const rail=value=>{const width=Math.min(1,Math.abs(value))*50;return '<i aria-hidden="true" class="bbLoadRail" style="--start:'+(value<0?50-width:50)+'%;--fill:'+width+'%"></i>'};
+    $('lat-g').innerHTML='<span class="bbVal">'+Math.abs(lat).toFixed(2)+'</span><span class="bbGUnit">g</span>'+rail(-lat);
+    $('lon-g').innerHTML='<span class="bbVal">'+Math.abs(lon).toFixed(2)+'</span><span class="bbGUnit">g</span>'+rail(lon);
 }
 
 function resetState(){
@@ -3432,7 +3621,14 @@ function process(buf,timing=null){
 
     // Recording
     if(rec){
-        chunkBuffer.push({t:now,gpsSynthetic:timing?.simulated?1:0,deviceTimeMs:d.getUint32(3,true),lapTimeMs,lapCnt,lapFlags,lastLapMs:timing?.last_lap_ms,bestLapMs:timing?.best_lap_ms,gpsAgeMs:timing?.gps_age_ms,imuAgeMs:timing?.imu_age_ms,timingRevision:timing?.revision,gpsBootId:timing?.gps_boot_id,gpsSeq:timing?.gps_event?.seq,gpsHostUs:timing?.gps_event?.host_us,gpsUtcUs:timing?.gps_event?.utc_us,gpsDate:timing?.gps_event?.date_ddmmyy,gpsFractionDigits:timing?.gps_event?.fractional_digits,...gpsAltitudeFields(timing?.gps_event),ekfAltitudeMslM:Number.isFinite(timing?.ekf_altitude_msl_m)?timing.ekf_altitude_msl_m:null,sp,ax,ay,wz,mo,latg,lng,lat,lon,gpsOk,ekfX,ekfY,ekfYaw,gpsCourse,lon_imu:fusion.lon_imu,lon_gps:fusion.lon_gps,gps_wt:fusion.gps_wt,pitch_c:fusion.pitch_c,pitch_cf:fusion.pitch_cf,roll_c:fusion.roll_c,roll_cf:fusion.roll_cf,tilt_x:fusion.tilt_x,tilt_y:fusion.tilt_y});
+        const gpsSpeedMps=timing?.gps_speed_mps,ekfSpeedMps=timing?.ekf_speed_mps;
+        const displaySpeedSource=timing?.display_speed_source;
+        chunkBuffer.push({t:now,
+            gpsSpeedMps:Number.isFinite(gpsSpeedMps)&&gpsSpeedMps>=0?gpsSpeedMps:null,
+            ekfAltitudeMslM:Number.isFinite(timing?.ekf_altitude_msl_m)?timing.ekf_altitude_msl_m:null,
+            ekfSpeedMps:Number.isFinite(ekfSpeedMps)&&ekfSpeedMps>=0?ekfSpeedMps:null,
+            displaySpeedSource:Number.isInteger(displaySpeedSource)&&displaySpeedSource>=0&&displaySpeedSource<=2?displaySpeedSource:null,
+            gpsSynthetic:timing?.simulated?1:0,deviceTimeMs:d.getUint32(3,true),lapTimeMs,lapCnt,lapFlags,lastLapMs:timing?.last_lap_ms,bestLapMs:timing?.best_lap_ms,gpsAgeMs:timing?.gps_age_ms,imuAgeMs:timing?.imu_age_ms,timingRevision:timing?.revision,gpsBootId:timing?.gps_boot_id,gpsSeq:timing?.gps_event?.seq,gpsHostUs:timing?.gps_event?.host_us,gpsUtcUs:timing?.gps_event?.utc_us,gpsDate:timing?.gps_event?.date_ddmmyy,gpsFractionDigits:timing?.gps_event?.fractional_digits,...gpsAltitudeFields(timing?.gps_event),sp,ax,ay,wz,mo,latg,lng,lat,lon,gpsOk,ekfX,ekfY,ekfYaw,gpsCourse,lon_imu:fusion.lon_imu,lon_gps:fusion.lon_gps,gps_wt:fusion.gps_wt,pitch_c:fusion.pitch_c,pitch_cf:fusion.pitch_cf,roll_c:fusion.roll_c,roll_cf:fusion.roll_cf,tilt_x:fusion.tilt_x,tilt_y:fusion.tilt_y});
         if(chunkBuffer.length>=MAX_PENDING_SAMPLES){checkpointDrive(recordingContext,'interrupt');rec=false;recordingError='Recording stopped: too many unsaved samples. Keep this tab open and export.';updateRecUI()}
         else if(recordingSaveDue()&&!chunkWrite)saveChunk().catch(console.error);
     }
@@ -3523,11 +3719,30 @@ async function poll(){
 
 // Diagnostics polling
 function rateClass(actual,expected){const pct=actual/expected;if(pct>=0.9)return'ok';if(pct>=0.5)return'warn';return'err'}
+function renderFusionPanel(f={}){
+    const num=(v,digits,unit)=>Number.isFinite(v)?v.toFixed(digits)+unit:'—';
+    const pair=(a,b,unit,digits)=>Number.isFinite(a)&&Number.isFinite(b)?num(a,digits,unit)+' / '+num(b,digits,unit):'—';
+    const flag=(v,yes,no)=>v===true?yes:v===false?no:'—';
+    const put=(id,text)=>{$(id).textContent=text};
+    put('lon-raw',num(f.lon_raw,3,' m/s²'));put('lon-filt',num(f.lon_filtered,3,' m/s²'));
+    put('lon-blend',num(f.lon_blended,3,' m/s²'));put('d-gps-acc',num(f.gps_accel,3,' m/s²'));
+    put('gps-wt',Number.isFinite(f.gps_weight)?num(100*f.gps_weight,0,'%'):'—');
+    put('gps-rej',flag(f.gps_rejected,'Yes','No'));
+    put('pitch-corr',num(f.pitch_corr,1,'°'));put('roll-corr',num(f.roll_corr,1,'°'));
+    put('orient-conf',pair(f.pitch_conf,f.roll_conf,'%',0));
+    put('yaw-bias',Number.isFinite(f.yaw_bias)?num(f.yaw_bias*1000,1,' mrad/s'):'—');
+    put('yaw-cal',flag(f.yaw_calibrated,'Yes','No'));
+    put('tilt-xy',f.tilt_valid===false?'Uncalibrated':pair(f.tilt_x,f.tilt_y,' g',3));
+}
 async function updateDiag(){
+    const requestedAt=performance.now();let fusionRendered=false;
     try{
         const r=await requestDevice('/api/diagnostics');
         const d=await r.json();
-        if(d.error)return;
+        if(d.error){renderFusionPanel();return}
+        if(captureRates&&requestedAt<captureRates.at)return;
+        renderFusionPanel(d.fusion||{});fusionRendered=true;
+        if(!captureRates||requestedAt>=captureRates.at)captureRates={at:requestedAt,gps:d.sensor_rates?.gps_hz,imu:d.sensor_rates?.imu_hz,fix:d.gps?.fix};
         $('wifi-mode').textContent=d.wifi.mode;
         $('wifi-ssid').textContent=d.wifi.ssid;
         $('telem-hz').textContent=d.config.telemetry_hz+' Hz';
@@ -3535,6 +3750,8 @@ async function updateDiag(){
         const imuEl=$('imu-rate');
         imuEl.textContent=d.sensor_rates.imu_hz.toFixed(0)+'/'+d.sensor_rates.imu_expected.toFixed(0)+' Hz';
         imuEl.className='bbVal bbNum '+rateClass(d.sensor_rates.imu_hz,d.sensor_rates.imu_expected);
+        const predictionHz=d.sensor_rates.ekf_prediction_hz;
+        $('ekf-prediction-rate').textContent=Number.isFinite(predictionHz)?predictionHz.toFixed(1)+' Hz':'--';
         const gpsEl=$('gps-rate');
         gpsEl.textContent=d.sensor_rates.gps_hz.toFixed(1)+'/'+d.sensor_rates.gps_expected.toFixed(0)+' Hz';
         gpsEl.className='bbVal bbNum '+rateClass(d.sensor_rates.gps_hz,d.sensor_rates.gps_expected);
@@ -3571,31 +3788,8 @@ async function updateDiag(){
         const s=d.system.uptime_s;
         const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
         $('uptime').textContent='Uptime: '+h+'h '+m+'m '+sec+'s';
-        if(d.fusion){
-            $('lon-raw').textContent=d.fusion.lon_raw.toFixed(3)+' m/s²';
-            $('lon-filt').textContent=d.fusion.lon_filtered.toFixed(3)+' m/s²';
-            $('lon-blend').textContent=d.fusion.lon_blended.toFixed(3)+' m/s²';
-            const wt=$('gps-wt');wt.textContent=(d.fusion.gps_weight*100).toFixed(0)+'%';
-            wt.className='bbVal bbNum '+(d.fusion.gps_weight>0?'ok':'warn');
-            const ga=$('d-gps-acc');ga.textContent=isNaN(d.fusion.gps_accel)?'N/A':d.fusion.gps_accel.toFixed(3)+' m/s²';
-            const rej=$('gps-rej');rej.textContent=d.fusion.gps_rejected?'Yes':'No';
-            rej.className='bbVal '+(d.fusion.gps_rejected?'warn':'ok');
-            const pc=$('pitch-corr');pc.textContent=d.fusion.pitch_corr.toFixed(1)+'°';
-            pc.className='bbVal bbNum '+(Math.abs(d.fusion.pitch_corr)<10?'ok':'warn');
-            const rc=$('roll-corr');rc.textContent=d.fusion.roll_corr.toFixed(1)+'°';
-            rc.className='bbVal bbNum '+(Math.abs(d.fusion.roll_corr)<10?'ok':'warn');
-            const oc=$('orient-conf');oc.textContent=d.fusion.pitch_conf.toFixed(0)+'%/'+d.fusion.roll_conf.toFixed(0)+'%';
-            oc.className='bbVal bbNum '+(d.fusion.pitch_conf>50?'ok':(d.fusion.pitch_conf>10?'warn':'err'));
-            const yb=$('yaw-bias');const ybVal=Math.abs(d.fusion.yaw_bias*1000);
-            yb.textContent=ybVal.toFixed(1)+' mrad/s';
-            yb.className='bbVal bbNum '+(ybVal<10?'ok':(ybVal<50?'warn':'err'));
-            const yc=$('yaw-cal');yc.textContent=d.fusion.yaw_calibrated?'Yes':'No';
-            yc.className='bbVal '+(d.fusion.yaw_calibrated?'ok':'warn');
-            const txy=$('tilt-xy');txy.textContent=d.fusion.tilt_x.toFixed(3)+'/'+d.fusion.tilt_y.toFixed(3);
-            const tiltMax=Math.max(Math.abs(d.fusion.tilt_x),Math.abs(d.fusion.tilt_y));
-            txy.className='bbVal bbNum '+(tiltMax<0.3?'ok':(tiltMax<0.5?'warn':'err'));
-        }
-    }catch(e){}
+
+    }catch(e){if(!fusionRendered&&(!captureRates||requestedAt>=captureRates.at))renderFusionPanel()}
 }
 
 for(const id of ['recording-notice','connection-notice']){
@@ -4424,7 +4618,9 @@ clusterMedia.addEventListener('change',()=>{clusterSuppressed=false;syncDrivingL
 syncDrivingLayout();
 // End responsive driving layout.
 $('expand-g').onclick=()=>{const expanded=$('g-card').classList.toggle('expanded-g');$('expand-g').setAttribute('aria-expanded',String(expanded));$('expand-g').textContent=expanded?'Compact G-meter':'Expand G-meter';requestAnimationFrame(resize)};
+$('capture-health').onclick=()=>$('link-diag').click();
 $('quick-tracks').onclick=openTrackModal;
+$('capture-fusion').onchange=event=>{recordFusionDiagnostics=event.target.checked};
 $('quick-record').onclick=()=>$('menu-rec').click();
 $('run-record').onclick=()=>$('menu-rec').click();
 $('drive-record').onclick=()=>$('menu-rec').click();
@@ -4446,52 +4642,7 @@ for(const id of ['lap-time','best-lap','last-lap','lap-delta','delta-text']){
     const element=$(id);sizeTimingDigits(element);timingDigitObserver.observe(element,{childList:true,characterData:true,subtree:true});
 }
 
-// Time presentation only: exports and stored numeric values stay unchanged.
-function timeTextParts(text){
-    const ranges=[];
-    // Match durations/timing values, not dates, counts or decimal sensor values.
-    for(const match of text.matchAll(/(?<![\d.:])(?:[+−\-±]?\d+(?::\d+)+(?:\.\d+)?|[+−\-±]?\d+(?:\.\d+)?\s?(?:ms|s|m|h)\b)/g)){
-        // Signed deltas use the same emphasis for the sign, zero and decimal point.
-        if(/^[+−\-±]/.test(match[0]))continue;
-        const integer=match[0].split('.')[0];
-        for(const zero of integer.matchAll(/(^|:)0+/g)){
-            const start=match.index+zero.index+zero[1].length;
-            ranges.push([start,start+zero[0].length-zero[1].length,false]);
-        }
-        for(const separator of match[0].matchAll(/[:.]/g)){const at=match.index+separator.index;ranges.push([at,at+1,true])}
-    }
-    ranges.sort((a,b)=>a[0]-b[0]);
-    const parts=[];let at=0;
-    for(const [start,end,separator] of ranges){if(start>at)parts.push({text:text.slice(at,start),dim:false});parts.push({text:text.slice(start,end),dim:!separator,separator});at=end}
-    if(at<text.length)parts.push({text:text.slice(at),dim:false});return parts;
-}
-function decorateTimeElement(element){
-    const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT),nodes=[];
-    while(walker.nextNode())if(!walker.currentNode.parentElement.closest('.bbTimePadding,.bbTimeSeparator'))nodes.push(walker.currentNode);
-    for(const node of nodes){
-        if(node.previousSibling?.nodeType===1&&node.previousSibling.classList.contains('bbTimeSeparator')&&node.previousSibling.textContent==='.')continue;
-        const parts=timeTextParts(node.data);if(!parts.some(p=>p.dim||p.separator))continue;
-        const fragment=document.createDocumentFragment();
-        for(const part of parts){
-            if(part.dim||part.separator){const span=document.createElement('span');span.className=part.dim?'bbTimePadding':'bbTimeSeparator';span.textContent=part.text;fragment.append(span)}
-            else fragment.append(document.createTextNode(part.text));
-        }
-        node.replaceWith(fragment);
-    }
-}
-const timeSelector='.bbTime,.bbLapTime,.bbLapHistValue,.bbHistoryLap,.bbHistoryDate,.bbHistorySessionStats,.bbSessionDate,.bbSessionHealth,#delta-text,#lap-result,#reference-label,#active-track-meta,#drive-duration,#run-last,#run-best,#rec-duration,#rec-elapsed,#rec-lastsave,#recording-notice,#session-time,#uptime';
-for(const element of document.querySelectorAll(timeSelector))decorateTimeElement(element);
-const timePresentationObserver=new MutationObserver(records=>{
-    const elements=new Set();
-    for(const record of records){
-        const parent=record.target.nodeType===3?record.target.parentElement:record.target;
-        const element=parent?.closest?.(timeSelector);if(element)elements.add(element);
-        for(const node of record.addedNodes){if(node.nodeType!==1)continue;if(node.matches(timeSelector))elements.add(node);for(const child of node.querySelectorAll(timeSelector))elements.add(child)}
-    }
-    for(const element of elements)if(element.isConnected)decorateTimeElement(element);
-});
-timePresentationObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
-// End time presentation.
+
 
 // Init
 setInterval(checkTelemetryFreshness,100);

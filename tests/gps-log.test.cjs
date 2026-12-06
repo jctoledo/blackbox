@@ -34,3 +34,31 @@ test('old firmware and failed GPS requests do not stop ordinary recording or inv
  vm.runInContext(section('// Recording state.', 'function updateRecUI()')+';function updateRecUI(){};rec=true;sessionId=10;',c);
  await c.collectGpsLog();assert.equal(vm.runInContext('rec',c),true);assert.equal(vm.runInContext('chunkBuffer.length',c),0);assert.match(vm.runInContext('gpsLogStatus',c),/unavailable/);
 });
+
+test('GPS elevation survives ingestion and both CSV formats, with blanks for old firmware',()=>{
+ const c=context();
+ for(const elevation of [0,-12.5,1234.5,null,undefined]){
+  const b=batch([1]);if(elevation!==undefined)b.events[0].altitude_msl_m=elevation;
+  const row=c.gpsRows(b,null,1000).rows[0];assert.equal(row.gpsElevationM,elevation??null);
+  for(const csv of [c.gpsSamplesToCSV([row]),c.samplesToCSV([{...row,rowType:0}])]){
+   const [header,data]=csv.trim().split('\n'),index=header.split(',').indexOf('gps_elevation_m');
+   assert.ok(index>=0);assert.equal(data.split(',')[index],elevation==null?'':String(elevation));
+  }
+ }
+ for(const elevation of ['10',NaN,Infinity]){const b=batch([1]);b.events[0].altitude_msl_m=elevation;assert.throws(()=>c.gpsRows(b,null,1000),/elevation/)}
+});
+
+test('altitude timestamp and vertical accuracy track the same GPS epoch in both CSV schemas',()=>{
+ const c=context(),b=batch([1]);
+ Object.assign(b.events[0],{utc_us:0,altitude_msl_m:-2.5,altitude_fix_utc_us:0,vertical_accuracy_m:1.25});
+ const row=c.gpsRows(b,null,1000).rows[0];
+ assert.equal(row.gpsAltitudeFixUtcUs,0);assert.equal(row.gpsVerticalAccuracyM,1.25);
+ for(const csv of [c.gpsSamplesToCSV([row]),c.samplesToCSV([{...row,rowType:0}])]){
+  const [header,line]=csv.trim().split('\n'),fields=line.split(',');
+  for(const [name,value] of [['gps_elevation_m','-2.5'],['gps_altitude_fix_utc_us_of_day','0'],['gps_vertical_accuracy_m','1.25']])
+   assert.equal(fields[header.split(',').indexOf(name)],value);
+ }
+ b.events[0].vertical_accuracy_m=null;assert.equal(c.gpsRows(b,null,1000).rows[0].gpsVerticalAccuracyM,null);
+ b.events[0].vertical_accuracy_m=-1;assert.throws(()=>c.gpsRows(b,null,1000),/vertical accuracy/);
+ b.events[0].altitude_fix_utc_us=40000;assert.throws(()=>c.gpsRows(b,null,1000),/altitude timestamp/);
+});

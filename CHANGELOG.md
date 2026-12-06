@@ -5,6 +5,13 @@ All notable changes to Blackbox will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4-beta.drive.1] - 2026-12-06
+
+- Browser recordings include per-fix EKF velocity diagnostics and lap crossing decisions in GPS CSV. Filtered altitude remains available in Session CSV.
+- Portrait and landscape expose the same driving instruments. Recording shows GPS, motion sensor and local save health. Missing fusion values no longer blank unrelated readings.
+- Includes lower-speed acceleration and braking intervals, directional load indicators and a lap-distance band.
+- This test release follows the EKF altitude beta firmware line. Select the binary for the GPS receiver fitted to your ESP32-C3.
+
 ## [Unreleased]
 
 ### Changed

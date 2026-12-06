@@ -87,6 +87,13 @@ impl StationaryTracker {
         self.gps_age_ms(now_ms).is_some_and(|age| age <= 1500)
     }
 
+    /// Require quieter GPS speed to enter a stop than to maintain a confirmed one.
+    pub fn accepts_motion_evidence(&self, evidence: &MotionEvidence, speed_mps: f32) -> bool {
+        const ENTER_SPEED_MPS: f32 = 0.5 / 3.6;
+        evidence.stationary_candidate(speed_mps)
+            && (self.confirmed() || speed_mps < ENTER_SPEED_MPS)
+    }
+
     pub fn observe_candidate(&mut self, candidate: bool) {
         self.count = if candidate {
             self.count.saturating_add(1)

@@ -40,7 +40,7 @@ test('Runs CSV is derived from saved GPS evidence and reports rejected attempts'
  const rows=Array.from({length:220},(_,i)=>row(i,18+i*.08,{gpsSynthetic:1}));
  const csv=c.runsToCSV(rows).trim().split('\n');assert.ok(csv.length>=2);assert.match(csv[1],/^45-70 mph,accepted,/);assert.ok(Math.abs(Number(csv[1].split(',')[3])-5.588)<1e-9);assert.equal(csv[1].split(',').at(-1),'1');
  rows[60]={...rows[60],gpsAccepted:0};assert.match(c.runsToCSV(rows),/rejected,GPS evidence incomplete/);
- assert.throws(()=>c.runsToCSV([]),/No rolling interval attempts/);
+ assert.throws(()=>c.runsToCSV([]),/No performance attempts/);
 });
 
 for(const interval of [{label:'30-60 mph',lo:30*.44704,hi:60*.44704},{label:'50-100 km/h',lo:50/3.6,hi:100/3.6}]){
@@ -53,8 +53,8 @@ for(const interval of [{label:'30-60 mph',lo:30*.44704,hi:60*.44704},{label:'50-
 test('no start from a brief threshold spike and no repeat until rearmed below threshold',()=>{const c=context(),d=new c.Runs();for(let i=0;i<220;i++)d.update(row(i,i===30?20.15:i===31?19.9:19.6));assert.equal(d.results.some(r=>r.status==='accepted'),false);assert.ok(d.results.some(r=>r.reason==='Start not sustained'))});
 
 test('all intervals work at 5 Hz and rearm only on a new below-threshold lead-in',()=>{
- const c=context();for(const interval of vm.runInContext('runIntervals',c)){
-  const d=new c.Runs(interval);for(let i=0;i<100;i++)d.update(row(i,10+i*.4,{gpsUtcUs:1000000+i*200000}));
+ const c=context();for(const interval of vm.runInContext('runIntervals.filter(i=>!i.kind)',c)){
+  const d=new c.Runs(interval);for(let i=0;i<100;i++)d.update(row(i,interval.lo-2+i*.4,{gpsUtcUs:1000000+i*200000}));
   assert.equal(d.results.filter(r=>r.status==='accepted').length,1);
   assert.ok(Math.abs(d.results[0].seconds-(interval.hi-interval.lo)/2)<1e-8);
  }
@@ -72,4 +72,22 @@ test('80-120 km/h has independent exact thresholds, source endpoints and SIM/gap
  assert.equal(r.startSeq,153);assert.equal(r.endSeq,293);assert.ok(Math.abs(r.startUs-(1000000+(80/3.6-10)/2*1e6))<1e-8);
  const gap=new c.Runs(interval);for(let i=0;i<400;i++)gap.update(row(i,10+i*.08,i===200?{gpsMissing:1}:{}));assert.equal(gap.results.some(r=>r.status==='accepted'),false);assert.ok(gap.results.some(r=>r.status==='rejected'&&r.reason==='GPS gap or clock boundary'));
  vm.runInContext(html.slice(html.indexOf('function runsToCSV('),html.indexOf('// End receiver-time rolling intervals.')),c);const csv=c.runsToCSV(Array.from({length:400},(_,i)=>row(i,10+i*.08)));assert.match(csv,/80-120 km\/h,accepted,/);
+});
+
+test('braking time and distance use descending crossings, including fractional endpoints',()=>{
+ const c=context();
+ vm.runInContext(html.slice(html.indexOf('function runsToCSV('),html.indexOf('// End receiver-time rolling intervals.')),c);
+ for(const interval of vm.runInContext("runIntervals.filter(i=>i.kind==='braking')",c)){
+  for(const dt of [.04,.2]){
+   const decel=3, duration=(interval.lo-interval.hi)/decel, distance=(interval.lo+interval.hi)*duration/2;
+   const rows=Array.from({length:Math.ceil((duration+2)/dt)},(_,i)=>row(i,Math.max(0,interval.lo+2.15-decel*i*dt),{gpsUtcUs:1000000+Math.round(i*dt*1e6)}));
+   const detector=new c.Runs(interval);rows.forEach(r=>detector.update(r));
+   const result=detector.results.find(r=>r.status==='accepted');assert.ok(result,interval.label);
+   assert.ok(Math.abs(result.seconds-duration)<1e-8);assert.ok(Math.abs(result.brakingDistanceM-distance)<1e-7);
+   const csv=c.runsToCSV(rows).split('\n');const col=csv[0].split(',').indexOf('braking_interval_distance_m');
+   assert.equal(Number(csv.find(line=>line.startsWith(interval.label+',accepted,')).split(',')[col]),result.brakingDistanceM);
+   rows[Math.ceil(1/dt)].gpsMissing=1;
+   assert.ok(!c.runsToCSV(rows).includes(interval.label+',accepted,'));
+  }
+ }
 });

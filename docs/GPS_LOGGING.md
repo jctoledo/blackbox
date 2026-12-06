@@ -12,6 +12,18 @@ The device retains **64 events in RAM**: about 2.56 seconds at 25 Hz or 12.8 sec
 
 A longer disconnect can overwrite the RAM window. The first recovered row counts missing sequence numbers in `missing_before`. Device restarts begin a new segment; the first row's missing history is unknown, not zero. The initial fetch may include up to 64 events from before you pressed Record. Compare device timestamps to Session CSV to select the recording interval. Each boot uses a random 32-bit identifier, a practical restart discriminator rather than a globally unique ID.
 
+GPS elevation is saved with ordinary telemetry and GPS evidence, and both survive backup and restore. New firmware exports a GGA height only when its receiver UTC timestamp matches the accepted RMC position epoch. The GPS log allows GGA and GST to follow RMC within that epoch before making the row available to the recorder. GPS CSV captures these rows at receiver cadence, while Session CSV samples the current event at dashboard cadence and joins late altitude from the recorded GPS event by boot ID, sequence and UTC. An epoch without matching altitude leaves the fields blank. Older recordings retain their original altitude values with blank timestamp and accuracy columns.
+
+Both CSVs use these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `gps_elevation_m` | GGA altitude above mean sea level, in metres. Zero and negative elevations are valid. |
+| `gps_altitude_fix_utc_us_of_day` | GGA fix time in receiver UTC microseconds since midnight. Use the existing receiver date on the same row for the date. |
+| `gps_vertical_accuracy_m` | Receiver-reported GST altitude-error standard deviation in metres, when available at the same epoch. |
+
+The M9N startup requests GGA and GST at about 1 Hz. The 6M startup requests GST and retains the receiver's existing GGA and navigation settings. The receiver estimate describes vertical uncertainty. Road grade requires separate validation.
+
 ## Recording context
 
 In **v0.0.4-rc.11 and later**, the dashboard requests one device metadata snapshot when a new recording starts. Recording begins immediately while context is **pending**; valid details become **captured**, and an old endpoint, timeout or invalid response becomes **unavailable** without stopping collection. In **Saved data**, expand **Recording details** and choose **Download details JSON** to save a companion to Session/GPS CSV. This browser capture/export is not available in rc.10.
@@ -39,6 +51,18 @@ Keep manual phone/OS/browser, antenna, mounting and reception notes, plus the fl
 | `synthetic` | 0: device logger; 1: synthetic website demo. Never mix demo rows with driving evidence. |
 
 Session CSV gains `gps_boot_id`, `gps_rmc_seq`, `gps_host_parse_us`, `gps_receiver_utc_us_of_day`, `gps_receiver_date_ddmmyy`, and `gps_utc_fractional_digits` for the latest parsed RMC accompanying each dashboard sample. A repeated sequence is a repeated snapshot, not another receiver fix. The existing `device_time_ms` wraps at 2³² milliseconds; use the full-width GPS host time and boot boundaries when aligning logs.
+
+New Session CSV rows record three speed fields at the same device telemetry timestamp:
+
+| Field | Meaning |
+| --- | --- |
+| `gps_speed_mps` | Receiver speed in m/s from the latest accepted, fresh fix. Blank without a fresh fix. |
+| `ekf_speed_mps` | Magnitude of the EKF velocity in m/s before source selection or speedometer processing. Blank for a nonfinite estimate. |
+| `display_speed_source` | `ekf`, `gps`, or `unavailable`. The source describes the firmware's choice before its low-speed deadband. A selected source can yield zero on the speedometer. |
+
+The existing `speed` column is the selected firmware speed in km/h after its deadband. The browser smooths that stream before drawing the speedometer. Older recordings and firmware leave the new fields blank.
+
+When both measurements are present, subtract `gps_speed_mps` from `ekf_speed_mps` to see where the estimator runs high or low relative to GPS. A telemetry row can reuse a receiver fix, so use the boot ID and RMC sequence to count distinct fixes. The EKF uses GPS corrections, so this difference measures agreement with the receiver. Absolute speed accuracy requires an independent reference.
 
 The historical Session CSV name `ekf_yaw` holds the packet's **display heading**, in clockwise compass basis, with a learned GPS reference offset when available. It is not the estimator's internal counterclockwise mathematical yaw. Its absolute reference is unverified before alignment; the CSV field does not carry an alignment-valid flag. Keep firmware identity when comparing files: the heading basis correction after rc.12 fixes opposite turn sense during turns, without recalculating older recordings.
 
@@ -79,3 +103,14 @@ Without a selected track, the Drive panel shows recording readiness, monotonic d
 ## Saved drive summaries
 
 Saved data derives each recording’s speed and sustained-force summary from its committed ordinary telemetry rows. GPS evidence rows retain receiver speed in m/s and are excluded from those force windows; ordinary telemetry speed is km/h and is normalized once. The details JSON includes the versioned SI summary alongside Drive fences and firmware context. See [recording summary rules](RECORDING_SUMMARY.md).
+
+### EKF and lap-crossing evidence
+
+For a browser recording, **Diagnostics → Recording → Record EKF and crossing diagnostics** defaults on. Use **Saved data → GPS CSV** for the numeric columns and **Details JSON** for the firmware identity and active EKF settings. The preference applies when starting a session. The standard telemetry and R6.2 microSD CSV are separate formats. Older firmware and older recordings leave the new columns blank.
+
+Each processed velocity update attaches to its receiver row (`boot_id`, `rmc_seq`, `host_parse_us`). If the UART delivered several fixes together the estimator processes only the latest. Intermediate fixes still appear in the GPS CSV. Blank EKF columns mean there is no recorded update for that fix. Check `missing_before` before interpreting gaps.
+
+- `ekf_pred_*`, `ekf_gps_*`, and `ekf_post_*` give east/north velocity before correction, the receiver measurement, and velocity after correction in m/s. `ekf_gain_*` is the actual per-axis GPS gain. `ekf_outcome` is 0 for a skipped velocity correction, 1 for GPS, and 2 for a stationary zero-velocity update. Gains are blank for 0 and 2. `ekf_update_us` is device uptime sampled after correction.
+- `ekf_yaw_rad` is internal mathematical yaw before correction. `ekf_bias_*_mps2` is the east/north learned accelerometer bias at that point. `imu_dv_*_mps` is the accumulated velocity change from prediction since the preceding recorded update. The first window starts at initialization.
+- `imu_accel_packets`, `imu_max_batch`, `imu_predictions` and `imu_integrated_s` distinguish packet supply from actual integration. Skip counts are per nonempty poll. `imu_skip_dt` means the batch had no usable time interval, `imu_skip_evidence` includes incomplete/stale motion data or warmup, and `imu_skip_heading` means no usable heading rate. Multiple packets grouped into one valid prediction count toward batch size.
+- A crossing attaches to its **ending** receiver row. `crossing_from_seq` identifies the previous fix, `crossing_fraction` spans 0–1 along their segment, and the speed and rounded device time are interpolated at the line. Line codes are 1 loop, 2 stage start, and 3 stage finish. Outcome codes are 0 accepted, 1 below speed threshold, 2 wrong direction, 3 debounce, and 4 lap too short. The flag bits and timing configuration revision are also exported. Invalid or discontinuous GPS segments have no geometric crossing candidate.

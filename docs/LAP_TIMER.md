@@ -217,6 +217,8 @@ Complete a clean lap/run with fresh GPS throughout. Older distance-only referenc
 ### Timing Precision
 Crossing times are interpolated between two fresh GPS fixes and stored in integer milliseconds. Millisecond storage and smooth display do **not** establish millisecond physical accuracy. Receiver latency, timestamp alignment, multipath, line geometry, and speed all matter. For scale, 1 m of along-track error at 100 km/h corresponds to about 36 ms; this is an illustrative conversion, not a measured error bound.
 
+Crossing interpolation retains the host parse timestamp in microseconds until the crossing is rounded to the nearest millisecond. The 0.5 m/s motion gate uses speed interpolated at the line from the two bracketing receiver fixes. The line is horizontal in the local map projection. Receiver position error, course error and variable sentence delivery time still affect physical timing accuracy.
+
 ### Storage Estimates
 | Data | Size | 10 Tracks |
 |------|------|-----------|

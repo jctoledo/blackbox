@@ -240,3 +240,60 @@ fn production_packet_age_uses_oldest_required_packet_and_freshness_boundary() {
     assert_eq!(packet_age_ms(1000, &[800_000, 990_000, 950_000]), Some(200));
     assert_eq!(packet_age_ms(1000, &[799_000, 990_000, 950_000]), None);
 }
+
+#[test]
+fn slow_roll_releases_zupt_and_parked_jitter_does_not_rearm_it() {
+    use blackbox_host_tests::imu_evidence::StationaryTracker;
+    let (d, _) = sample([10.0, 5.0, 0.0], [0.0; 3], [0.0; 3]);
+    let evidence = motion_evidence(&d, accel(&d), NOW, PACKETS).unwrap();
+    let mut tracker = StationaryTracker::default();
+    let mut now = NOW;
+    let mut fix = |kmh: f32| {
+        now += 40;
+        tracker.record_gps_fix(now);
+        let candidate = tracker.accepts_motion_evidence(&evidence, kmh / 3.6);
+        tracker.observe_candidate(candidate);
+        tracker.confirmed()
+    };
+    for speed in [0.08, 0.30, 0.12, 0.22] {
+        assert!(!fix(speed));
+    }
+    assert!(fix(0.09));
+    assert!(fix(0.75));
+    for speed in [1.0, 1.5, 2.0, 3.0, 2.0, 1.0] {
+        assert!(!fix(speed));
+    }
+    for _ in 0..10 {
+        assert!(!fix(0.75));
+    }
+    for _ in 0..4 {
+        assert!(!fix(0.2));
+    }
+    assert!(fix(0.2));
+}
+
+#[test]
+fn gentle_launch_releases_zero_velocity_on_first_fix_above_one_kmh() {
+    use blackbox_host_tests::imu_evidence::StationaryTracker;
+    let mut tracker = StationaryTracker::default();
+    let pose = [0.0; 3];
+    let mut first_release_ms = None;
+    for i in 0..=105 {
+        let elapsed_ms = i * 40;
+        let now = NOW + elapsed_ms;
+        let launch_ms = elapsed_ms.saturating_sub(200);
+        let acceleration = if launch_ms > 0 { 0.25 } else { 0.0 };
+        let speed = acceleration * f64::from(launch_ms) / 1000.0;
+        let (d, _) = sample(pose, [0.0; 3], [acceleration, 0.0, 0.0]);
+        let evidence = motion_evidence(&d, accel(&d), now, [u64::from(now) * 1000; 3]).unwrap();
+        tracker.record_gps_fix(now);
+        tracker.observe_candidate(tracker.accepts_motion_evidence(&evidence, speed as f32));
+        if elapsed_ms == 200 {
+            assert!(tracker.confirmed());
+        }
+        if launch_ms > 0 && !tracker.confirmed() {
+            first_release_ms.get_or_insert(launch_ms);
+        }
+    }
+    assert_eq!(first_release_ms, Some(1120));
+}

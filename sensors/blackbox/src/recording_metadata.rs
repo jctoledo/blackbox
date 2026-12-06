@@ -11,6 +11,8 @@ pub struct RecordingMetadata {
     pub build: Build,
     pub gps: Gps,
     pub imu: Imu,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ekf: Option<EkfSettings>,
     pub calibration: Calibration,
 }
 impl RecordingMetadata {
@@ -24,8 +26,31 @@ impl RecordingMetadata {
             build,
             gps,
             imu: Imu::default(),
+            ekf: None,
             calibration: Calibration::default(),
         }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct EkfSettings {
+    q_acc: f32,
+    q_gyro: f32,
+    q_bias: f32,
+    r_pos: f32,
+    r_vel: f32,
+    r_yaw: f32,
+}
+impl RecordingMetadata {
+    pub fn set_ekf(&mut self, c: &sensor_fusion::ekf::EkfConfig) {
+        self.ekf = Some(EkfSettings {
+            q_acc: c.q_acc,
+            q_gyro: c.q_gyro,
+            q_bias: c.q_bias,
+            r_pos: c.r_pos,
+            r_vel: c.r_vel,
+            r_yaw: c.r_yaw,
+        });
     }
 }
 

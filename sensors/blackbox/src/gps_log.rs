@@ -3,8 +3,47 @@ use std::collections::VecDeque;
 use ublox_gps::{AltitudeFix, GpsFix, RmcTiming};
 pub const GPS_LOG_CAPACITY: usize = 64;
 const ALTITUDE_GRACE_US: u64 = 250_000;
+#[derive(Clone, Copy, Debug, Default, serde::Serialize)]
+pub struct PredictionWindow {
+    pub packets: u32,
+    pub max_batch: u32,
+    pub predictions: u32,
+    pub integrated_s: f32,
+    pub dv_e: f32,
+    pub dv_n: f32,
+    pub bad_dt: u32,
+    pub no_evidence: u32,
+    pub no_heading: u32,
+}
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct VelocityUpdate {
+    pub predicted: (f32, f32),
+    pub yaw_rad: f32,
+    pub bias: (f32, f32),
+    pub gps: Option<(f32, f32)>,
+    pub corrected: (f32, f32),
+    pub gain: Option<(f32, f32)>,
+    pub outcome: u8,
+    pub update_us: u64,
+    pub window: PredictionWindow,
+}
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct LapEvent {
+    pub from_seq: u64,
+    pub fraction: f64,
+    pub speed_mps: f32,
+    pub timestamp_ms: u32,
+    pub line: u8,
+    pub outcome: u8,
+    pub flags: u8,
+    pub revision: u32,
+}
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 pub struct GpsEvent {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ekf: Option<VelocityUpdate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crossing: Option<LapEvent>,
     pub seq: u64,
     pub host_us: u64,
     pub utc_us: Option<u64>,
@@ -30,11 +69,35 @@ pub struct GpsLogSnapshot {
     pub latest_seq: u64,
     pub events: Vec<GpsEvent>,
 }
+impl GpsLogSnapshot {
+    /// Bound temporary HTTP memory even when a fresh client requests the whole ring.
+    pub fn write_chunks<E>(&self, mut write: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
+        let mut bytes=format!(
+            "{{\"version\":{},\"simulated\":{},\"boot_id\":{},\"capacity\":{},\"latest_seq\":{},\"events\":[",
+            self.version,self.simulated,self.boot_id,self.capacity,self.latest_seq
+        ).into_bytes();
+        for (i, event) in self.events.iter().enumerate() {
+            if i != 0 {
+                bytes.push(b',');
+            }
+            bytes.extend_from_slice(
+                &serde_json::to_vec(event).expect("numeric GPS fields serialize"),
+            );
+            if bytes.len() >= 2048 {
+                write(&bytes)?;
+                bytes.clear();
+            }
+        }
+        bytes.extend_from_slice(b"]}");
+        write(&bytes)
+    }
+}
 pub struct GpsLog {
     boot_id: u32,
     sequence: u64,
     events: VecDeque<GpsEvent>,
     published_seq: u64,
+    staged_from: Option<u64>,
 }
 impl GpsLog {
     pub fn new(boot_id: u32) -> Self {
@@ -43,11 +106,14 @@ impl GpsLog {
             sequence: 0,
             events: VecDeque::with_capacity(GPS_LOG_CAPACITY),
             published_seq: 0,
+            staged_from: None,
         }
     }
     pub fn push(&mut self, timing: RmcTiming, fix: &GpsFix, host_us: u64) {
         self.sequence += 1;
         let event = GpsEvent {
+            ekf: None,
+            crossing: None,
             seq: self.sequence,
             host_us,
             utc_us: timing.utc_us,
@@ -71,6 +137,29 @@ impl GpsLog {
             self.update_altitude(altitude);
         }
     }
+    // The parser and estimator run on one task. The HTTP task can read between them.
+    pub fn stage(&mut self, timing: RmcTiming, fix: &GpsFix, host_us: u64) -> u64 {
+        self.staged_from.get_or_insert(self.sequence + 1);
+        self.push(timing, fix, host_us);
+        self.sequence
+    }
+    pub fn attach_crossing(&mut self, seq: u64, crossing: LapEvent) {
+        if let Some(event) = self
+            .events
+            .iter_mut()
+            .rev()
+            .find(|event| event.seq == seq && seq > self.published_seq)
+        {
+            event.crossing = Some(crossing);
+        }
+    }
+    pub fn finish_batch(&mut self, update: Option<VelocityUpdate>) {
+        if self.staged_from.take().is_some() {
+            if let Some(last) = self.events.back_mut() {
+                last.ekf = update;
+            }
+        }
+    }
     pub fn update_altitude(&mut self, altitude: AltitudeFix) {
         if let Some(event) = self.events.back_mut() {
             if event.seq > self.published_seq
@@ -90,7 +179,16 @@ impl GpsLog {
     pub fn latest(&self) -> (u32, Option<GpsEvent>) {
         (self.boot_id, self.events.back().copied())
     }
+    #[cfg(test)]
     pub fn snapshot(&mut self, now_us: u64) -> GpsLogSnapshot {
+        self.snapshot_since(now_us, None, true)
+    }
+    pub fn snapshot_since(
+        &mut self,
+        now_us: u64,
+        cursor: Option<(u32, u64)>,
+        diagnostics: bool,
+    ) -> GpsLogSnapshot {
         // Give the current RMC epoch time to receive GGA/GST. The next RMC
         // closes it. Once exposed to the append-only client, the row is final.
         let pending = self.events.back().is_some_and(|event| {
@@ -100,7 +198,11 @@ impl GpsLog {
                 && event.vertical_accuracy_m.is_none()
                 && now_us.saturating_sub(event.host_us) < ALTITUDE_GRACE_US
         });
-        self.published_seq = self.sequence - u64::from(pending);
+        self.published_seq = (self.sequence - u64::from(pending))
+            .min(self.staged_from.map_or(self.sequence, |seq| seq - 1));
+        let after = cursor
+            .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.published_seq)
+            .map_or(0, |(_, seq)| seq);
         GpsLogSnapshot {
             version: 1,
             simulated: false,
@@ -110,8 +212,16 @@ impl GpsLog {
             events: self
                 .events
                 .iter()
-                .take(self.events.len() - usize::from(pending))
+                .take_while(|e| e.seq <= self.published_seq)
+                .filter(|e| e.seq > after)
                 .copied()
+                .map(|mut e| {
+                    if !diagnostics {
+                        e.ekf = None;
+                        e.crossing = None;
+                    }
+                    e
+                })
                 .collect(),
         }
     }
@@ -119,6 +229,99 @@ impl GpsLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn staged_evidence_is_atomic_and_cursor_respects_boot() {
+        let mut log = GpsLog::new(7);
+        let mut last = 0;
+        for i in 0..25 {
+            let seq = log.stage(
+                RmcTiming {
+                    utc_us: Some(40_000_000_000 + i * 40_000),
+                    date_ddmmyy: Some(61226),
+                    fractional_digits: Some(2),
+                    status_active: true,
+                    ..Default::default()
+                },
+                &GpsFix {
+                    valid: true,
+                    lat: 37.123456,
+                    lon: -122.123456,
+                    speed: 13.05,
+                    course: 1.38,
+                    ..Default::default()
+                },
+                1_000_000 + i * 40000,
+            );
+            assert_eq!(log.snapshot(u64::MAX).latest_seq, seq - 1);
+            let update = VelocityUpdate {
+                predicted: (12.51, 2.37),
+                yaw_rad: 0.745,
+                bias: (0.034, -0.012),
+                gps: Some((12.84, 2.46)),
+                corrected: (12.54, 2.38),
+                gain: Some((0.03, 0.03)),
+                outcome: 1,
+                update_us: 1_000_490 + i * 40000,
+                window: PredictionWindow {
+                    predictions: 8,
+                    packets: 8,
+                    max_batch: 1,
+                    integrated_s: 0.04,
+                    dv_e: 0.042,
+                    dv_n: 0.016,
+                    ..Default::default()
+                },
+            };
+            if i == 24 {
+                log.attach_crossing(
+                    seq,
+                    LapEvent {
+                        from_seq: seq - 1,
+                        fraction: 0.625,
+                        speed_mps: 12.6,
+                        timestamp_ms: 1950,
+                        line: 1,
+                        outcome: 0,
+                        flags: 1,
+                        revision: 2,
+                    },
+                );
+            }
+            log.finish_batch(Some(update));
+            last = seq;
+        }
+        let all = log.snapshot_since(u64::MAX, Some((8, last)), true);
+        let plain = log.snapshot_since(u64::MAX, None, false);
+        let mut wire = Vec::new();
+        all.write_chunks(|part| {
+            wire.extend_from_slice(part);
+            Ok::<_, ()>(())
+        })
+        .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&wire).unwrap(),
+            serde_json::from_slice::<serde_json::Value>(&serde_json::to_vec(&all).unwrap())
+                .unwrap()
+        );
+        println!(
+            "25 fixes: {} bytes plain, {} bytes diagnostic, {} bytes per ring slot",
+            serde_json::to_vec(&plain).unwrap().len(),
+            wire.len(),
+            std::mem::size_of::<GpsEvent>()
+        );
+        let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true);
+        assert_eq!(tail.events.len(), 1);
+        assert_eq!(tail.events[0].crossing.unwrap().from_seq, last - 1);
+        assert_eq!(tail.events[0].ekf.unwrap().window.predictions, 8);
+        assert!(plain
+            .events
+            .iter()
+            .all(|e| e.ekf.is_none() && e.crossing.is_none()));
+        assert!(log
+            .snapshot_since(u64::MAX, Some((7, last)), true)
+            .events
+            .is_empty());
+    }
     #[test]
     fn bounded_log_keeps_order_and_invalid_epochs_without_stale_coordinates() {
         let mut log = GpsLog::new(7);

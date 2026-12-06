@@ -29,3 +29,12 @@ test('capture notifies the matching visible details after success or storage fai
 test('a previous recording keeps its real pending request state after a newer recording starts',async()=>{
  const c=context(),d=await database(),a=owner(1),b=owner(2);await write(d,{sessionId:1});await write(d,{sessionId:2});let finishA,finishB;const first=c.captureRecordingMetadata(d,a,()=>new Promise(r=>finishA=r)),second=c.captureRecordingMetadata(d,b,()=>new Promise(r=>finishB=r));assert.equal(vm.runInContext('pendingRecordingMetadata.has(1)&&pendingRecordingMetadata.has(2)',c),true);finishB(response());await second;assert.equal(vm.runInContext('pendingRecordingMetadata.has(1)&&!pendingRecordingMetadata.has(2)',c),true);finishA(response());await first;assert.equal(vm.runInContext('pendingRecordingMetadata.size',c),0);
 });
+
+test('recorded estimator settings survive projection without inventing legacy values',()=>{
+ const c=context(),s=snapshot();
+ assert.equal(c.projectRecordingSnapshot(s).ekf,undefined);
+ s.ekf={q_acc:.4,q_gyro:.005,q_bias:.001,r_pos:20,r_vel:.2,r_yaw:.1,unknown:1};
+ const projected=c.projectRecordingSnapshot(s).ekf;
+ assert.equal(projected.r_vel,.2);assert.equal(projected.unknown,undefined);
+ s.ekf.q_acc=NaN;assert.throws(()=>c.projectRecordingSnapshot(s),/Invalid recording metadata/);
+});

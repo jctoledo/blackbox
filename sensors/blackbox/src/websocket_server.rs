@@ -224,9 +224,19 @@ impl TelemetryServerState {
         timing: ublox_gps::RmcTiming,
         fix: &ublox_gps::GpsFix,
         host_us: u64,
-    ) {
+    ) -> u64 {
+        self.gps_log
+            .lock()
+            .map_or(0, |mut log| log.stage(timing, fix, host_us))
+    }
+    pub fn record_crossing(&self, seq: u64, crossing: crate::gps_log::LapEvent) {
         if let Ok(mut log) = self.gps_log.lock() {
-            log.push(timing, fix, host_us);
+            log.attach_crossing(seq, crossing);
+        }
+    }
+    pub fn finish_gps_batch(&self, update: Option<crate::gps_log::VelocityUpdate>) {
+        if let Ok(mut log) = self.gps_log.lock() {
+            log.finish_batch(update);
         }
     }
 
@@ -240,7 +250,11 @@ impl TelemetryServerState {
         if let Ok(log) = self.gps_log.lock() {
             let (boot_id, event) = log.latest();
             timing.gps_boot_id = Some(boot_id);
-            timing.gps_event = event;
+            timing.gps_event = event.map(|mut e| {
+                e.ekf = None;
+                e.crossing = None;
+                e
+            });
         }
         if let Ok(mut guard) = self.telemetry_data.lock() {
             guard.data.clear();
@@ -517,11 +531,23 @@ impl TelemetryServer {
             "/api/gps-log",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                let query = req.uri().split_once('?').map_or("", |(_, q)| q);
+                let param = |name: &str| {
+                    query
+                        .split('&')
+                        .filter_map(|kv| kv.split_once('='))
+                        .find(|(k, _)| *k == name)
+                        .map(|(_, v)| v)
+                };
+                let cursor = param("boot")
+                    .and_then(|v| v.parse().ok())
+                    .zip(param("after").and_then(|v| v.parse().ok()));
+                let diagnostics = param("diag") == Some("1");
                 let snapshot = gps_state.gps_log.lock().ok().map(|mut log| {
                     let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-                    log.snapshot(now_us)
+                    log.snapshot_since(now_us, cursor, diagnostics)
                 });
-                let json = serde_json::to_string(&snapshot).unwrap_or_else(|_| "null".into());
+
                 let mut response = req.into_response(
                     200,
                     None,
@@ -530,7 +556,13 @@ impl TelemetryServer {
                         ("Cache-Control", "no-store"),
                     ],
                 )?;
-                response.write_all(json.as_bytes())?;
+                // Stream bounded chunks instead of allocating a second full history as JSON.
+                if let Some(snapshot) = snapshot {
+                    snapshot.write_chunks(|chunk| response.write_all(chunk))?;
+                } else {
+                    response.write_all(b"null")?;
+                }
+
                 Ok(())
             },
         )?;

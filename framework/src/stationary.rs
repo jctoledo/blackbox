@@ -1,6 +1,8 @@
 //! Stationary gating uses SI units, like the sensor drivers.
 const G: f32 = 9.80665;
-const MAX_SPEED_MPS: f32 = 3.5 / 3.6;
+/// Release a parked vehicle at the speedometer's 1 km/h boundary.
+pub const STATIONARY_RELEASE_KMH: f32 = 1.0;
+const MAX_SPEED_MPS: f32 = STATIONARY_RELEASE_KMH / 3.6;
 
 /// Legacy horizontal-input candidate; acceleration must already be gravity-free.
 /// The application uses the full-vector predicate below. Callers must also require

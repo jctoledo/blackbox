@@ -13,6 +13,7 @@ const MAX_SPEED_MPS: f64 = 100.0;
 
 #[derive(Clone, Copy)]
 struct Evidence {
+    seq: u64,
     fix: GpsFix,
     host_us: u64,
 }
@@ -35,18 +36,31 @@ impl GpsTimingQueue {
     }
 
     /// Preserve invalid RMC evidence too: it must break consecutive-fix timing.
+    #[cfg(test)]
     pub fn push(&mut self, fix: GpsFix, host_us: u64) {
+        self.push_fix(fix, host_us, 0);
+    }
+    pub fn push_fix(&mut self, fix: GpsFix, host_us: u64, seq: u64) {
         if self.len == CAPACITY {
             // Lost evidence must never join the old trajectory to the retained tail.
             self.samples.fill(None);
             self.len = 0;
             self.discontinuity = true;
         }
-        self.samples[self.len] = Some(Evidence { fix, host_us });
+        self.samples[self.len] = Some(Evidence { fix, host_us, seq });
         self.len += 1;
     }
 
+    #[cfg(test)]
     pub fn replay(&mut self, timer: &mut LapTimer, now_us: u64) -> u8 {
+        self.replay_events(timer, now_us, |_, _, _, _| {})
+    }
+    pub fn replay_events(
+        &mut self,
+        timer: &mut LapTimer,
+        now_us: u64,
+        mut observe: impl FnMut(u64, u64, sensor_fusion::lap_timer::CrossingObservation, u8),
+    ) -> u8 {
         if self.discontinuity {
             timer.invalidate_fix();
             self.previous = None;
@@ -54,7 +68,7 @@ impl GpsTimingQueue {
         }
         let mut flags = 0;
         for sample in self.samples[..self.len].iter_mut() {
-            let Evidence { fix, host_us } = sample.take().expect("queued evidence");
+            let Evidence { fix, host_us, seq } = sample.take().expect("queued evidence");
             let fresh = now_us
                 .checked_sub(host_us)
                 .is_some_and(|age| age <= MAX_AGE_US);
@@ -92,15 +106,14 @@ impl GpsTimingQueue {
             }
             // A rejected segment never crosses a line; its endpoint starts a new
             // trajectory so ordinary consecutive evidence can recover promptly.
-            self.previous = Some(Evidence { fix, host_us });
+            let previous = self.previous;
+            self.previous = Some(Evidence { fix, host_us, seq });
             let velocity = (fix.speed * fix.course.sin(), fix.speed * fix.course.cos());
-            flags |= timer.update(
-                fix.lat,
-                fix.lon,
-                velocity,
-                (host_us / 1000) as u32,
-                fix.speed,
-            );
+            let frame = timer.update_at_us(fix.lat, fix.lon, velocity, host_us, fix.speed);
+            flags |= frame;
+            if let (Some(previous), Some(event)) = (previous, timer.crossing_observation()) {
+                observe(previous.seq, seq, event, frame);
+            }
         }
         self.len = 0;
         flags
@@ -139,6 +152,33 @@ mod tests {
             valid: true,
             ..GpsFix::default()
         }
+    }
+
+    #[test]
+    fn batched_candidates_report_the_actual_segment_and_decision() {
+        let mut queue = GpsTimingQueue::new();
+        let mut timer = timer();
+        for (seq, lat, course) in [
+            (90, -0.00001, 0.0),
+            (91, 0.00003, 0.0),
+            (92, -0.00001, core::f32::consts::PI),
+        ] {
+            let mut f = fix(lat);
+            f.course = course;
+            queue.push_fix(f, 1_000_900 + (seq - 90) * 40_000, seq);
+        }
+        let mut events = Vec::new();
+        queue.replay_events(&mut timer, 1_080_900, |from, to, e, flags| {
+            events.push((from, to, e, flags))
+        });
+        assert_eq!(events.len(), 2);
+        let (from, to, e, flags) = events[0];
+        assert_eq!((from, to), (90, 91));
+        assert!((e.fraction - 0.25).abs() < 1e-8);
+        assert_eq!(e.timestamp_ms, 1011);
+        assert_eq!((e.outcome, e.line, e.speed_mps), (0, 1, 10.0));
+        assert_ne!(flags & CROSSED_START, 0);
+        assert_eq!((events[1].0, events[1].1, events[1].2.outcome), (91, 92, 2));
     }
 
     #[test]

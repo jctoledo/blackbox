@@ -521,9 +521,14 @@ impl Ekf {
     /// divergence: once IMU integration error caused velocity to drift past the gate
     /// threshold, ALL subsequent GPS updates were rejected, making recovery impossible.
     pub fn update_velocity(&mut self, z_vx: f32, z_vy: f32) {
+        self.update_velocity_with_gain(z_vx, z_vy);
+    }
+
+    /// Return the exact gains applied by this correction for recording.
+    pub fn update_velocity_with_gain(&mut self, z_vx: f32, z_vy: f32) -> Option<(f32, f32)> {
         if !z_vx.is_finite() || !z_vy.is_finite() {
             self.rejected_velocity += 1;
-            return;
+            return None;
         }
         // VX update
         let s_x = self.p[3] + self.config.r_vel;
@@ -538,6 +543,7 @@ impl Ekf {
         self.p[4] *= 1.0 - k_y;
 
         self.accepted_velocity += 1;
+        Some((k_x, k_y))
     }
 
     /// Update with scalar speed measurement

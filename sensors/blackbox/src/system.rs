@@ -8,7 +8,7 @@ use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::uart::UartDriver;
 // Import from framework crate
 use sensor_fusion::ekf::Ekf;
-use sensor_fusion::velocity::select_best_velocity;
+use sensor_fusion::velocity::{select_best_velocity_with_source, VelocitySource};
 
 use crate::{
     binary_telemetry,
@@ -116,24 +116,46 @@ impl SensorManager {
         self.gps_parser.last_fix()
     }
 
-    /// Get best available velocity estimate as (vx, vy, speed) tuple
-    ///
-    /// Returns consistent values from the same source:
-    /// - Prefers EKF velocity when magnitude > 0.1 m/s
-    /// - Falls back to GPS velocity (from speed + course)
-    /// - Returns zeros if no valid source available
-    pub fn get_velocity(&self, ekf: Option<&Ekf>) -> (f32, f32, f32) {
+    /// Prefer fresh, warmed GPS velocity, with bounded EKF velocity as fallback.
+    fn get_velocity(&self, ekf: Option<&Ekf>, now_ms: u32) -> ((f32, f32, f32), VelocitySource) {
         let ekf_velocity = ekf.map(|e| e.velocity());
-        let gps_velocity = self.gps_parser.get_velocity_enu();
-        select_best_velocity(ekf_velocity, gps_velocity)
+        let gps_velocity = self
+            .gps_parser
+            .get_velocity_enu()
+            .filter(|_| self.gps_parser.is_warmed_up() && self.gps_is_fresh(now_ms));
+        select_best_velocity_with_source(ekf_velocity, gps_velocity)
     }
 
     /// Get best available speed estimate (m/s)
     ///
     /// Convenience wrapper around get_velocity() for consumers
     /// that only need scalar speed.
-    pub fn get_speed(&self, ekf: Option<&Ekf>) -> f32 {
-        self.get_velocity(ekf).2
+    pub fn get_speed(&self, ekf: Option<&Ekf>, now_ms: u32) -> f32 {
+        let ((_, _, speed), _) = self.get_velocity(ekf, now_ms);
+        speed
+    }
+
+    pub fn display_velocity(&self, ekf: &Ekf, now_ms: u32) -> DisplayVelocity {
+        let ((mut vx, mut vy, speed_mps), source) = self.get_velocity(Some(ekf), now_ms);
+        let mut speed_kmh = speed_mps * 3.6;
+        // Apply the speedometer deadband after capturing the chosen source.
+        if speed_kmh < 1.0 {
+            speed_kmh = 0.0;
+            vx = 0.0;
+            vy = 0.0;
+        }
+
+        let gps_speed = self.gps_parser.last_fix().speed;
+        let ekf_speed = ekf.speed();
+        DisplayVelocity {
+            vx,
+            vy,
+            speed_kmh,
+            source,
+            gps_speed_mps: (self.gps_is_fresh(now_ms) && gps_speed.is_finite())
+                .then_some(gps_speed),
+            ekf_speed_mps: ekf_speed.is_finite().then_some(ekf_speed),
+        }
     }
 
     /// Calibrate stationary bias using fresh AHRS gravity projection.
@@ -242,7 +264,10 @@ impl SensorManager {
     /// - timestamp_us: current timestamp
     /// - accel_packet_count: number of Accel packets processed (for
     ///   diagnostics)
-    pub fn poll_imu(&mut self) -> Option<(f32, u64, u32)> {
+    pub fn poll_imu(
+        &mut self,
+        window: &mut crate::gps_log::PredictionWindow,
+    ) -> Option<(f32, u64, u32)> {
         let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
         let mut buf = [0u8; 64]; // Read up to 64 bytes at once (~10 packets worth)
         let mut result: Option<(f32, u64)> = None;
@@ -280,16 +305,17 @@ impl SensorManager {
         // Neither GPS nor IMU gaps may reuse earlier parked fixes on recovery.
         // poll_imu runs even when no packets arrived, so stale gaps clear the count.
         let now_ms = (now_us / 1000) as u32;
-        if !self.gps_is_fresh(now_ms)
-            || !self
-                .motion_evidence(now_ms)
-                .is_some_and(|e| e.stationary_candidate(self.gps_parser.last_fix().speed))
-        {
+        if !self.has_stationary_evidence(now_ms) {
             self.stationary.invalidate();
         }
 
         // Return result with packet count if we processed any Accel packets
         if accel_count > 0 {
+            window.packets = window.packets.saturating_add(accel_count);
+            window.max_batch = window.max_batch.max(accel_count);
+            if result.is_none() {
+                window.bad_dt = window.bad_dt.saturating_add(1);
+            }
             result.map(|(dt, ts)| (dt, ts, accel_count))
         } else {
             None
@@ -322,15 +348,13 @@ impl SensorManager {
                         let host_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
                         self.gps_altitude.observe(&self.gps_parser, host_us, ekf);
                         let fix = *self.gps_parser.last_fix();
-                        self.gps_timing.push(fix, host_us);
+                        let seq = server.map_or(0, |s| s.record_gps_event(timing, &fix, host_us));
+                        self.gps_timing.push_fix(fix, host_us, seq);
                         if fix.valid {
                             self.record_gps_fix((host_us / 1000) as u32);
                         } else {
                             // Invalid and recovered fixes can share one UART batch.
                             self.stationary.invalidate();
-                        }
-                        if let Some(server) = server {
-                            server.record_gps_event(timing, &fix, host_us);
                         }
                     } else if let Some(altitude) = self
                         .gps_parser
@@ -354,26 +378,50 @@ impl SensorManager {
         self.gps_altitude.flush_due(now_us, ekf);
     }
 
-    pub fn replay_gps_timing(&mut self, timer: &mut sensor_fusion::LapTimer, now_us: u64) -> u8 {
-        self.gps_timing.replay(timer, now_us)
+    pub fn replay_gps_timing(
+        &mut self,
+        timer: &mut sensor_fusion::LapTimer,
+        now_us: u64,
+        server: Option<&TelemetryServerState>,
+        revision: u32,
+    ) -> u8 {
+        self.gps_timing
+            .replay_events(timer, now_us, |from_seq, seq, event, flags| {
+                if let Some(server) = server {
+                    server.record_crossing(
+                        seq,
+                        crate::gps_log::LapEvent {
+                            from_seq,
+                            fraction: event.fraction,
+                            speed_mps: event.speed_mps,
+                            timestamp_ms: event.timestamp_ms,
+                            line: event.line,
+                            outcome: event.outcome,
+                            flags,
+                            revision,
+                        },
+                    );
+                }
+            })
+    }
+
+    fn has_stationary_evidence(&self, now_ms: u32) -> bool {
+        self.gps_is_fresh(now_ms)
+            && self.motion_evidence(now_ms).is_some_and(|evidence| {
+                self.stationary
+                    .accepts_motion_evidence(&evidence, self.gps_parser.last_fix().speed)
+            })
     }
 
     /// Update once per new GPS fix; repeated telemetry polls are not new evidence.
     pub fn update_stationary(&mut self, now_ms: u32) -> bool {
-        let stationary = self.gps_is_fresh(now_ms)
-            && self.motion_evidence(now_ms).is_some_and(|evidence| {
-                evidence.stationary_candidate(self.gps_parser.last_fix().speed)
-            });
-        self.stationary.observe_candidate(stationary);
-        self.is_stationary(now_ms)
+        let candidate = self.has_stationary_evidence(now_ms);
+        self.stationary.observe_candidate(candidate);
+        self.stationary.confirmed()
     }
 
     pub fn is_stationary(&self, now_ms: u32) -> bool {
-        self.gps_is_fresh(now_ms)
-            && self.stationary.confirmed()
-            && self
-                .motion_evidence(now_ms)
-                .is_some_and(|e| e.stationary_candidate(self.gps_parser.last_fix().speed))
+        self.stationary.confirmed() && self.has_stationary_evidence(now_ms)
     }
 }
 
@@ -402,8 +450,8 @@ impl StateEstimator {
     }
 
     /// Update EKF with GPS velocity
-    pub fn update_velocity(&mut self, vx: f32, vy: f32) {
-        self.ekf.update_velocity(vx, vy);
+    pub fn update_velocity(&mut self, vx: f32, vy: f32) -> Option<(f32, f32)> {
+        self.ekf.update_velocity_with_gain(vx, vy)
     }
 
     /// Update EKF with GPS speed
@@ -435,6 +483,16 @@ impl StateEstimator {
     pub fn reset_speed(&mut self) {
         self.mode_classifier.reset_speed();
     }
+}
+
+/// Velocity sent to the speedometer, with inputs sampled before display processing.
+pub struct DisplayVelocity {
+    vx: f32,
+    vy: f32,
+    pub speed_kmh: f32,
+    pub source: VelocitySource,
+    pub gps_speed_mps: Option<f32>,
+    pub ekf_speed_mps: Option<f32>,
 }
 
 /// Manages telemetry publishing (supports both UDP/Station and HTTP/AP modes)
@@ -477,6 +535,7 @@ impl TelemetryPublisher {
         estimator: &StateEstimator,
         sensor_fusion: &crate::fusion::SensorFusion,
         now_us: u64,
+        velocity: DisplayVelocity,
         lap_timer_data: Option<(&sensor_fusion::LapTimer, u8, u32)>,
     ) -> Result<(), SystemError> {
         let now_ms = (now_us / 1000) as u32;
@@ -511,23 +570,11 @@ impl TelemetryPublisher {
 
         let (ekf_x, ekf_y) = estimator.ekf.position();
 
-        // Get velocity from best available source (EKF preferred, GPS fallback)
-        // Returns consistent (vx, vy, speed) tuple from same source
-        let (mut vx, mut vy, speed_ms) = sensors.get_velocity(Some(&estimator.ekf));
-        let mut display_speed_kmh = speed_ms * 3.6;
-
-        // Zero out very low speeds to clean up display
-        if display_speed_kmh < 1.0 {
-            display_speed_kmh = 0.0;
-            vx = 0.0;
-            vy = 0.0;
-        }
-
         packet.x = ekf_x;
         packet.y = ekf_y;
-        packet.vx = vx;
-        packet.vy = vy;
-        packet.speed_kmh = display_speed_kmh;
+        packet.vx = velocity.vx;
+        packet.vy = velocity.vy;
+        packet.speed_kmh = velocity.speed_kmh;
         // EKF position uncertainty: uses effective sigma that accounts for
         // innovation statistics, GPS discrepancy, and minimum floor (~2-3m)
         // This prevents false confidence when EKF may have drifted
@@ -590,7 +637,10 @@ impl TelemetryPublisher {
                 imu_age_ms: sensors.motion_evidence(now_ms).map(|e| e.age_ms),
                 gps_boot_id: None,
                 gps_event: None,
+                gps_speed_mps: velocity.gps_speed_mps,
                 ekf_altitude_msl_m: estimator.ekf.altitude_msl(now_us),
+                ekf_speed_mps: velocity.ekf_speed_mps,
+                display_speed_source: Some(velocity.source as u8),
             };
             http_state.update_telemetry(bytes, status);
             sent = true;

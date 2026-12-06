@@ -125,6 +125,45 @@ pub const DEFAULT_MIN_LAP_TIME_MS: u32 = 10_000;
 /// Default direction tolerance (radians, ±90° from expected)
 pub const DEFAULT_DIRECTION_TOLERANCE: f32 = PI / 2.0;
 
+/// Consecutive fixes that bracket a geometric line crossing.
+#[derive(Clone, Copy)]
+struct CrossingSegment {
+    start_ms: u32,
+    start_sub_us: u16,
+    duration_us: u32,
+    start_speed: f32,
+    end_speed: f32,
+}
+
+impl CrossingSegment {
+    fn observation(self, fraction: f64, line: u8) -> CrossingObservation {
+        let speed =
+            self.start_speed as f64 + (self.end_speed as f64 - self.start_speed as f64) * fraction;
+        let offset_us = f64::from(self.start_sub_us) + fraction * f64::from(self.duration_us);
+        CrossingObservation {
+            fraction,
+            line,
+            speed_mps: speed as f32,
+            timestamp_ms: self
+                .start_ms
+                .wrapping_add((offset_us / 1000.0).round() as u32),
+            outcome: u8::from(speed < 0.5),
+        }
+    }
+}
+
+/// Diagnostic for the most recent geometric line intersection.
+#[derive(Clone, Copy, Debug)]
+pub struct CrossingObservation {
+    pub fraction: f64,
+    pub speed_mps: f32,
+    pub timestamp_ms: u32,
+    /// 1 loop, 2 stage start, 3 stage finish.
+    pub line: u8,
+    /// 0 accepted, 1 low speed, 2 wrong direction, 3 debounce, 4 short lap.
+    pub outcome: u8,
+}
+
 /// Mutable timing state (separate from track config to avoid borrow conflicts)
 struct TimingState {
     state: LapTimerState,
@@ -134,6 +173,7 @@ struct TimingState {
     best_lap_ms: Option<u32>,
     last_lap_ms: Option<u32>,
     frame_flags: u8,
+    crossing: Option<CrossingObservation>,
     last_crossing_ms: u32,
     crossed_start_this_run: bool,
     crossing_debounce_ms: u32,
@@ -151,6 +191,7 @@ impl TimingState {
             best_lap_ms: None,
             last_lap_ms: None,
             frame_flags: FLAG_NONE,
+            crossing: None,
             last_crossing_ms: 0,
             crossed_start_this_run: false,
             crossing_debounce_ms: DEFAULT_CROSSING_DEBOUNCE_MS,
@@ -176,8 +217,7 @@ impl TimingState {
         prev: (f64, f64),
         pos: (f64, f64),
         velocity: (f32, f32),
-        timestamp_ms: u32,
-        prev_ms: u32,
+        segment: CrossingSegment,
         line: &TimingLine,
     ) {
         // Convert GPS positions to local meters for intersection test
@@ -187,9 +227,14 @@ impl TimingState {
 
         // Check if movement segment crosses timing line
         if let Some(t) = line_segment_intersection_f64(prev_local, pos_local, line_p1, line_p2) {
-            let timestamp_ms = crossing_time(prev_ms, timestamp_ms, t);
+            let observation = self.crossing.insert(segment.observation(t, 1));
+            if observation.outcome != 0 {
+                return;
+            }
+            let timestamp_ms = observation.timestamp_ms;
             // Validate direction
             if !direction_valid(velocity, line.direction, self.direction_tolerance) {
+                observation.outcome = 2;
                 self.frame_flags |= INVALID_LAP;
                 return;
             }
@@ -198,6 +243,7 @@ impl TimingState {
             if self.state == LapTimerState::Timing
                 && timestamp_ms.wrapping_sub(self.last_crossing_ms) < self.crossing_debounce_ms
             {
+                observation.outcome = 3;
                 return;
             }
             self.last_crossing_ms = timestamp_ms;
@@ -218,6 +264,7 @@ impl TimingState {
 
                     // Validate lap time
                     if lap_time < self.min_lap_time_ms {
+                        observation.outcome = 4;
                         self.frame_flags |= INVALID_LAP;
                         return;
                     }
@@ -247,11 +294,10 @@ impl TimingState {
         prev: (f64, f64),
         pos: (f64, f64),
         velocity: (f32, f32),
-        timestamps_ms: (u32, u32),
+        segment: CrossingSegment,
         start: &TimingLine,
         finish: &TimingLine,
     ) {
-        let (prev_ms, timestamp_ms) = timestamps_ms;
         // Convert GPS positions to local meters for start line intersection test
         let prev_start = start.to_local(prev.0, prev.1);
         let pos_start = start.to_local(pos.0, pos.1);
@@ -262,11 +308,16 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_start, pos_start, start_p1, start_p2)
             {
+                let observation = self.crossing.insert(segment.observation(t, 2));
+                if observation.outcome != 0 {
+                    return;
+                }
+                let crossing_ms = observation.timestamp_ms;
                 if !direction_valid(velocity, start.direction, self.direction_tolerance) {
+                    observation.outcome = 2;
                     self.frame_flags |= INVALID_LAP;
                     return;
                 }
-                let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 self.last_crossing_ms = crossing_ms;
                 self.frame_flags |= CROSSED_START;
                 self.crossed_start_this_run = true;
@@ -284,13 +335,19 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_finish, pos_finish, finish_p1, finish_p2)
             {
+                let observation = self.crossing.insert(segment.observation(t, 3));
+                if observation.outcome != 0 {
+                    return;
+                }
+                let crossing_ms = observation.timestamp_ms;
                 if !direction_valid(velocity, finish.direction, self.direction_tolerance) {
+                    observation.outcome = 2;
                     self.frame_flags |= INVALID_LAP;
                     return;
                 }
-                let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 let lap_time = crossing_ms.wrapping_sub(self.lap_start_ms);
                 if lap_time < self.min_lap_time_ms {
+                    observation.outcome = 4;
                     self.frame_flags |= INVALID_LAP;
                     return;
                 }
@@ -316,6 +373,8 @@ pub struct LapTimer {
     /// Previous GPS position (lat, lon) for crossing detection
     prev_pos: Option<(f64, f64)>,
     prev_ms: u32,
+    prev_sub_us: u16,
+    prev_speed: f32,
 }
 
 impl LapTimer {
@@ -326,6 +385,8 @@ impl LapTimer {
             timing: TimingState::new(),
             prev_pos: None,
             prev_ms: 0,
+            prev_sub_us: 0,
+            prev_speed: 0.0,
         }
     }
 
@@ -373,12 +434,33 @@ impl LapTimer {
         timestamp_ms: u32,
         speed_mps: f32,
     ) -> u8 {
+        self.update_at_us(
+            lat,
+            lon,
+            velocity,
+            u64::from(timestamp_ms) * 1000,
+            speed_mps,
+        )
+    }
+
+    /// Preserve the host timestamp fraction until the crossing has been interpolated.
+    pub fn update_at_us(
+        &mut self,
+        lat: f64,
+        lon: f64,
+        velocity: (f32, f32),
+        timestamp_us: u64,
+        speed_mps: f32,
+    ) -> u8 {
+        self.timing.crossing = None;
+        let timestamp_ms = (timestamp_us / 1000) as u32;
         let pos = (lat, lon);
         if !lat.is_finite()
             || !lon.is_finite()
             || lat.abs() > 90.0
             || lon.abs() > 180.0
             || !speed_mps.is_finite()
+            || speed_mps < 0.0
             || !velocity.0.is_finite()
             || !velocity.1.is_finite()
         {
@@ -390,9 +472,12 @@ impl LapTimer {
 
         // Update current lap time if timing
         if self.timing.state == LapTimerState::Timing {
-            self.timing.current_lap_ms = timestamp_ms.wrapping_sub(self.timing.lap_start_ms);
+            self.tick(timestamp_ms);
         }
 
+        let sub_us = (timestamp_us % 1000) as u16;
+        let prev_sub_us = core::mem::replace(&mut self.prev_sub_us, sub_us);
+        let prev_speed = core::mem::replace(&mut self.prev_speed, speed_mps);
         // Need previous position for crossing detection
         let Some(prev) = self.prev_pos else {
             self.prev_pos = Some(pos);
@@ -415,34 +500,31 @@ impl LapTimer {
             return self.timing.frame_flags;
         };
 
-        // Skip if nearly stationary (avoid false crossings while parked on line)
-        if speed_mps < 0.5 {
-            return self.timing.frame_flags;
-        }
+        let segment = CrossingSegment {
+            start_ms: prev_ms,
+            start_sub_us: prev_sub_us,
+            duration_us: elapsed * 1000 + u32::from(sub_us) - u32::from(prev_sub_us),
+            start_speed: prev_speed,
+            end_speed: speed_mps,
+        };
 
         // Check for line crossings based on track type
         // Borrow track immutably, timing mutably - no conflict since they're separate fields
         match *track {
             TrackType::Loop { ref line } => {
                 self.timing
-                    .check_loop_crossing(prev, pos, velocity, timestamp_ms, prev_ms, line);
+                    .check_loop_crossing(prev, pos, velocity, segment, line);
             }
             TrackType::PointToPoint {
                 ref start,
                 ref finish,
             } => {
-                self.timing.check_point_to_point_crossing(
-                    prev,
-                    pos,
-                    velocity,
-                    (prev_ms, timestamp_ms),
-                    start,
-                    finish,
-                );
+                self.timing
+                    .check_point_to_point_crossing(prev, pos, velocity, segment, start, finish);
             }
         }
 
-        self.tick(timestamp_ms);
+        self.tick(timestamp_ms.wrapping_add(u32::from(sub_us >= 500)));
         self.timing.frame_flags
     }
 
@@ -455,10 +537,20 @@ impl LapTimer {
     /// Advance the displayed clock independently of GPS and transport rates.
     pub fn tick(&mut self, timestamp_ms: u32) {
         self.timing.current_lap_ms = if self.timing.state == LapTimerState::Timing {
-            timestamp_ms.wrapping_sub(self.timing.lap_start_ms)
+            // A rounded crossing can be 1 ms ahead of a truncated host tick.
+            let elapsed = timestamp_ms.wrapping_sub(self.timing.lap_start_ms);
+            if elapsed == u32::MAX {
+                0
+            } else {
+                elapsed
+            }
         } else {
             0
         };
+    }
+
+    pub fn crossing_observation(&self) -> Option<CrossingObservation> {
+        self.timing.crossing
     }
 
     pub fn state(&self) -> LapTimerState {
@@ -491,11 +583,6 @@ impl Default for LapTimer {
 // ============================================================================
 // Geometry helpers (pure functions, easy to test)
 // ============================================================================
-
-fn crossing_time(previous_ms: u32, current_ms: u32, fraction: f64) -> u32 {
-    previous_ms
-        .wrapping_add((current_ms.wrapping_sub(previous_ms) as f64 * fraction).round() as u32)
-}
 
 /// Line segment intersection test using parametric form
 ///
@@ -1030,6 +1117,57 @@ mod tests {
         assert_eq!(flags, FLAG_NONE, "Should ignore crossing when stationary");
         assert_eq!(timer.timing.state, LapTimerState::Armed);
     }
+    #[test]
+    fn fractional_parse_times_round_only_after_crossing_interpolation() {
+        let mut timer = LapTimer::new();
+        timer.configure_loop(TimingLine::new(0.0, -0.001, 0.0, 0.001, PI / 2.0));
+        timer.update_at_us(-0.000001, 0.0, (0.0, 2.0), 1_000_900, 2.0);
+        timer.update_at_us(0.000001, 0.0, (0.0, 2.0), 1_040_900, 2.0);
+        assert_eq!(timer.timing.lap_start_ms, 1021);
+    }
+
+    #[test]
+    fn midpoint_rounding_is_within_half_a_millisecond_at_every_parse_phase() {
+        for phase in 0..1000 {
+            let segment = CrossingSegment {
+                start_ms: 1000,
+                start_sub_us: phase,
+                duration_us: 40_000,
+                start_speed: 10.0,
+                end_speed: 10.0,
+            };
+            let exact_us = 1_020_000 + i64::from(phase);
+            let rounded_us = i64::from(segment.observation(0.5, 1).timestamp_ms) * 1000;
+            assert!((rounded_us - exact_us).abs() <= 500);
+        }
+    }
+
+    #[test]
+    fn rounded_crossing_tolerates_truncated_tick_and_clock_rollover() {
+        let mut timer = LapTimer::new();
+        timer.configure_loop(TimingLine::new(0.0, -0.001, 0.0, 0.001, PI / 2.0));
+        let end = u64::from(u32::MAX) * 1000 + 950;
+        timer.update_at_us(-0.000001, 0.0, (0.0, 2.0), end - 40_000, 2.0);
+        timer.update_at_us(0.0, 0.0, (0.0, 2.0), end, 2.0);
+        assert_eq!(timer.state(), LapTimerState::Timing);
+        assert_eq!(timer.timing.lap_start_ms, 0);
+        timer.tick(u32::MAX);
+        assert_eq!(timer.current_lap_ms(), 0);
+        timer.tick(4);
+        assert_eq!(timer.current_lap_ms(), 4);
+    }
+
+    #[test]
+    fn crossing_speed_gate_checks_motion_at_the_line() {
+        for (before, after, expected) in [(0.4, 0.55, false), (0.6, 0.45, true)] {
+            let mut timer = LapTimer::new();
+            timer.configure_loop(TimingLine::new(0.0, -0.001, 0.0, 0.001, PI / 2.0));
+            timer.update(-0.0000001, 0.0, (0.0, before), 1000, before);
+            let flags = timer.update(0.0000003, 0.0, (0.0, after), 1080, after);
+            assert_eq!(flags & CROSSED_START != 0, expected);
+        }
+    }
+
     #[test]
     fn crossing_time_is_interpolated_between_fixes() {
         let mut timer = LapTimer::new();

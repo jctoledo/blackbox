@@ -524,9 +524,13 @@ fn main() {
 
     // Create state estimator and telemetry publisher
     let mut estimator = StateEstimator::new();
+    if let (Some(metadata), Some(server)) = (&mut recording_metadata, &telemetry_state) {
+        metadata.set_ekf(&estimator.ekf.config);
+        server.publish_recording_metadata(metadata.clone());
+    }
     let mut publisher = TelemetryPublisher::new(udp_stream, mqtt_opt, telemetry_state.clone());
-
     // Create lap timer (configured via HTTP API)
+    let mut prediction_window = gps_log::PredictionWindow::default();
     let mut lap_timer = LapTimer::new();
     let mut pending_lap_flags = 0u8;
     let mut lap_revision = 0u32;
@@ -827,7 +831,7 @@ fn main() {
         }
 
         // Poll IMU and update EKF prediction (only after GPS warmup AND reset)
-        if let Some((dt, imu_at_us, accel_count)) = sensors.poll_imu() {
+        if let Some((dt, imu_at_us, accel_count)) = sensors.poll_imu(&mut prediction_window) {
             // Record all processed Accel packets for accurate rate measurement
             for _ in 0..accel_count {
                 diagnostics.record_imu_packet();
@@ -849,12 +853,23 @@ fn main() {
                         sensors.imu_parser.data().pitch,
                         estimator.ekf.yaw(),
                     );
+                    let before = estimator.ekf.velocity();
                     estimator.predict(ax_e, ay_e, heading_rate, dt);
+                    let after = estimator.ekf.velocity();
+                    prediction_window.dv_e += after.0 - before.0;
+                    prediction_window.dv_n += after.1 - before.1;
+                    prediction_window.predictions = prediction_window.predictions.saturating_add(1);
+                    prediction_window.integrated_s += dt;
+                    diagnostics.record_ekf_prediction();
 
                     // Update yaw from magnetometer
                     let yaw_mag = sensors.imu_parser.data().yaw.to_radians();
                     estimator.update_yaw(yaw_mag);
+                } else {
+                    prediction_window.no_heading = prediction_window.no_heading.saturating_add(1);
                 }
+            } else {
+                prediction_window.no_evidence = prediction_window.no_evidence.saturating_add(1);
             }
         }
 
@@ -865,8 +880,14 @@ fn main() {
         let gps_now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
         sensors.flush_gps_altitude(gps_now_us, &mut estimator.ekf);
         let now_ms = (gps_now_us / 1000) as u32;
-        pending_lap_flags |= sensors.replay_gps_timing(&mut lap_timer, gps_now_us);
+        pending_lap_flags |= sensors.replay_gps_timing(
+            &mut lap_timer,
+            gps_now_us,
+            telemetry_state.as_deref(),
+            lap_revision,
+        );
         if gps_updated {
+            let mut recorded_update = None;
             // Rates count each valid RMC at ingest; estimation remains latest-only.
             let is_new_fix = gps_ingest::take_latest_fix(&mut sensors.gps_parser);
 
@@ -933,6 +954,11 @@ fn main() {
                 }
 
                 // Check stationary FIRST - if stopped, lock position to prevent GPS noise
+                let predicted = estimator.ekf.velocity();
+                let yaw_rad = estimator.ekf.yaw();
+                let bias = estimator.ekf.biases();
+                let gps = sensors.gps_parser.get_velocity_enu();
+                let mut gain = None;
                 let stationary = sensors.update_stationary(now_ms);
                 if stationary {
                     // Vehicle stopped - perform ZUPT and bias estimation
@@ -969,18 +995,34 @@ fn main() {
                 }
 
                 // Update EKF with velocity components (requires full validity)
-                if let Some((vx, vy)) = sensors
-                    .gps_parser
-                    .get_velocity_enu()
-                    .filter(|_| !stationary)
-                {
+                if let Some((vx, vy)) = gps.filter(|_| !stationary) {
                     let speed = (vx * vx + vy * vy).sqrt();
                     // Sanity check: reject extreme velocities (> 100 m/s = 360 km/h)
                     // This catches NaN and corrupt GPS data
                     if speed < 100.0 && speed.is_finite() {
-                        estimator.update_velocity(vx, vy);
+                        gain = estimator.update_velocity(vx, vy);
                     }
                 }
+                recorded_update = Some(gps_log::VelocityUpdate {
+                    predicted,
+                    yaw_rad,
+                    bias,
+                    gps,
+                    corrected: estimator.ekf.velocity(),
+                    gain,
+                    outcome: if stationary {
+                        2
+                    } else if gain.is_some() {
+                        1
+                    } else {
+                        0
+                    },
+                    update_us: unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 },
+                    window: core::mem::take(&mut prediction_window),
+                });
+            }
+            if let Some(server) = telemetry_state.as_deref() {
+                server.finish_gps_batch(recorded_update);
             }
         }
 
@@ -1005,7 +1047,7 @@ fn main() {
                 state.publish_mount_status(&mount_calibrator.status);
             }
             // Get current speed and check if stationary
-            let speed = sensors.get_speed(Some(&estimator.ekf));
+            let speed = sensors.get_speed(Some(&estimator.ekf), now_ms);
             let (ax_corr, ay_corr, az_corr) = sensors.imu_parser.get_accel_corrected();
             let is_stationary = sensors.is_stationary(now_ms);
 
@@ -1048,12 +1090,14 @@ fn main() {
                 lap_timer.invalidate_fix();
             }
             lap_timer.tick(now_ms);
+            let display_velocity = sensors.display_velocity(&estimator.ekf, now_ms);
             publisher
                 .publish_telemetry(
                     &sensors,
                     &estimator,
                     &sensor_fusion,
                     gps_now_us,
+                    display_velocity,
                     Some((&lap_timer, pending_lap_flags, lap_revision)),
                 )
                 .ok();

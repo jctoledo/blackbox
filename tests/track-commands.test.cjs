@@ -13,7 +13,7 @@ function fixture(){
   trackDb:{},IDBKeyRange:{only:id=>id},commitTrackWrite(names,write){write({objectStore:name=>({delete(id){deletions.push([name,id]);if(name==='tracks')stored.delete(id)},clear(){deletions.push([name,'*']);if(name==='tracks')stored.clear()},index(){return{openCursor:()=>({result:null})}}})});return Promise.resolve()},
   updateActiveTrackDisplay(){published.push({id:c.activeTrack?.id??null,ref:c.referenceLap?.id??null,revision:c.expectedLapRevision})},
   $:id=>{if(!elements.has(id)){const values=new Set();elements.set(id,{textContent:'Original label',hidden:false,classList:{add(...keys){keys.forEach(k=>values.add(k))},remove(...keys){keys.forEach(k=>values.delete(k))},toggle(key,on){if(on===undefined)on=!values.has(key);on?values.add(key):values.delete(key);return on}}})}return elements.get(id)}};
- vm.createContext(c);
+ vm.createContext(c);vm.runInContext(html.slice(html.indexOf('function renderLapClock('),html.indexOf('function updateLapProgress(')),c);
  const marker=html.includes('// Track command ownership.')?'// Track command ownership.':'async function activateTrack(';
  vm.runInContext(html.slice(html.indexOf(marker),html.indexOf('// Track Recording Functions'))+html.slice(html.indexOf('async function deleteTrackWithRef('),html.indexOf('function formatBytes(')),c);
  const ack=(index,revision=10,ok=true,error=null)=>requests[index].resolve({ok,status:ok?200:500,json:async()=>({revision,...(error?{error}:{})})});

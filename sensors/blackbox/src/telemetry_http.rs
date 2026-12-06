@@ -15,8 +15,10 @@ pub struct TimingTelemetry {
     pub imu_age_ms: Option<u32>,
     pub gps_boot_id: Option<u32>,
     pub gps_event: Option<crate::gps_log::GpsEvent>,
-    /// Fresh filtered height above mean sea level in metres.
+    pub gps_speed_mps: Option<f32>,
     pub ekf_altitude_msl_m: Option<f32>,
+    pub ekf_speed_mps: Option<f32>,
+    pub display_speed_source: Option<u8>,
 }
 
 /// serde_json encodes non-finite sensor values as null and escapes text fields.
@@ -42,6 +44,7 @@ pub fn diagnostics_json(d: &DiagnosticsSnapshot) -> String {
     serde_json::json!({
         "sensor_rates": {
             "imu_hz": d.sensor_rates.imu_hz, "gps_hz": d.sensor_rates.gps_hz,
+            "ekf_prediction_hz": d.sensor_rates.ekf_prediction_hz,
             "loop_hz": d.sensor_rates.loop_hz, "imu_expected": d.sensor_rates.imu_expected_hz,
             "gps_expected": d.sensor_rates.gps_expected_hz, "zupt_per_min": d.sensor_rates.zupt_per_min,
             "ekf_per_gps": d.sensor_rates.ekf_predictions_per_gps
@@ -106,19 +109,25 @@ mod tests {
         assert_eq!(value["ekf"]["altitude_msl_m"], -2.5);
     }
     #[test]
-    fn recording_telemetry_keeps_filtered_altitude_optional_and_signed() {
-        for altitude in [None, Some(0.0), Some(-2.5)] {
-            let timing = TimingTelemetry {
-                ekf_altitude_msl_m: altitude,
-                ..Default::default()
-            };
-            let json: serde_json::Value =
-                serde_json::from_str(&telemetry_json(1, "AA==", &timing, None)).unwrap();
-            assert_eq!(
-                json["timing"]["ekf_altitude_msl_m"],
-                serde_json::json!(altitude)
-            );
+    fn diagnostics_counts_predictions_separately_from_imu_packets() {
+        let diagnostics = crate::diagnostics::DiagnosticsState::new();
+        for _ in 0..10 {
+            diagnostics.record_imu_packet();
         }
+        for _ in 0..4 {
+            diagnostics.record_ekf_prediction();
+        }
+        diagnostics.record_gps_fix();
+        diagnostics.update_rates(2000);
+
+        let json: serde_json::Value =
+            serde_json::from_str(&diagnostics_json(&diagnostics.snapshot())).unwrap();
+        let rates = &json["sensor_rates"];
+        assert_eq!(rates["ekf_prediction_hz"], 2.0);
+        assert!((rates["ekf_per_gps"].as_f64().unwrap() - 1.2).abs() < 0.000_001);
+
+        diagnostics.update_rates(4000);
+        assert_eq!(diagnostics.snapshot().sensor_rates.ekf_prediction_hz, 0.0);
     }
 
     #[test]
@@ -130,5 +139,21 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_str(&telemetry_json(1, "AA==", &status, None)).unwrap();
         assert_eq!(json["timing"]["imu_age_ms"], 321);
+    }
+
+    #[test]
+    fn speed_evidence_is_serialized_with_the_packet_and_keeps_missing_and_zero_distinct() {
+        let timing = TimingTelemetry {
+            gps_speed_mps: None,
+            ekf_speed_mps: Some(0.0),
+            display_speed_source: Some(0),
+            ..Default::default()
+        };
+        let json: serde_json::Value =
+            serde_json::from_str(&telemetry_json(1, "packet", &timing, None)).unwrap();
+        assert_eq!(json["data"], "packet");
+        assert!(json["timing"]["gps_speed_mps"].is_null());
+        assert_eq!(json["timing"]["ekf_speed_mps"], 0.0);
+        assert_eq!(json["timing"]["display_speed_source"], 0);
     }
 }

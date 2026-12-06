@@ -20,7 +20,7 @@ async function database(chunks=[],sessions=[1]){
 const chunk=(chunkIndex,data,sessionId=1)=>({sessionId,chunkIndex,data});
 function gps(i,sp=18+i*.08,extra={}){return {rowType:1,t:9999,gpsActive:1,gpsAccepted:1,sp,gpsCourse:1,gpsUtcUs:1000000+i*40000,gpsDate:211126,gpsFractionDigits:2,gpsBootId:7,gpsSeq:i+1,gpsMissing:0,gpsSynthetic:0,...extra}}
 for(const gpsOnly of [false,true])test('real export preserves mixed CSV bytes, zeros, blanks and numeric chunk order: '+gpsOnly,async()=>{
- const rows=[{t:0,sp:0,ax:null,gpsOk:0,gpsSynthetic:0},gps(0,0),{t:2,sp:NaN,ax:Infinity},{rowType:9,t:3,sp:12,gpsOk:undefined},gps(1,1,{gpsAccepted:undefined,gpsCourse:NaN})],pending=[{t:4,sp:0},gps(2,0)];
+ const rows=[{t:0,sp:0,ax:null,gpsOk:0,gpsSynthetic:0,gpsElevationM:-12.5},gps(0,0,{gpsElevationM:0}),{t:2,sp:NaN,ax:Infinity},{rowType:9,t:3,sp:12,gpsOk:undefined},gps(1,1,{gpsAccepted:undefined,gpsCourse:NaN})],pending=[{t:4,sp:0},gps(2,0)];
  const db=await database([chunk(10,rows.slice(3)),chunk(0,rows.slice(0,2)),chunk(2,rows.slice(2,3)),chunk(0,[{t:999}],2)],[1,2]);
  const {c,downloads,blobs}=context(db);c.sessionId=1;c.chunkBuffer=pending;
  const result=await c.exportSessionById(1,gpsOnly);
@@ -73,23 +73,60 @@ test('Runs preserves detector bytes across chunks, pending, mixed rows and quali
 test('Runs refuses no attempts and more than 1000 attempts without downloading',async()=>{
  for(const rows of [[gps(0)],Array.from({length:1001*220},(_,i)=>gps(i,18+(i%220)*.08))]){
   const chunks=Array.from({length:Math.ceil(rows.length/220)},(_,i)=>chunk(i,rows.slice(i*220,(i+1)*220))),db=await database(chunks),{c,downloads}=context(db);
-  assert.throws(()=>c.runsToCSV(rows),rows.length===1?/No rolling interval attempts/:/More than 1000 attempts/);
-  await assert.rejects(c.exportSessionById(1,true,true),rows.length===1?/No rolling interval attempts/:/More than 1000 attempts/);assert.equal(downloads.length,0);db.close();
+  assert.throws(()=>c.runsToCSV(rows),rows.length===1?/No performance attempts/:/More than 1000 attempts/);
+  await assert.rejects(c.exportSessionById(1,true,true),rows.length===1?/No performance attempts/:/More than 1000 attempts/);assert.equal(downloads.length,0);db.close();
  }
 });
-test('Session CSV keeps raw and EKF altitude separate and leaves missing estimates blank',async()=>{
- const fix=gps(0,18,{gpsElevationM:-3.25,gpsAltitudeFixUtcUs:1000000,gpsVerticalAccuracyM:1.5});
- const db=await database([chunk(0,[
-  {t:1,gpsOk:1,gpsBootId:7,gpsSeq:1,gpsUtcUs:1000000,ekfAltitudeMslM:-2.5},
-  {t:2,ekfAltitudeMslM:0},{t:3,gpsElevationM:42},{t:4,ekfAltitudeMslM:null}
- ]),chunk(1,[fix])]);
- const {c,blobs}=context(db);
+
+test('Session CSV fills late altitude evidence across chunks using the exact boot, sequence and UTC',async()=>{
+ const gpsFix=gps(0,20,{gpsAltitudeFixUtcUs:1000000,gpsElevationM:-2.5,gpsVerticalAccuracyM:1.25});
+ const sample={t:1,gpsOk:1,gpsBootId:7,gpsSeq:1,gpsUtcUs:1000000};
+ const stale={...sample,t:2,gpsUtcUs:1040000},reboot={...sample,t:3,gpsBootId:8};
+ const db=await database([chunk(0,[sample,stale,reboot])]),{c,blobs}=context(db);
+ c.sessionId=1;c.chunkBuffer=[gpsFix];
+ assert.equal((await c.exportSessionById(1)).sampleCount,4);
+ const [header,...rows]=(await blobs[0].text()).trim().split('\n');
+ const columns=header.split(','),fields=['gps_elevation_m','gps_altitude_fix_utc_us_of_day','gps_vertical_accuracy_m'];
+ assert.deepEqual(rows.map(row=>fields.map(field=>row.split(',')[columns.indexOf(field)])),[
+  ['-2.5','1000000','1.25'],['','',''],['','','']
+ ]);
+ db.close();
+});
+
+test('Session CSV keeps each recorded speed and selected source together',async()=>{
+ const rows=[
+  {t:1,deviceTimeMs:100,sp:36,gpsSpeedMps:9,ekfSpeedMps:10,displaySpeedSource:1},
+  {t:2,deviceTimeMs:133,sp:36,gpsSpeedMps:10,ekfSpeedMps:0.05,displaySpeedSource:2},
+  {t:3,deviceTimeMs:166,sp:0,gpsSpeedMps:0,ekfSpeedMps:0,displaySpeedSource:2},
+  {t:4,deviceTimeMs:199,sp:0,gpsSpeedMps:null,ekfSpeedMps:null,displaySpeedSource:0},
+  {t:5,deviceTimeMs:232,sp:9},
+  gps(0,9)
+ ];
+ const db=await database([chunk(0,rows)]),{c,blobs}=context(db);
  await c.exportSessionById(1);
- const [header,...rows]=(await blobs[0].text()).trimEnd().split('\n').map(line=>line.split(','));
- const raw=header.indexOf('gps_elevation_m'),filtered=header.indexOf('ekf_altitude_msl_m');
- assert.ok(raw>=0&&filtered>raw);
- assert.deepEqual(rows.map(row=>[row[raw],row[filtered]]),[['-3.25','-2.5'],['','0'],['42',''],['','']]);
+ const [header,...data]=(await blobs[0].text()).trimEnd().split('\n');
+ const columns=header.split(','),fields=['device_time_ms','speed','gps_speed_mps','ekf_speed_mps','display_speed_source'];
+ assert.deepEqual(data.map(line=>fields.map(field=>line.split(',')[columns.indexOf(field)])),[
+  ['100','36','9','10','ekf'],['133','36','10','0.05','gps'],['166','0','0','0','gps'],
+  ['199','0','','','unavailable'],['232','9','','','']
+ ]);
+ db.close();
+});
+
+test('GPS diagnostics survive ingest, durable chunks and Saved data CSV export',async()=>{
+ const db=await database(),{c,blobs}=context(db);
+ vm.runInContext(slice('function gpsRows(','// GPS log health core.'),c);
+ const event={seq:10,host_us:1000041,utc_us:1000000,date_ddmmyy:61226,fractional_digits:2,active:true,accepted:true,lat:0,lon:0,speed_mps:4,course_rad:0,
+  ekf:{predicted:[0,3],gps:[0,4],corrected:[0,3.1],gain:[.1,.1],update_us:1000512,outcome:1,yaw_rad:.12,bias:[-.002,.001],window:{packets:8,max_batch:2,predictions:7,integrated_s:.038,dv_e:0,dv_n:.023,bad_dt:0,no_evidence:0,no_heading:1}},
+  crossing:{from_seq:9,fraction:.75,speed_mps:3.9,timestamp_ms:990,line:2,outcome:0,flags:1,revision:3}};
+ const batch={version:1,simulated:false,boot_id:7,capacity:64,latest_seq:11,events:[event,{...event,seq:11,host_us:1040041,ekf:null,crossing:null}]};
+ const rows=c.gpsRows(batch,null,1234).rows;
+ await new Promise((resolve,reject)=>{const tx=db.transaction('chunks','readwrite');tx.objectStore('chunks').put(chunk(0,rows));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
  await c.exportSessionById(1,true);
- assert.ok(!(await blobs[1].text()).split('\n')[0].includes('ekf_altitude_msl_m'));
+ const [header,...lines]=(await blobs[0].text()).trimEnd().split('\n');
+ const column=(i,name)=>lines[i].split(',')[header.split(',').indexOf(name)];
+ for(const [name,value] of Object.entries({ekf_pred_north_mps:3,ekf_gps_north_mps:4,ekf_post_north_mps:3.1,ekf_gain_north:.1,imu_accel_packets:8,imu_integrated_s:.038,imu_dv_east_mps:0,imu_skip_heading:1,ekf_yaw_rad:.12,ekf_bias_east_mps2:-.002,crossing_from_seq:9,crossing_outcome:0,crossing_timestamp_ms:990,crossing_revision:3})){
+  assert.equal(column(0,name),String(value),name);assert.equal(column(1,name),'',name);
+ }
  db.close();
 });

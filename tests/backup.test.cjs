@@ -15,7 +15,7 @@ let serial=0;
 function database(tracks=false){return new Promise((resolve,reject)=>{const r=indexedDB.open('backup-test-'+(++serial));r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);r.onupgradeneeded=()=>{const d=r.result;if(tracks){d.createObjectStore('tracks',{keyPath:'id'});d.createObjectStore('reference_laps',{keyPath:'id'}).createIndex('trackId','trackId',{unique:true});d.createObjectStore('lap_history',{keyPath:'id'})}else{d.createObjectStore('sessions',{keyPath:'sessionId'});d.createObjectStore('chunks',{keyPath:['sessionId','chunkIndex']}).createIndex('sessionId','sessionId')}}})}
 function fixture(c){
  const track={id:'track-a',name:'Circuit <one>',type:'loop',startLine:{p1:[-12,0],p2:[12,0],direction:Math.PI/2},gpsOrigin:{lat:37,lon:-122},centerline:[{x:0,y:0},{x:20,y:40}],bestLapMs:60000,lapCount:1};
- const data={sessions:[{sessionId:100,startTime:100,status:'complete'}],chunks:[{sessionId:100,chunkIndex:0,data:[{t:101,sp:20,gpsOk:1},{t:201,sp:21,gpsOk:0,ax:null}]}],tracks:[track],references:[{id:'ref-a',trackId:'track-a',lapTimeMs:60000,totalDistance:100,sampleCount:3,samples:[0,0,50,30000,100,60000],sampleEncoding:'distance_metres_elapsed_ms_f32_pairs'}],history:[{id:'lap-a',trackId:'track-a',sessionId:'lap-session-a',sessionStart:100,timestamp:200,lapTimeMs:60000,lapNumber:1}]};
+ const data={sessions:[{sessionId:100,startTime:100,status:'complete'}],chunks:[{sessionId:100,chunkIndex:0,data:[{t:101,sp:20,gpsOk:1,gpsElevationM:-12.5},{t:201,sp:21,gpsOk:0,ax:null,gpsElevationM:0}]}],tracks:[track],references:[{id:'ref-a',trackId:'track-a',lapTimeMs:60000,totalDistance:100,sampleCount:3,samples:[0,0,50,30000,100,60000],sampleEncoding:'distance_metres_elapsed_ms_f32_pairs'}],history:[{id:'lap-a',trackId:'track-a',sessionId:'lap-session-a',sessionStart:100,timestamp:200,lapTimeMs:60000,lapNumber:1}]};
  return{format:'blackbox-backup',version:1,data,checksum:c.backupChecksum(data)};
 }
 test('full backup round trip preserves all sample values and reference/history links without overwriting originals',async()=>{
@@ -137,7 +137,7 @@ test('spatial reference geometry survives backup restore and malformed traces ar
 });
 test('GPS evidence survives backup and restore alongside ordinary samples',async()=>{
  const c=context();c.db=await database();c.trackDb=await database(true);const value=fixture(c);
- const gps={t:12,rowType:1,gpsBootId:7,gpsSeq:20,gpsHostUs:9000000,gpsUtcUs:43200000000,gpsDate:201126,gpsFractionDigits:2,gpsActive:0,gpsAccepted:0,lat:null,lon:null,sp:null,gpsCourse:null,gpsMissing:3,gpsBoundary:0,gpsSynthetic:0};
+ const gps={t:12,rowType:1,gpsBootId:7,gpsSeq:20,gpsHostUs:9000000,gpsUtcUs:43200000000,gpsDate:201126,gpsFractionDigits:2,gpsActive:1,gpsAccepted:1,lat:37,lon:-122,sp:10,gpsCourse:1,gpsMissing:3,gpsBoundary:0,gpsSynthetic:0,gpsElevationM:-12.5,gpsAltitudeFixUtcUs:43200000000,gpsVerticalAccuracyM:1.25};
  value.data.chunks[0].data.push(gps);value.checksum=c.backupChecksum(value.data);c.validateBackup(value);
  const plan=c.makeRestorePlan(value,[],'gps-copy',1000);await c.executeRestore(plan,c.db,c.trackDb);
  const data=await c.readBackupStores(c.db,['sessions','chunks']);assert.deepEqual(data.chunks[0].data.at(-1),gps);
@@ -174,14 +174,20 @@ test('capture completion during backup reads keeps the completed envelope instea
 test('production missing GPS metadata remains portable from committed rows and recovery tails',async()=>{
  for(const committed of [false,true]){
   const c=context();c.db=await database();c.trackDb=await database(true);c.rec=true;c.sessionId=100;c.sessionStart=100;c.lastSaveTime=Date.now();c.now=Date.now();c.MAX_PENDING_SAMPLES=6000;c.CHUNK_INTERVAL=5000;c.recordingSaveDue=()=>false;c.d={getUint32:()=>123};c.timing={gps_event:null,gps_boot_id:1};c.fusion={};
+  if(committed)Object.assign(c.timing,{gps_speed_mps:null,ekf_speed_mps:0,display_speed_source:0});
   for(const key of ['lapTimeMs','lapCnt','lapFlags','sp','ax','ay','wz','mo','latg','lng','lat','lon','gpsOk','ekfX','ekfY','ekfYaw','gpsCourse'])c[key]=0;
-  vm.runInContext(slice('    // Recording\n    if(rec){','\n}\n\n// Read the complete bounded body'),c);c.rec=false;
+  vm.runInContext(slice('function gpsAltitudeFields(', '// GPS log health core.')+slice('    // Recording\n    if(rec){','\n}\n\n// Read the complete bounded body'),c);c.rec=false;
   const original=c.chunkBuffer[0];assert.equal(Object.hasOwn(original,'gpsSeq'),true);assert.equal(original.gpsSeq,undefined);
   await c.addBackupStores(c.db,{sessions:[{sessionId:100,startTime:100,status:'complete'}],...(committed?{chunks:[{sessionId:100,chunkIndex:0,data:c.chunkBuffer}]}:{})});
   if(committed)c.chunkBuffer=[];
   const value=await c.createBackup();assert.equal(value.data.chunks[0].data[0].gpsSeq,null);assert.equal(value.data.chunks[0].data[0].sp,0);assert.equal(original.gpsSeq,undefined);
   const portable=JSON.parse(JSON.stringify(value));c.validateBackup(portable);const plan=c.makeRestorePlan(portable,portable.data.sessions,'optional-fields',1000);await c.executeRestore(plan,c.db,c.trackDb);c.chunkBuffer=[];c.sessionId=null;
-  assert.equal((await c.createBackup()).data.sessions.length,2);
+  const restored=await c.createBackup();assert.equal(restored.data.sessions.length,2);
+  for(const {data:[row]} of restored.data.chunks){
+   assert.equal(row.gpsSpeedMps,null);
+   assert.equal(row.ekfSpeedMps,committed?0:null);
+   assert.equal(row.displaySpeedSource,committed?0:null);
+  }
  }
 });
 test('maximum length track names stay backup-valid through repeated restored copies',async()=>{
