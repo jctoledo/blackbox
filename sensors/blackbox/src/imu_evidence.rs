@@ -24,6 +24,8 @@ pub fn angular_rates(data: &ImuData, now_ms: u32, gyro_angle_us: [u64; 2]) -> Op
 #[derive(Clone, Copy, Debug)]
 pub struct MotionEvidence {
     pub rates: AngularRates,
+    /// Parser-calibrated acceleration supplied to gravity removal, still including gravity.
+    pub calibrated_body: [f32; 3],
     /// Linear acceleration in sensor body axes, with predicted gravity removed.
     pub linear_body: [f32; 3],
     pub age_ms: u32,
@@ -56,6 +58,7 @@ pub fn motion_evidence(
     let (x, y, z) = remove_gravity(ax, ay, az, data.roll, data.pitch);
     Some(MotionEvidence {
         rates,
+        calibrated_body: [ax, ay, az],
         linear_body: [x, y, z],
         age_ms,
     })

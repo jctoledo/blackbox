@@ -63,10 +63,12 @@ fn diagonal_prediction_propagates_velocity_and_bias_variance_with_correct_units(
     ekf.p = [1.0, 2.0, 0.1, 4.0, 9.0, 0.2, 0.3];
     ekf.predict(0.0, 0.0, 0.0, 0.5);
     // Independent analytic F P F^T diagonal for x += vx*dt - bax*dt²/2.
-    assert!((ekf.p[0] - (1.0 + 4.0 * 0.25 + 0.25 * 0.6 * 0.0625)).abs() < 1e-6);
-    assert!((ekf.p[1] - (2.0 + 9.0 * 0.25 + 0.25 * 0.7 * 0.0625)).abs() < 1e-6);
-    assert!((ekf.p[3] - 4.15).abs() < 1e-6);
-    assert!((ekf.p[4] - 9.175).abs() < 1e-6);
+    let model_pos = 0.05 * 0.5_f32.powi(3) / 3.0;
+    let model_vel = 0.05 * 0.5;
+    assert!((ekf.p[0] - (model_pos + 1.0 + 4.0 * 0.25 + 0.25 * 0.6 * 0.0625)).abs() < 1e-6);
+    assert!((ekf.p[1] - (model_pos + 2.0 + 9.0 * 0.25 + 0.25 * 0.7 * 0.0625)).abs() < 1e-6);
+    assert!((ekf.p[3] - (4.15 + model_vel)).abs() < 1e-6);
+    assert!((ekf.p[4] - (9.175 + model_vel)).abs() < 1e-6);
 }
 
 #[test]

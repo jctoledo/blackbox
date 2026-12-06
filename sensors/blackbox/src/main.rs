@@ -564,6 +564,7 @@ fn main() {
 
     // Main loop timing
     let mut last_telemetry_ms = 0u32;
+    let mut last_gps_rate_ms = 0u32;
     let mut last_heap_check_ms = 0u32;
     let mut last_mqtt_diag_ms = 0u32;
     let mut last_connectivity_check_ms = 0u32;
@@ -853,6 +854,32 @@ fn main() {
                         sensors.imu_parser.data().pitch,
                         estimator.ekf.yaw(),
                     );
+                    // Copy the actual input and intermediate values before prediction and
+                    // the subsequent magnetic yaw update. No second rotation or UART read.
+                    let imu = sensors.imu_parser.data();
+                    let (bx, by) = estimator.ekf.biases();
+                    let yaw = estimator.ekf.yaw();
+                    let (pc, rc) = sensor_fusion.get_orientation_correction();
+                    let mount = mount_calibrator.status.saved;
+                    prediction_window.stages = Some(gps_log::ImuStages {
+                        host_us: imu_at_us,
+                        attitude_us: sensors.attitude_received_us(),
+                        dt_s: dt,
+                        raw: [imu.ax, imu.ay, imu.az],
+                        calibrated: evidence.calibrated_body,
+                        linear: evidence.linear_body,
+                        en: [ax_e, ay_e],
+                        bias: [bx, by],
+                        roll_deg: imu.roll,
+                        pitch_deg: imu.pitch,
+                        yaw_rad: yaw,
+                        mount_rad: mount.is_calibrated.then_some(mount.yaw_offset),
+                        aligned_course_rad: sensor_fusion.is_heading_aligned().then(|| {
+                            sensor_fusion.heading_aligner.get_aligned_heading(yaw)
+                        }),
+                        tilt_correction_deg: [pc, rc],
+                    });
+                    prediction_window.horizontal_energy += (ax_e * ax_e + ay_e * ay_e) * dt;
                     let before = estimator.ekf.velocity();
                     estimator.predict(ax_e, ay_e, heading_rate, dt);
                     let after = estimator.ekf.velocity();
@@ -1027,7 +1054,8 @@ fn main() {
         }
 
         // Update GPS rate estimate periodically (every second)
-        if now_ms % 1000 < 50 {
+        if now_ms.wrapping_sub(last_gps_rate_ms) >= 1000 {
+            last_gps_rate_ms = now_ms;
             let fix_count = diagnostics.gps_fix_count();
             sensor_fusion.update_gps_rate(fix_count, now_ms as f32 / 1000.0);
         }

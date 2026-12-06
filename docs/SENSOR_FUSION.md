@@ -102,3 +102,11 @@ M9N builds target 25 Hz GPS, 6M builds 5 Hz. WT901 output can be configured up t
 Synthetic regressions cover gravity/rotation conventions, earth-frame integration, covariance propagation, invalid measurements, residual correction convergence, crossing interpolation and outages. They prove those software behaviors, not driving accuracy. For an M9N drive, record actual rates, antenna placement, orientation, firmware commit, gaps and an independent crossing reference. See [the hardware checklist](HARDWARE_VALIDATION.md) and [timing guide](LAP_TIMER.md).
 
 Before adjusting Q/R, establish mounting signs, timestamp cadence, receiver validity and whether the fault is in the estimator, display fusion or raw-GPS timing path. Changing Q does not directly smooth the separate mode/display filters.
+
+### December 6 drive replay
+
+The GPS velocity correction used a median gain of 0.029 on this altitude-beta drive. The inertial prediction used raw AHRS tilt and EKF yaw. The separate vehicle-force pipeline uses learned tilt corrections, mounting orientation and a GPS-referenced heading. A replay that rotated the recorded net velocity increments using the previous available dashboard heading increased moving speed RMSE from 4.35 to 5.19 km/h. This experiment cannot reconstruct the raw IMU samples or establish the correct mounting angle.
+
+The updated covariance model adds 0.05 (m/s)² of per-axis velocity variance per integrated second for unmodeled acceleration. This value is a tuning choice. It is separate from per-sample acceleration variance and is included in new recording metadata as `q_velocity_model`. The speed display, stationary detector and IMU rotation are unchanged. Higher GPS gain also gives noisy velocity fixes more influence.
+
+Run `python3 scripts/replay_velocity_diagnostics.py GPS.csv SESSION.csv` on the paired December 6 beta exports. The comparison holds the recorded inertial increments, GPS vectors, update decisions and ZUPTs fixed. It reconstructs each nominal prior variance from the recorded gain and the beta's 0.2 (m/s)² measurement variance. It then propagates the extra variance and a separate velocity estimate. Centered GPS differences label acceleration and braking **only for scoring**. This is a same-drive GPS agreement test. It does not validate physical speed or model the effect of the new browser poll timing.

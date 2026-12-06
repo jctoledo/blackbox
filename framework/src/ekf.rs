@@ -32,6 +32,8 @@ const CHI2_GATE_YAW: f32 = 12.0; // ~3.5 sigma - account for magnetic interferen
 pub struct EkfConfig {
     // Process noise parameters
     pub q_acc: f32,  // (m/s²)² - Acceleration process noise
+    /// Per-axis velocity model-error variance growth, (m/s)² per second.
+    pub q_velocity_model: f32,
     pub q_gyro: f32, // (rad/s)² - Gyro process noise
     pub q_bias: f32, // (m/s²)²/s - Bias variance growth rate
 
@@ -45,6 +47,7 @@ impl Default for EkfConfig {
     fn default() -> Self {
         Self {
             q_acc: 0.40,
+            q_velocity_model: 0.05,
             q_gyro: 0.005,
             q_bias: 1e-3,
             r_pos: 20.0,
@@ -446,11 +449,15 @@ impl Ekf {
         // q_acc is per-step acceleration variance; position scales with dt^4.
         let dt2 = dt * dt;
         let dt4 = dt2 * dt2;
-        self.p[0] += self.p[3] * dt2 + 0.25 * (self.p[5] + self.config.q_acc) * dt4;
-        self.p[1] += self.p[4] * dt2 + 0.25 * (self.p[6] + self.config.q_acc) * dt4;
+        // Sample noise and persistent model errors (e.g. tilt) have different
+        // time dependence. Faster polling must not eliminate model uncertainty.
+        let model_v = self.config.q_velocity_model * dt;
+        let model_pos = model_v * dt2 / 3.0;
+        self.p[0] += model_pos + self.p[3] * dt2 + 0.25 * (self.p[5] + self.config.q_acc) * dt4;
+        self.p[1] += model_pos + self.p[4] * dt2 + 0.25 * (self.p[6] + self.config.q_acc) * dt4;
         self.p[2] += self.config.q_gyro * dt2;
-        self.p[3] += (self.p[5] + self.config.q_acc) * dt2;
-        self.p[4] += (self.p[6] + self.config.q_acc) * dt2;
+        self.p[3] += model_v + (self.p[5] + self.config.q_acc) * dt2;
+        self.p[4] += model_v + (self.p[6] + self.config.q_acc) * dt2;
         self.p[5] += self.config.q_bias * dt;
         self.p[6] += self.config.q_bias * dt;
     }
@@ -705,6 +712,22 @@ fn wrap_angle(angle: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn velocity_model_uncertainty_depends_on_elapsed_time() {
+        for steps in [25, 200] {
+            let mut f = Ekf::new();
+            f.config.q_acc = 0.0;
+            f.config.q_bias = 0.0;
+            f.p = [0.0; 7];
+            for _ in 0..steps {
+                f.predict(0.0, 0.0, 0.0, 1.0 / steps as f32);
+            }
+            assert!((f.p[3] - f.config.q_velocity_model).abs() < 1e-5);
+            assert_eq!(f.p[3], f.p[4]);
+            assert_eq!(f.velocity(), (0.0, 0.0));
+        }
+    }
 
     #[test]
     fn altitude_uses_measurement_accuracy_and_leaves_the_planar_state_alone() {

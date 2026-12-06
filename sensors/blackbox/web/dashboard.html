@@ -1278,6 +1278,9 @@ function projectRecordingSnapshot(value){
     if(mount!==null&&(!object(mount)||typeof mount.is_calibrated!=='boolean'||!Number.isFinite(mount.yaw_offset_rad)||Math.abs(mount.yaw_offset_rad)>3.4028234663852886e38))fail();
     const settings={};
     if(value.ekf!=null){
+        if(Object.hasOwn(value.ekf,'q_velocity_model')){
+            const q=value.ekf.q_velocity_model;if(!Number.isFinite(q)||q<0)fail();settings.q_velocity_model=q;
+        }
         for(const key of ['q_acc','q_gyro','q_bias','r_pos','r_vel','r_yaw']){
             if(!Number.isFinite(value.ekf[key])||value.ekf[key]<0)fail();
             settings[key]=value.ekf[key];
@@ -1443,6 +1446,7 @@ function gpsRows(batch,cursor,receivedAt){
         rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),...gpsDiagnosticFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
         next={boot:batch.boot_id,seq:e.seq};
     }
+    if(rows.length&&integer(batch.snapshot_us))rows[rows.length-1].gps_snapshot_us=batch.snapshot_us;
     return{rows,cursor:next};
 }
 function gpsDiagnosticFields(event){
@@ -1457,6 +1461,9 @@ function gpsDiagnosticFields(event){
         }
         put('ekf_yaw_rad',ekf.yaw_rad);put('ekf_update_us',ekf.update_us);put('ekf_outcome',ekf.outcome);
         for(const [key,column] of Object.entries(predictionColumns()))put(column,ekf.window?.[key]);
+        put('imu_horizontal_energy_m2_s3',ekf.window?.horizontal_energy);
+        const stages=ekf.window?.stages;
+        if(stages)for(const [key,index,column] of imuStageSchema())put(column,index===null?stages[key]:stages[key]?.[index]);
     }
     if(event.crossing)for(const key of crossingColumns())put('crossing_'+key,event.crossing[key]);
     return fields;
@@ -1508,11 +1515,28 @@ async function collectGpsLog(){
 }
 function gpsSamplesToCSV(samples,includeHeader=true){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM'];
-    const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k)];
+    const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k),'gps_snapshot_us',...imuStageSchema().map(x=>x[2]),'imu_horizontal_energy_m2_s3'];
     keys.push(...diagnosticKeys);
     return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
 }
 
+function imuStageSchema(){
+    if(!imuStageSchema.columns){
+        const columns=[];
+        for(const [key,prefix,axes] of [
+            ['raw','raw_body',['x','y','z']],['calibrated','cal_body',['x','y','z']],
+            ['linear','linear_body',['x','y','z']],['en','rotated',['east','north']],
+            ['bias','ekf_bias',['east','north']]]){
+            axes.forEach((axis,i)=>columns.push([key,i,'imu_sample_'+prefix+'_'+axis+'_mps2']));
+        }
+        for(const key of ['host_us','attitude_us','dt_s','roll_deg','pitch_deg','yaw_rad','mount_rad','aligned_course_rad']){
+            columns.push([key,null,'imu_sample_'+key]);
+        }
+        for(const [i,axis] of ['pitch','roll'].entries())columns.push(['tilt_correction_deg',i,'imu_sample_fusion_'+axis+'_correction_deg']);
+        imuStageSchema.columns=columns;
+    }
+    return imuStageSchema.columns;
+}
 function predictionColumns(){
     return {packets:'imu_accel_packets',max_batch:'imu_max_batch',predictions:'imu_predictions',integrated_s:'imu_integrated_s',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
 }
@@ -4659,7 +4683,8 @@ setInterval(()=>{
 },1000);
 
 setInterval(updateDiag,1000);
-setInterval(()=>{if(rec)collectGpsLog()},1000);
+// Offset recording reads from the diagnostics poll; timestamps remain receiver-owned.
+setTimeout(()=>{if(rec)collectGpsLog();setInterval(()=>{if(rec)collectGpsLog()},1000)},500);
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){checkpointDrive();if(recordingContext)saveChunk().catch(console.error)}});
 window.addEventListener('pagehide',()=>{checkpointDrive();if(recordingContext||chunkBuffer.length)saveChunk().catch(console.error)});

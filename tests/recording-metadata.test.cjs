@@ -36,5 +36,7 @@ test('recorded estimator settings survive projection without inventing legacy va
  s.ekf={q_acc:.4,q_gyro:.005,q_bias:.001,r_pos:20,r_vel:.2,r_yaw:.1,unknown:1};
  const projected=c.projectRecordingSnapshot(s).ekf;
  assert.equal(projected.r_vel,.2);assert.equal(projected.unknown,undefined);
+ assert.equal(projected.q_velocity_model,undefined);
+ s.ekf.q_velocity_model=.05;assert.equal(c.projectRecordingSnapshot(s).ekf.q_velocity_model,.05);
  s.ekf.q_acc=NaN;assert.throws(()=>c.projectRecordingSnapshot(s),/Invalid recording metadata/);
 });

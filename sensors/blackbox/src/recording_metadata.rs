@@ -35,6 +35,7 @@ impl RecordingMetadata {
 #[derive(Clone, Debug, Serialize)]
 struct EkfSettings {
     q_acc: f32,
+    q_velocity_model: f32,
     q_gyro: f32,
     q_bias: f32,
     r_pos: f32,
@@ -45,6 +46,7 @@ impl RecordingMetadata {
     pub fn set_ekf(&mut self, c: &sensor_fusion::ekf::EkfConfig) {
         self.ekf = Some(EkfSettings {
             q_acc: c.q_acc,
+            q_velocity_model: c.q_velocity_model,
             q_gyro: c.q_gyro,
             q_bias: c.q_bias,
             r_pos: c.r_pos,

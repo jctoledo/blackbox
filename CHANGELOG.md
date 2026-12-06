@@ -5,6 +5,12 @@ All notable changes to Blackbox will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4-beta.drive.2] - 2026-12-06
+
+- The velocity filter responds faster to GPS speed changes during acceleration and braking. The change reduced lag in a replay of one drive. On-device accuracy still needs a drive test.
+- GPS CSV now includes raw, calibrated, gravity-corrected and rotated IMU acceleration, along with attitude, sample timing and learned bias. Enable recording diagnostics and save both CSVs after driving.
+- Browser diagnostic polling runs independently of telemetry polling. GPS snapshot timestamps help investigate periodic recording gaps.
+
 ## [0.0.4-beta.drive.1] - 2026-12-06
 
 - Browser recordings include per-fix EKF velocity diagnostics and lap crossing decisions in GPS CSV. Filtered altitude remains available in Session CSV.

@@ -85,6 +85,10 @@ impl SensorManager {
         )
     }
 
+    pub fn attitude_received_us(&self) -> u64 {
+        self.last_angle_us
+    }
+
     pub fn motion_evidence(&self, now_ms: u32) -> Option<crate::imu_evidence::MotionEvidence> {
         crate::imu_evidence::motion_evidence(
             self.imu_parser.data(),

@@ -3,12 +3,34 @@ use std::collections::VecDeque;
 use ublox_gps::{AltitudeFix, GpsFix, RmcTiming};
 pub const GPS_LOG_CAPACITY: usize = 64;
 const ALTITUDE_GRACE_US: u64 = 250_000;
+/// Inputs and intermediates of the last successful EKF prediction in the window.
+#[derive(Clone, Copy, Debug, Default, serde::Serialize)]
+pub struct ImuStages {
+    pub host_us: u64,
+    pub attitude_us: u64,
+    pub dt_s: f32,
+    pub raw: [f32; 3],
+    pub calibrated: [f32; 3],
+    pub linear: [f32; 3],
+    pub en: [f32; 2],
+    pub bias: [f32; 2],
+    pub roll_deg: f32,
+    pub pitch_deg: f32,
+    pub yaw_rad: f32,
+    pub mount_rad: Option<f32>,
+    pub aligned_course_rad: Option<f32>,
+    pub tilt_correction_deg: [f32; 2], // pitch, roll used by the separate vehicle-force path
+}
 #[derive(Clone, Copy, Debug, Default, serde::Serialize)]
 pub struct PredictionWindow {
     pub packets: u32,
     pub max_batch: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stages: Option<ImuStages>,
     pub predictions: u32,
     pub integrated_s: f32,
+    /// Sum of squared horizontal acceleration (before EKF bias) times prediction dt.
+    pub horizontal_energy: f32,
     pub dv_e: f32,
     pub dv_n: f32,
     pub bad_dt: u32,
@@ -67,14 +89,15 @@ pub struct GpsLogSnapshot {
     pub boot_id: u32,
     pub capacity: usize,
     pub latest_seq: u64,
+    pub snapshot_us: u64,
     pub events: Vec<GpsEvent>,
 }
 impl GpsLogSnapshot {
     /// Bound temporary HTTP memory even when a fresh client requests the whole ring.
     pub fn write_chunks<E>(&self, mut write: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
         let mut bytes=format!(
-            "{{\"version\":{},\"simulated\":{},\"boot_id\":{},\"capacity\":{},\"latest_seq\":{},\"events\":[",
-            self.version,self.simulated,self.boot_id,self.capacity,self.latest_seq
+            "{{\"version\":{},\"simulated\":{},\"boot_id\":{},\"capacity\":{},\"latest_seq\":{},\"snapshot_us\":{},\"events\":[",
+            self.version,self.simulated,self.boot_id,self.capacity,self.latest_seq,self.snapshot_us
         ).into_bytes();
         for (i, event) in self.events.iter().enumerate() {
             if i != 0 {
@@ -209,6 +232,7 @@ impl GpsLog {
             boot_id: self.boot_id,
             capacity: GPS_LOG_CAPACITY,
             latest_seq: self.published_seq,
+            snapshot_us: now_us,
             events: self
                 .events
                 .iter()
@@ -264,6 +288,22 @@ mod tests {
                 update_us: 1_000_490 + i * 40000,
                 window: PredictionWindow {
                     predictions: 8,
+                    stages: Some(ImuStages {
+                        host_us: 1_000_200 + i * 40_000,
+                        attitude_us: 998_000 + i * 40_000,
+                        dt_s: 0.005,
+                        raw: [-1.02, 0.04, 9.75],
+                        calibrated: [-1.04, 0.04, 9.7],
+                        linear: [-0.03, 0.04, -0.05],
+                        en: [-0.031, 0.036],
+                        bias: [0.01, -0.02],
+                        yaw_rad: 0.42,
+                        pitch_deg: 6.0,
+                        roll_deg: -2.3,
+                        aligned_course_rad: Some(1.14),
+                        mount_rad: None,
+                        tilt_correction_deg: [3.1, -0.2],
+                    }),
                     packets: 8,
                     max_batch: 1,
                     integrated_s: 0.04,
@@ -309,10 +349,20 @@ mod tests {
             wire.len(),
             std::mem::size_of::<GpsEvent>()
         );
+        let mut earlier = log.snapshot_since(u64::MAX, None, true);
+        for event in &mut earlier.events {
+            if let Some(update) = &mut event.ekf {
+                update.window.stages = None;
+            }
+        }
+        println!("25 fixes: {} extra bytes for sample stages", wire.len() - serde_json::to_vec(&earlier).unwrap().len());
         let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true);
         assert_eq!(tail.events.len(), 1);
         assert_eq!(tail.events[0].crossing.unwrap().from_seq, last - 1);
-        assert_eq!(tail.events[0].ekf.unwrap().window.predictions, 8);
+        let window = tail.events[0].ekf.unwrap().window;
+        assert_eq!(window.predictions, 8);
+        assert_eq!(window.stages.unwrap().host_us, 1_960_200);
+        assert_eq!(window.stages.unwrap().linear, [-0.03, 0.04, -0.05]);
         assert!(plain
             .events
             .iter()

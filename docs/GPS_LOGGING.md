@@ -114,3 +114,22 @@ Each processed velocity update attaches to its receiver row (`boot_id`, `rmc_seq
 - `ekf_yaw_rad` is internal mathematical yaw before correction. `ekf_bias_*_mps2` is the east/north learned accelerometer bias at that point. `imu_dv_*_mps` is the accumulated velocity change from prediction since the preceding recorded update. The first window starts at initialization.
 - `imu_accel_packets`, `imu_max_batch`, `imu_predictions` and `imu_integrated_s` distinguish packet supply from actual integration. Skip counts are per nonempty poll. `imu_skip_dt` means the batch had no usable time interval, `imu_skip_evidence` includes incomplete/stale motion data or warmup, and `imu_skip_heading` means no usable heading rate. Multiple packets grouped into one valid prediction count toward batch size.
 - A crossing attaches to its **ending** receiver row. `crossing_from_seq` identifies the previous fix, `crossing_fraction` spans 0–1 along their segment, and the speed and rounded device time are interpolated at the line. Line codes are 1 loop, 2 stage start, and 3 stage finish. Outcome codes are 0 accepted, 1 below speed threshold, 2 wrong direction, 3 debounce, and 4 lap too short. The flag bits and timing configuration revision are also exported. Invalid or discontinuous GPS segments have no geometric crossing candidate.
+
+The last new GPS row of each browser batch can carry `gps_snapshot_us`, the device uptime when the HTTP task took the snapshot. It shares the clock used by `host_parse_us`. Compare it with the parse timestamps around subsequent receiver gaps. An empty field means there is no snapshot marker on that row. A marker identifies the start of snapshotting, without measuring how long serialization, transmission or sensor scheduling took.
+
+### Following forward acceleration through the IMU
+
+Each GPS diagnostic row keeps the last IMU sample used for prediction in its window. The sample columns are blank if the window contains no prediction. The raw values are decoded WT901 acceleration in m/s². They include gravity. All body axes refer to the device as mounted.
+
+| GPS CSV fields | Meaning |
+| --- | --- |
+| `imu_sample_raw_body_{x,y,z}_mps2` | Sensor acceleration before the firmware subtracts calibration offsets |
+| `imu_sample_cal_body_{x,y,z}_mps2` | Acceleration after calibration, including gravity |
+| `imu_sample_linear_body_{x,y,z}_mps2` | Same sample after subtracting gravity using the reported roll and pitch |
+| `imu_sample_rotated_{east,north}_mps2` | Horizontal acceleration passed into EKF prediction |
+| `imu_sample_ekf_bias_{east,north}_mps2` | Learned bias the EKF subtracts from that prediction |
+| `imu_sample_host_us`, `imu_sample_attitude_us`, `imu_sample_dt_s` | Device poll time, most recent attitude receive time, and prediction interval |
+| `imu_sample_roll_deg`, `imu_sample_pitch_deg`, `imu_sample_yaw_rad` | Attitude used in the rotation, with yaw measured from east toward north |
+| `imu_sample_mount_rad`, `imu_sample_aligned_course_rad`, `imu_sample_fusion_{pitch,roll}_correction_deg` | Mounting and alignment context for comparison with the separate vehicle acceleration signal |
+
+For a straight acceleration or braking interval, compare raw, calibrated and linear body axes first. Then project the rotated vector onto the receiver direction of travel and compare with GPS speed change over several fixes. The sample represents one prediction. For the full window, use `sqrt(imu_horizontal_energy_m2_s3 / imu_integrated_s)` when integrated time is positive. This is the RMS horizontal acceleration before learned bias subtraction. A large RMS alongside a small mean vector points to variation or cancellation between predictions.
