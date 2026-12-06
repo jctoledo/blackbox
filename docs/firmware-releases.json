@@ -1,5 +1,4 @@
 {
-  "stable": "latest",
-  "preview": "v0.0.4-rc.24",
-  "test_preview": "v0.0.4-beta.ekf-altitude.2"
+  "stable": "v0.0.3",
+  "test_preview": "v0.0.4-beta.drive.1"
 }
