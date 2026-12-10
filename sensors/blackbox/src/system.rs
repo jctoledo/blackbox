@@ -11,6 +11,7 @@ use sensor_fusion::velocity::{select_best_velocity_with_source, VelocitySource};
 
 use crate::{
     binary_telemetry,
+    diagnostics::FusionDiagnostics,
     gps::NmeaParser,
     gps_ingest::GpsAltitude,
     gps_timing::GpsTimingQueue,
@@ -58,7 +59,7 @@ impl SensorManager {
             gps_parser: NmeaParser::with_warmup_fixes(warmup_fixes),
             imu_uart,
             gps_uart,
-            last_imu_us: unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 },
+            last_imu_us: 0,
             last_gyro_us: 0,
             last_angle_us: 0,
             last_poll_us: None,
@@ -192,14 +193,12 @@ impl SensorManager {
     /// At 115200 baud / 200 Hz, IMU sends ~6600 bytes/sec.
     /// Reading multiple bytes per call keeps up with the data rate.
     ///
-    /// Returns Option<(dt, timestamp_us)>
-    /// - dt: time since last valid Accel packet
-    /// - timestamp_us: current timestamp
+    /// Returns one receive interval per nonempty accelerometer drain.
     pub fn poll_imu(
         &mut self,
         window: &mut crate::gps_log::PredictionWindow,
         diagnostics: &crate::diagnostics::DiagnosticsState,
-    ) -> Option<(f32, u64)> {
+    ) -> Option<crate::imu_evidence::AccelInterval> {
         let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
         if let Some(previous) = self.last_poll_us.replace(now_us) {
             window.max_poll_gap_us = window
@@ -207,7 +206,6 @@ impl SensorManager {
                 .max(u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX));
         }
         let mut buf = [0u8; 64];
-        let mut result: Option<(f32, u64)> = None;
         let mut accel_count: u32 = 0;
 
         // Read all available bytes to prevent buffer overflow
@@ -227,17 +225,15 @@ impl SensorManager {
                     }
                     if packet_type == PacketType::Accel {
                         accel_count += 1;
-                        let dt = (now_us - self.last_imu_us) as f32 * 1e-6;
-                        self.last_imu_us = now_us;
-
-                        // Validate dt range (0.5ms to 50ms)
-                        if dt > 5e-4 && dt < 0.05 {
-                            result = Some((dt, now_us));
-                        }
                     }
                 }
             }
         }
+
+        let interval = (accel_count > 0).then(|| crate::imu_evidence::AccelInterval {
+            previous_us: std::mem::replace(&mut self.last_imu_us, now_us),
+            at_us: now_us,
+        });
 
         // Neither GPS nor IMU gaps may reuse earlier parked fixes on recovery.
         // poll_imu runs even when no packets arrived, so stale gaps clear the count.
@@ -247,14 +243,14 @@ impl SensorManager {
         }
 
         // Return result with packet count if we processed any Accel packets
-        if accel_count > 0 {
+        if let Some(interval) = interval {
             window.packets = window.packets.saturating_add(accel_count);
             window.max_batch = window.max_batch.max(accel_count);
-            if result.is_none() {
+            if interval.measured_dt().is_none() {
                 window.bad_dt = window.bad_dt.saturating_add(1);
             }
             diagnostics.record_imu_packets(accel_count);
-            result
+            Some(interval)
         } else {
             None
         }
@@ -295,6 +291,7 @@ impl SensorManager {
                             self.record_gps_fix((host_us / 1000) as u32);
                         } else {
                             // Invalid and recovered fixes can share one UART batch.
+                            ekf.interrupt_position_recovery();
                             self.stationary.invalidate();
                         }
                     } else if let Some(altitude) = self
@@ -385,11 +382,6 @@ impl StateEstimator {
         self.ekf.predict(ax_earth, ay_earth, wz, dt);
     }
 
-    /// Update EKF with GPS position
-    pub fn update_position(&mut self, x: f32, y: f32) {
-        self.ekf.update_position(x, y);
-    }
-
     /// Update EKF with GPS velocity
     pub fn update_velocity(&mut self, vx: f32, vy: f32) -> Option<(f32, f32)> {
         self.ekf.update_velocity_with_gain(vx, vy)
@@ -476,10 +468,11 @@ impl TelemetryPublisher {
         estimator: &StateEstimator,
         sensor_fusion: &crate::fusion::SensorFusion,
         now_us: u64,
-        velocity: DisplayVelocity,
         lap_timer_data: Option<(&sensor_fusion::LapTimer, u8, u32)>,
+        fusion_diagnostics: FusionDiagnostics,
     ) -> Result<(), SystemError> {
         let now_ms = (now_us / 1000) as u32;
+        let velocity = sensors.display_velocity(&estimator.ekf, now_ms);
         // Get accelerations for display
         // lon: GPS-derived when fresh (no vibration), otherwise blended with heavy
         // smoothing lat: centripetal (speed × yaw_rate) - instant, doesn't
@@ -583,7 +576,7 @@ impl TelemetryPublisher {
                 ekf_speed_mps: velocity.ekf_speed_mps,
                 display_speed_source: Some(velocity.source as u8),
             };
-            http_state.update_telemetry(bytes, status);
+            http_state.update_telemetry(bytes, status, fusion_diagnostics);
             sent = true;
         }
 

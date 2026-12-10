@@ -5,6 +5,32 @@ use wt901::ImuData;
 
 pub const MAX_IMU_AGE_MS: u32 = 200;
 
+/// Interval between nonempty accelerometer drains on the monotonic receive clock.
+#[derive(Clone, Copy)]
+pub struct AccelInterval {
+    pub previous_us: u64,
+    pub at_us: u64,
+}
+
+impl AccelInterval {
+    pub fn measured_dt(self) -> Option<f32> {
+        let us = self.at_us.checked_sub(self.previous_us)?;
+        (self.previous_us != 0 && (501..50_000).contains(&us)).then_some(us as f32 * 1e-6)
+    }
+
+    /// Coast only inside the existing 200 ms evidence horizon. Successive skips
+    /// do not renew it. A position correction already covers time up to its epoch.
+    pub fn coast_dt(self, measured_us: Option<u64>, position_us: Option<u64>) -> Option<f32> {
+        let anchor = measured_us.max(position_us)?;
+        let start = self.previous_us.max(position_us.unwrap_or(0));
+        let us = self.at_us.checked_sub(start)?;
+        (self.previous_us != 0
+            && us > 0
+            && self.at_us.checked_sub(anchor)? <= u64::from(MAX_IMU_AGE_MS) * 1000)
+            .then_some(us as f32 * 1e-6)
+    }
+}
+
 pub fn packet_age_ms(now_ms: u32, packet_us: &[u64]) -> Option<u32> {
     packet_us.iter().try_fold(0, |oldest, &at_us| {
         if at_us == 0 {
