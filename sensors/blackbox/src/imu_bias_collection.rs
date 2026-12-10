@@ -73,6 +73,7 @@ impl BiasCollection {
         self.calibrator.is_complete()
     }
 
+    #[cfg(not(target_os = "espidf"))]
     pub fn progress(&self) -> f32 {
         self.calibrator.progress()
     }
@@ -113,8 +114,7 @@ impl ParkedBiasCollection {
         if !c.is_complete() {
             return None;
         }
-        let bias = c.compute_bias()?;
-        self.active = None;
+        let bias = self.active.take()?.compute_bias()?;
         self.completed = true;
         Some(bias)
     }

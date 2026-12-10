@@ -123,6 +123,27 @@ mod tests {
     }
 
     #[test]
+    fn moving_fix_in_warmup_drain_survives_next_prediction() {
+        let mut parser = NmeaParser::with_warmup_fixes(5);
+        let diag = DiagnosticsState::new();
+        let mut ekf = Ekf::new();
+        for epoch in ["00", "04", "08", "12", "16", "20"] {
+            sentence(
+                &mut parser,
+                &diag,
+                &VALID.replace("56.04", &format!("56.{epoch}")),
+            );
+        }
+        assert!(take_latest_fix(&mut parser));
+        let (east, north) = parser.get_velocity_enu().unwrap();
+        ekf.update_velocity(east, north);
+        let v = ekf.velocity();
+        assert!(v.0 > 5.0);
+        ekf.predict(0.0, 0.0, 0.0, 0.005);
+        assert_eq!(ekf.velocity(), v);
+    }
+
+    #[test]
     fn altitude_uses_late_gst_once_for_the_matching_epoch() {
         let (mut parser, diagnostics) = warmed();
         let mut altitude = GpsAltitude::default();

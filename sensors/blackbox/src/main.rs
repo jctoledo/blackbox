@@ -1021,6 +1021,7 @@ fn main() {
         if let Some(bias) = sensors.poll_parked_bias(now_ms, &mut parked_bias) {
             sensors.imu_parser.set_bias(bias);
             estimator.ekf.clear_acceleration_bias();
+            sensor_fusion.reset_after_acceleration_calibration();
             if let Some(ref mut snapshot) = recording_metadata {
                 snapshot.calibration.accelerometer_bias_mps2 =
                     recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);

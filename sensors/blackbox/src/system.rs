@@ -40,6 +40,7 @@ pub struct SensorManager {
     last_imu_us: u64,
     last_gyro_us: u64,
     last_angle_us: u64,
+    bias_interrupted: bool,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
     gps_altitude: GpsAltitude,
@@ -59,6 +60,7 @@ impl SensorManager {
             last_imu_us: unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 },
             last_gyro_us: 0,
             last_angle_us: 0,
+            bias_interrupted: false,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
             gps_altitude: GpsAltitude::default(),
@@ -164,11 +166,12 @@ impl SensorManager {
     /// Observe while streaming. A valid low-speed fix must be renewed throughout
     /// collection, including with the slower 5 Hz receiver.
     pub fn poll_parked_bias(
-        &self,
+        &mut self,
         now_ms: u32,
         collection: &mut ParkedBiasCollection,
     ) -> Option<ImuBias> {
-        let parked = self.gps_parser.is_warmed_up()
+        let parked = !core::mem::take(&mut self.bias_interrupted)
+            && self.gps_parser.is_warmed_up()
             && self.gps_age_ms(now_ms).is_some_and(|age| age <= 300)
             && self.gps_parser.last_fix().speed < 0.5 / 3.6
             && self.is_stationary(now_ms);
@@ -278,6 +281,9 @@ impl SensorManager {
                         let fix = *self.gps_parser.last_fix();
                         let seq = server.map_or(0, |s| s.record_gps_event(timing, &fix, host_us));
                         self.gps_timing.push_fix(fix, host_us, seq);
+                        if !fix.valid || !(0.0..0.5 / 3.6).contains(&fix.speed) {
+                            self.bias_interrupted = true;
+                        }
                         if fix.valid {
                             self.record_gps_fix((host_us / 1000) as u32);
                         } else {

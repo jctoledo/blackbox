@@ -159,3 +159,18 @@ fn moving_boot_waits_and_requires_an_uninterrupted_parked_interval() {
         assert!(calibration.observe(true, t, &stationary(), t, t).is_none());
     }
 }
+
+#[test]
+fn vibration_failure_retries_immediately_without_another_stop() {
+    use blackbox_host_tests::imu_bias_collection::ParkedBiasCollection;
+    let mut c = ParkedBiasCollection::default();
+    for i in 0..300 {
+        let us = 1_000_000 + i * 10_000;
+        let mut data = stationary();
+        if i < 150 {
+            data.ax = if i % 2 == 0 { 0.3 } else { -0.3 };
+        }
+        let bias = c.observe(true, us, &data, us, us);
+        assert_eq!(bias.is_some(), i == 299);
+    }
+}

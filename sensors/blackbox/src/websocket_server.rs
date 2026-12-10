@@ -724,7 +724,7 @@ impl TelemetryServer {
                         ("Access-Control-Allow-Origin", "*"),
                     ],
                 )?;
-                response.write_all(b"{\"status\":\"calibrating\"}")?;
+                response.write_all(b"{\"status\":\"queued_for_stop\"}")?;
                 Ok(())
             },
         )?;
