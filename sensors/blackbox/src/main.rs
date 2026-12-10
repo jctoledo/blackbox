@@ -889,6 +889,7 @@ fn main() {
                     prediction_window.dv_n += after.1 - before.1;
                     prediction_window.predictions = prediction_window.predictions.saturating_add(1);
                     prediction_window.integrated_s += dt;
+                    prediction_window.gyro_pitch_delta_rad += evidence.rates.pitch_rate * dt;
                     diagnostics.record_ekf_prediction();
 
                     // Update yaw from magnetometer

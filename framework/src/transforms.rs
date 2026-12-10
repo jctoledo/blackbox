@@ -7,6 +7,8 @@ const METERS_PER_DEGREE_LAT: f64 = 111320.0; // Approximate meters per degree la
 pub struct AngularRates {
     /// Euler yaw derivative. None near the pitch singularity: skip heading prediction.
     pub heading: Option<f32>,
+    /// Euler pitch derivative from the body gyro, rad/s.
+    pub pitch_rate: f32,
     /// Angular-velocity vector projected onto earth vertical, for planar approximations.
     pub earth_vertical: f32,
     /// Rotation-invariant motion evidence, including roll/pitch motion.
@@ -42,6 +44,7 @@ pub fn body_angular_rates(
     }
     Some(AngularRates {
         heading,
+        pitch_rate: cr * wy - sr * wz,
         earth_vertical,
         body_norm,
     })

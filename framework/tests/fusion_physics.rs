@@ -122,3 +122,24 @@ fn mount_projection_preserves_vehicle_forces_for_all_horizontal_angles() {
         }
     }
 }
+
+#[test]
+fn parked_bias_rejects_large_vector_without_learning_false_precision() {
+    let mut ekf = Ekf::new();
+    let before = (ekf.x, ekf.p);
+    for (x, y) in [(1.51, 0.0), (-0.5, 0.5), (0.0, -0.7)] {
+        ekf.update_bias(x, y);
+        assert_eq!((ekf.x, ekf.p), before);
+    }
+    ekf.update_bias(0.2, -0.1);
+    assert!(ekf.x[5] > 0.0 && ekf.x[6] < 0.0 && ekf.p[5] < before.1[5]);
+}
+
+#[test]
+fn gyro_pitch_rate_uses_roll_to_project_body_y_and_z() {
+    use sensor_fusion::transforms::body_angular_rates;
+    for (roll, expected) in [(0.0, 0.4), (90.0, -0.2), (-90.0, 0.2)] {
+        let rates = body_angular_rates(0.1, 0.4, 0.2, roll, 5.0).unwrap();
+        assert!((rates.pitch_rate - expected).abs() < 1e-6);
+    }
+}

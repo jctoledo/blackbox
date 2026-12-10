@@ -624,7 +624,14 @@ impl Ekf {
 
     /// Update accelerometer biases when stationary
     pub fn update_bias(&mut self, z_ax: f32, z_ay: f32) {
-        if !z_ax.is_finite() || !z_ay.is_finite() {
+        // Stopping is enough evidence to zero velocity, but transient tilt and
+        // chassis motion can still resemble a large constant bias. Reject the
+        // whole observation before it changes either state or covariance.
+        const MAX_PARKED_HORIZONTAL_RESIDUAL_MPS2: f32 = 0.6;
+        if !z_ax.is_finite()
+            || !z_ay.is_finite()
+            || z_ax.hypot(z_ay) > MAX_PARKED_HORIZONTAL_RESIDUAL_MPS2
+        {
             return;
         }
         const R_BIAS: f32 = 0.05 * 0.05; // (0.05 m/s²)²

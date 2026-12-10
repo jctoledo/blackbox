@@ -30,6 +30,8 @@ pub struct PredictionWindow {
     pub stages: Option<ImuStages>,
     pub predictions: u32,
     pub integrated_s: f32,
+    /// Gyro-derived pitch change across successful prediction steps only.
+    pub gyro_pitch_delta_rad: f32,
     /// Sum of squared horizontal acceleration (before EKF bias) times prediction dt.
     pub horizontal_energy: f32,
     pub dv_e: f32,
