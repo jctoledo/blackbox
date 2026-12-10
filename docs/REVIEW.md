@@ -312,6 +312,30 @@ attitude during the original offset collection.
 | Tilt versus acceleration | Straight acceleration averaged +1.33 m/s² from GPS but −0.53 from integrated EKF prediction. Raw body X averaged +1.17; the value after gravity subtraction averaged −0.24. | Keep the sign convention. Compare integrated gyro pitch change against AHRS pitch over clean windows before replacing the gravity model. No saved mount angle was present. Grade and suspension pitch were not independently measured. |
 | Timing and covariance | 2,322 receiver-clock gaps above 70 ms, 2,296 adjacent to skipped IMU integration. UART batches can share one timestamp. | The recording cannot separate receiver output, UART loss and scheduling delay. Check an independent receiver serial capture and UART overflow counters before changing baud, sample timing or interpolation. Only diagonal covariance is propagated; residuals against GPS after correction cannot validate uncertainty calibration. |
 
-Long GPS outages also need a separate reacquisition test. The application's
-1 km position gate can prevent recovery from a persistent displacement. That
-gate does not explain the short receiver gaps observed here.
+In v0.0.5, both the 1 km and statistical position gates can keep rejecting a persistent displacement. The follow-up below adds a recovery path.
+
+### Axis and position checks on the moving-start drive
+
+| Quantity | Comparison on the recording | What remains unknown |
+|---|---|---|
+| Forward speed | In 1,114 nonoverlapping one-second windows the recorded predictor missed GPS speed by a median 2.08 km/h. Holding the last GPS speed missed by 0.89 km/h. Under braking the predictor improved on holding speed (2.69 versus 5.01 km/h). Under acceleration it did worse (6.13 versus 4.51 km/h). | A replay changing only residual-bias handling reduced the overall median to 1.90 km/h. It retains recorded pitch and parser offsets. The effect of the full moving-start fix needs another drive. |
+| Cornering | During the selected right-turn samples GPS indicated 1.93 m/s², the dashboard 1.73 and the EKF prediction 0.34. For the left-turn samples the corresponding magnitudes were 1.47, 0.42 and 0.40 m/s². | The dashboard uses speed and yaw rate. It measures cornering differently from the EKF. The selected rows cover 20.7 seconds right and 1.8 seconds left. Repeated left and right turns are needed. |
+| Heading | Above 5 m/s the median difference between aligned heading and GPS course was 0.17°, with 95% within 1.96°. | Alignment uses GPS course. An independent heading reference is needed to measure absolute error. |
+| Elevation | Only 514 GPS heights arrived in the export. One interval between heights lasted 280 seconds while horizontal GPS continued. All receiver vertical-accuracy fields were empty. Of 403 simultaneous height pairs, median absolute filtered-to-GPS difference was 0.143 m. | Height uses a scalar GPS filter and expires after five seconds. A small difference from its input cannot establish absolute accuracy. GGA/GST arrival counts help separate missing messages from epoch association failures. |
+| Horizontal track | After aligning the first positions, 14,701 paired samples had a median separation of 1,187 m and maximum of 2,058 m. The public dashboard normally plots GPS while available. | The CSV has neither surveyed positions nor a per-fix position rejection reason. The separation measures internal disagreement. |
+
+The logged predictor integrated 948.96 of 1,174.92 host seconds (80.8%).
+Weighting the difference in each interval by the preceding corrected velocity
+gives 1,567 m east and 907 m south, about 1.81 km in the same direction as
+the discrepancy. This supports skipped propagation as a substantial contributor.
+Other contributors can include position-gate rejection and velocity error.
+Run `python3 scripts/audit_drive_position.py session.csv gps.csv` on the paired
+exports to reproduce these totals without printing coordinates.
+
+The follow-up coasts at the current velocity for short gaps, limited to 200 ms
+from supporting evidence, and exports coast time separately. It keeps the ordinary
+position gates. Recovery from a large offset requires at least five distinct fixes
+over a second on both clocks, with a trajectory consistent with GPS velocity.
+The tests cover a single jump, duplicates, interrupted fixes and recovery in motion
+and at rest. A receiver that is persistently wrong but internally consistent can
+still pass this check. These changes do not correct the forward pitch error.

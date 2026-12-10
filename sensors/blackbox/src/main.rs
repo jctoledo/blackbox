@@ -548,6 +548,8 @@ fn main() {
     }
 
     // Main loop timing
+    let mut last_position_correction_us = None;
+    let mut last_measured_prediction_us = None;
     let mut last_fused_attitude_us = 0;
     let mut last_telemetry_ms = 0u32;
     let mut last_gps_rate_ms = 0u32;
@@ -790,70 +792,84 @@ fn main() {
 
         // The first warmed GPS fix initializes position and velocity. The fresh
         // estimator already has zero state and broad position uncertainty.
-        if let Some((dt, imu_at_us)) = sensors.poll_imu(&mut prediction_window, &diagnostics) {
-            let imu_now_ms = (imu_at_us / 1000) as u32;
-            if let Some(evidence) = sensors
-                .motion_evidence(imu_now_ms)
-                .filter(|_| sensors.gps_parser.is_warmed_up())
-            {
-                // Near Euler pitch singularity, skip prediction rather than inventing a rate.
-                if let Some(heading_rate) = evidence.rates.heading {
-                    let [ax_b, ay_b, az_b] = evidence.linear_body;
-                    let (ax_e, ay_e) = body_to_earth(
-                        ax_b,
-                        ay_b,
-                        az_b,
-                        sensors.imu_parser.data().roll,
-                        sensors.imu_parser.data().pitch,
-                        estimator.ekf.yaw(),
-                    );
-                    // Copy the actual input and intermediate values before prediction and
-                    // the subsequent magnetic yaw update. No second rotation or UART read.
-                    let imu = sensors.imu_parser.data();
-                    let (bx, by) = estimator.ekf.biases();
-                    let yaw = estimator.ekf.yaw();
-                    let (pc, rc) = sensor_fusion.get_orientation_correction();
-                    let mount = mount_calibrator.status.saved;
-                    prediction_window.stages = Some(gps_log::ImuStages {
-                        host_us: imu_at_us,
-                        attitude_us: sensors.attitude_received_us(),
-                        dt_s: dt,
-                        raw: [imu.ax, imu.ay, imu.az],
-                        calibrated: evidence.calibrated_body,
-                        linear: evidence.linear_body,
-                        en: [ax_e, ay_e],
-                        bias: [bx, by],
-                        roll_deg: imu.roll,
-                        pitch_deg: imu.pitch,
-                        yaw_rad: yaw,
-                        mount_rad: mount.is_calibrated.then_some(mount.yaw_offset),
-                        aligned_course_rad: sensor_fusion
-                            .is_heading_aligned()
-                            .then(|| sensor_fusion.heading_aligner.get_aligned_heading(yaw)),
-                        tilt_correction_deg: [pc, rc],
-                    });
-                    prediction_window.horizontal_energy += (ax_e * ax_e + ay_e * ay_e) * dt;
-                    let before = estimator.ekf.velocity();
-                    estimator.predict(ax_e, ay_e, heading_rate, dt);
-                    let after = estimator.ekf.velocity();
-                    prediction_window.dv_e += after.0 - before.0;
-                    prediction_window.dv_n += after.1 - before.1;
-                    prediction_window.predictions = prediction_window.predictions.saturating_add(1);
-                    prediction_window.integrated_s += dt;
-                    prediction_window.gyro_pitch_delta_rad += evidence.rates.pitch_rate * dt;
-                    diagnostics.record_ekf_prediction();
+        if let Some(interval) = sensors.poll_imu(&mut prediction_window, &diagnostics) {
+            let imu_at_us = interval.at_us;
+            if let Some(dt) = interval.measured_dt() {
+                let imu_now_ms = (imu_at_us / 1000) as u32;
+                if let Some(evidence) = sensors
+                    .motion_evidence(imu_now_ms)
+                    .filter(|_| sensors.gps_parser.is_warmed_up())
+                {
+                    // Near Euler pitch singularity, skip prediction rather than inventing a rate.
+                    if let Some(heading_rate) = evidence.rates.heading {
+                        let [ax_b, ay_b, az_b] = evidence.linear_body;
+                        let (ax_e, ay_e) = body_to_earth(
+                            ax_b,
+                            ay_b,
+                            az_b,
+                            sensors.imu_parser.data().roll,
+                            sensors.imu_parser.data().pitch,
+                            estimator.ekf.yaw(),
+                        );
+                        // Copy the actual input and intermediate values before prediction and
+                        // the subsequent magnetic yaw update. No second rotation or UART read.
+                        let imu = sensors.imu_parser.data();
+                        let (bx, by) = estimator.ekf.biases();
+                        let yaw = estimator.ekf.yaw();
+                        let (pc, rc) = sensor_fusion.get_orientation_correction();
+                        let mount = mount_calibrator.status.saved;
+                        prediction_window.stages = Some(gps_log::ImuStages {
+                            host_us: imu_at_us,
+                            attitude_us: sensors.attitude_received_us(),
+                            dt_s: dt,
+                            raw: [imu.ax, imu.ay, imu.az],
+                            calibrated: evidence.calibrated_body,
+                            linear: evidence.linear_body,
+                            en: [ax_e, ay_e],
+                            bias: [bx, by],
+                            roll_deg: imu.roll,
+                            pitch_deg: imu.pitch,
+                            yaw_rad: yaw,
+                            mount_rad: mount.is_calibrated.then_some(mount.yaw_offset),
+                            aligned_course_rad: sensor_fusion
+                                .is_heading_aligned()
+                                .then(|| sensor_fusion.heading_aligner.get_aligned_heading(yaw)),
+                            tilt_correction_deg: [pc, rc],
+                        });
+                        prediction_window.horizontal_energy += (ax_e * ax_e + ay_e * ay_e) * dt;
+                        let before = estimator.ekf.velocity();
+                        estimator.predict(ax_e, ay_e, heading_rate, dt);
+                        let after = estimator.ekf.velocity();
+                        prediction_window.dv_e += after.0 - before.0;
+                        prediction_window.dv_n += after.1 - before.1;
+                        prediction_window.predictions =
+                            prediction_window.predictions.saturating_add(1);
+                        prediction_window.integrated_s += dt;
+                        prediction_window.gyro_pitch_delta_rad += evidence.rates.pitch_rate * dt;
+                        diagnostics.record_ekf_prediction();
+                        last_measured_prediction_us = Some(imu_at_us);
 
-                    // Update yaw from magnetometer
-                    let attitude_us = sensors.attitude_received_us();
-                    if attitude_us != last_fused_attitude_us {
-                        estimator.update_yaw(sensors.imu_parser.data().yaw.to_radians());
-                        last_fused_attitude_us = attitude_us;
+                        // Update yaw from magnetometer
+                        let attitude_us = sensors.attitude_received_us();
+                        if attitude_us != last_fused_attitude_us {
+                            estimator.update_yaw(sensors.imu_parser.data().yaw.to_radians());
+                            last_fused_attitude_us = attitude_us;
+                        }
+                    } else {
+                        prediction_window.no_heading =
+                            prediction_window.no_heading.saturating_add(1);
                     }
                 } else {
-                    prediction_window.no_heading = prediction_window.no_heading.saturating_add(1);
+                    prediction_window.no_evidence = prediction_window.no_evidence.saturating_add(1);
                 }
-            } else {
-                prediction_window.no_evidence = prediction_window.no_evidence.saturating_add(1);
+            }
+            if sensors.gps_parser.is_warmed_up() && last_measured_prediction_us != Some(imu_at_us) {
+                if let Some(dt) =
+                    interval.coast_dt(last_measured_prediction_us, last_position_correction_us)
+                {
+                    estimator.ekf.coast_position(dt);
+                    prediction_window.coasted_s += dt;
+                }
             }
         }
 
@@ -933,10 +949,14 @@ fn main() {
                 // Always update position from GPS first (even when stationary)
                 // This prevents EKF from diverging during extended stops
                 if let Some((x, y)) = sensors.gps_parser.to_local_coords() {
-                    let (ekf_x, ekf_y) = estimator.ekf.position();
-                    let jump_dist = ((x - ekf_x).powi(2) + (y - ekf_y).powi(2)).sqrt();
-                    if jump_dist < 1000.0 {
-                        estimator.update_position(x, y);
+                    if estimator.ekf.update_receiver_position(
+                        (x, y),
+                        sensors.gps_parser.get_velocity_enu(),
+                        sensors.gps_parser.rmc_timing().utc_us,
+                        gps_now_us,
+                    ) == sensor_fusion::ekf::UpdateResult::Accepted
+                    {
+                        last_position_correction_us = Some(gps_now_us);
                     }
                 }
 

@@ -76,6 +76,19 @@ struct AltitudeState {
     host_us: u64,
 }
 
+/// A run of rejected positions checked against displacement integrated from
+/// receiver velocity. Both clocks must advance before this run can re-anchor position.
+#[derive(Clone, Copy)]
+struct PositionRecovery {
+    first_host_us: u64,
+    first_utc_us: u64,
+    host_us: u64,
+    utc_us: u64,
+    expected: (f32, f32),
+    velocity: (f32, f32),
+    count: u32,
+}
+
 /// EKF state and covariance
 pub struct Ekf {
     /// State: [x, y, ψ, vx, vy, bax, bay]
@@ -85,6 +98,7 @@ pub struct Ekf {
     pub p: [f32; N],
 
     altitude: Option<AltitudeState>,
+    position_recovery: Option<PositionRecovery>,
 
     /// Filter configuration
     pub config: EkfConfig,
@@ -126,6 +140,7 @@ impl Ekf {
             x: [0.0; N],
             p: [100.0, 100.0, 100.0, 100.0, 100.0, 1.0, 1.0],
             altitude: None,
+            position_recovery: None,
             config,
             rejected_position: 0,
             rejected_velocity: 0,
@@ -403,6 +418,22 @@ impl Ekf {
         (c * self.x[5] - s * self.x[6], s * self.x[5] + c * self.x[6])
     }
 
+    /// Advance position at the current ENU velocity during a short unmeasured interval.
+    /// The caller bounds elapsed time. No yaw, acceleration or bias is observed.
+    pub fn coast_position(&mut self, dt: f32) {
+        if !dt.is_finite() || dt <= 0.0 {
+            return;
+        }
+        let dt2 = dt * dt;
+        let model_v = self.config.q_velocity_model * dt;
+        for axis in 0..2 {
+            self.x[axis] += self.x[axis + 3] * dt;
+            self.p[axis] += (self.p[axis + 3] + model_v / 3.0) * dt2;
+            self.p[axis + 3] += model_v;
+            self.p[axis + 5] += self.config.q_bias * dt;
+        }
+    }
+
     /// Integrate earth-frame velocity and acceleration without applying yaw twice.
     pub fn predict(&mut self, ax_earth: f32, ay_earth: f32, wz: f32, dt: f32) {
         if !dt.is_finite()
@@ -466,6 +497,84 @@ impl Ekf {
         self.p[6] += self.config.q_bias * dt;
     }
 
+    /// Invalid receiver fixes break a recovery run, even inside a UART batch.
+    pub fn interrupt_position_recovery(&mut self) {
+        self.position_recovery = None;
+    }
+
+    /// Try the ordinary position update first. After persistent rejection, require
+    /// one second of distinct, continuous fixes consistent with receiver velocity.
+    /// These thresholds are provisional and apply only to position reacquisition.
+    pub fn update_receiver_position(
+        &mut self,
+        position: (f32, f32),
+        velocity: Option<(f32, f32)>,
+        utc_us: Option<u64>,
+        host_us: u64,
+    ) -> UpdateResult {
+        let (x, y) = position;
+        if self.update_position(x, y) == UpdateResult::Accepted {
+            self.interrupt_position_recovery();
+            return UpdateResult::Accepted;
+        }
+        let Some((utc_us, velocity)) = utc_us
+            .zip(velocity)
+            .filter(|(_, v)| x.is_finite() && y.is_finite() && v.0.hypot(v.1) < 100.0)
+        else {
+            self.interrupt_position_recovery();
+            return UpdateResult::Rejected;
+        };
+        let initial = PositionRecovery {
+            first_host_us: host_us,
+            first_utc_us: utc_us,
+            host_us,
+            utc_us,
+            expected: position,
+            velocity,
+            count: 1,
+        };
+        let mut next = initial;
+        if let Some(prev) = self.position_recovery {
+            if utc_us == prev.utc_us {
+                return UpdateResult::Rejected;
+            }
+            // A UTC midnight, playback in reverse, or gap restarts collection.
+            let dr = utc_us.checked_sub(prev.utc_us);
+            let dh = host_us.checked_sub(prev.host_us);
+            if let (Some(dr @ 1..=500_000), Some(1..=500_000)) = (dr, dh) {
+                let half_dt = dr as f32 * 0.5e-6;
+                let ex = prev.expected.0 + (prev.velocity.0 + velocity.0) * half_dt;
+                let ey = prev.expected.1 + (prev.velocity.1 + velocity.1) * half_dt;
+                if (x - ex).hypot(y - ey) <= 15.0 {
+                    next = PositionRecovery {
+                        first_host_us: prev.first_host_us,
+                        first_utc_us: prev.first_utc_us,
+                        expected: (ex, ey),
+                        count: prev.count.saturating_add(1),
+                        ..initial
+                    };
+                }
+            }
+        }
+        if next.count >= 5
+            && host_us - next.first_host_us >= 1_000_000
+            && utc_us - next.first_utc_us >= 1_000_000
+        {
+            self.x[0] = x;
+            self.x[1] = y;
+            self.p[..2].fill(self.config.r_pos);
+            self.last_gps_x = x;
+            self.last_gps_y = y;
+            self.has_last_gps = true;
+            self.rejected_position -= 1;
+            self.accepted_position += 1;
+            self.interrupt_position_recovery();
+            return UpdateResult::Accepted;
+        }
+        self.position_recovery = Some(next);
+        UpdateResult::Rejected
+    }
+
     /// Update with GPS position measurement
     ///
     /// Uses innovation gating (Mahalanobis distance test) to reject outliers.
@@ -492,7 +601,7 @@ impl Ekf {
         // Chi-squared gate: reject if measurement is too far from prediction
         // For 2 DOF at 99.9% confidence, chi2 ≈ 13.8
         // Using sum of individual 1-DOF tests with CHI2_GATE_POSITION each
-        if mahal_sq > CHI2_GATE_POSITION * 2.0 {
+        if y_x.hypot(y_y) >= 1000.0 || mahal_sq > CHI2_GATE_POSITION * 2.0 {
             self.rejected_position += 1;
             return UpdateResult::Rejected;
         }
