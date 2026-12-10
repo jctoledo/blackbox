@@ -73,7 +73,7 @@ def main():
             manifest_name = name.removesuffix('.bin') + '.json'
             (destination/manifest_name).write_text(json.dumps(manifest, indent=2)+'\n')
             suffix = " (test beta)" if version == test_preview else (
-                " (release candidate)" if release["prerelease"] else "")
+                " (beta)" if "-beta" in version else " (release candidate)" if release["prerelease"] else "")
             projects[f'{version}-{name}'] = dict(
                 name=f"{VARIANTS[name]} — {version}{suffix}",
                 chip='esp32c3', firmwareUrl=f'firmware/{version}/{name}',
