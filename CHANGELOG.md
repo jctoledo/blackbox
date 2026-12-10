@@ -5,6 +5,11 @@ All notable changes to Blackbox will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4-beta.drive.3] - 2026-12-09
+
+- Increase the ESP32-C3 main task stack from 8 to 12 KiB and halve the GPS event allocation made during HTTP startup after reports of drive.2 restarting as Wi-Fi appeared.
+- Keep the drive.2 velocity filter and diagnostic fields. The shorter GPS ring retains 32 fixes. Serial startup logs include the ESP-IDF reset reason for hardware verification.
+
 ## [0.0.4-beta.drive.2] - 2026-12-06
 
 - The velocity filter responds faster to GPS speed changes during acceleration and braking. The change reduced lag in a replay of one drive. On-device accuracy still needs a drive test.

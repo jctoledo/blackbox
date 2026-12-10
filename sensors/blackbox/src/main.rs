@@ -53,7 +53,9 @@ fn main() {
 
     let is_ap_mode = config.network.wifi_mode == WifiModeConfig::AccessPoint;
 
-    info!("=== ESP32-C3 Telemetry System ===");
+    info!("ESP32-C3 boot, ESP-IDF reset reason {}", unsafe {
+        esp_idf_svc::sys::esp_reset_reason()
+    });
     info!(
         "Mode: {}, SSID: {}, Rate: {}Hz, GPS: {}",
         if is_ap_mode {

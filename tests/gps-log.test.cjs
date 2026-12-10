@@ -9,6 +9,15 @@ test('GPS batches deduplicate, count overwritten events, and split reboot bounda
  const gap=c.gpsRows(batch([8,9]),first.cursor,2000);assert.equal(gap.rows[0].gpsMissing,4);
  const reboot=c.gpsRows(batch([1],8),gap.cursor,3000);assert.equal(reboot.rows[0].gpsBoundary,2);assert.equal(reboot.rows[0].gpsMissing,null);
 });
+test('32-event firmware ring and legacy 64-event ring honor their declared bounds',()=>{
+ const c=context();
+ for(const capacity of [32,64]){
+  const b=batch(Array.from({length:capacity},(_,i)=>i+1));b.capacity=capacity;
+  assert.equal(c.gpsRows(b,null,1000).rows.length,capacity);
+  const full=batch(Array.from({length:capacity+1},(_,i)=>i+1));full.capacity=capacity;
+  assert.throws(()=>c.gpsRows(full,null,1000));
+ }
+});
 test('bad GPS snapshots fail before consuming their cursor',()=>{
  const c=context();for(const mutate of [b=>b.events[1].seq=1,b=>b.events[1].host_us=NaN,b=>b.events[0].lat='bad',b=>b.events[0].utc_us=86401000000,b=>b.latest_seq=99]){const b=batch([1,2]);mutate(b);assert.throws(()=>c.gpsRows(b,{boot:7,seq:0},1000));}
 });

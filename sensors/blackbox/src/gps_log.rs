@@ -1,7 +1,8 @@
 //! Bounded evidence, captured at completed RMC parsing (not first UART bit/PPS).
 use std::collections::VecDeque;
 use ublox_gps::{AltitudeFix, GpsFix, RmcTiming};
-pub const GPS_LOG_CAPACITY: usize = 64;
+// Keep one second of 25 Hz fixes while leaving internal RAM for Wi-Fi and HTTP.
+pub const GPS_LOG_CAPACITY: usize = 32;
 const ALTITUDE_GRACE_US: u64 = 250_000;
 /// Inputs and intermediates of the last successful EKF prediction in the window.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize)]
@@ -394,8 +395,9 @@ mod tests {
         fix.valid = false;
         log.push(RmcTiming::default(), &fix, 9_000_000);
         let s = log.snapshot(u64::MAX);
-        assert_eq!(s.events.len(), 64);
-        assert_eq!(s.events[0].seq, 8);
+        assert_eq!(s.events.len(), GPS_LOG_CAPACITY);
+        assert_eq!(s.capacity, GPS_LOG_CAPACITY);
+        assert_eq!(s.events[0].seq, 72 - GPS_LOG_CAPACITY as u64);
         assert_eq!(s.latest_seq, 71);
         let last = s.events.last().unwrap();
         assert!(!last.accepted);
@@ -403,7 +405,7 @@ mod tests {
         assert_eq!(last.utc_us, None);
         assert!(s.events.windows(2).all(|w| w[1].seq == w[0].seq + 1));
         let json = serde_json::to_value(s).unwrap();
-        assert!(json["events"][63]["lat"].is_null());
+        assert!(json["events"][GPS_LOG_CAPACITY - 1]["lat"].is_null());
     }
     #[test]
     fn elevation_is_matched_to_the_rmc_and_published_once() {

@@ -1,6 +1,7 @@
 CONFIG_IDF_TARGET="esp32c3"
 CONFIG_FREERTOS_HZ=1000
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Rust main retains estimator state while ESP-IDF starts networking.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
 CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 # Note: Custom partition table disabled - using default partition layout

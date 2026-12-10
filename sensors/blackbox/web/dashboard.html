@@ -1426,7 +1426,7 @@ async function stopRecording(){
 // export separately so receiver events are never mistaken for dashboard samples.
 function gpsRows(batch,cursor,receivedAt){
     const integer=(v)=>Number.isSafeInteger(v)&&v>=0;
-    if(!batch||batch.version!==1||typeof batch.simulated!=='boolean'||!integer(batch.boot_id)||batch.boot_id>0xffffffff||batch.capacity!==64||!integer(batch.latest_seq)||!Array.isArray(batch.events)||batch.events.length>64)throw Error('Invalid GPS log');
+    if(!batch||batch.version!==1||typeof batch.simulated!=='boolean'||!integer(batch.boot_id)||batch.boot_id>0xffffffff||![32,64].includes(batch.capacity)||!integer(batch.latest_seq)||!Array.isArray(batch.events)||batch.events.length>batch.capacity)throw Error('Invalid GPS log');
     let previous=0;
     for(const e of batch.events){
         if(!e||!integer(e.seq)||e.seq===0||e.seq<=previous||e.seq>batch.latest_seq||!integer(e.host_us)||typeof e.active!=='boolean'||typeof e.accepted!=='boolean')throw Error('Invalid GPS event');
