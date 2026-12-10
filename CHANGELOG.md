@@ -5,6 +5,12 @@ All notable changes to Blackbox will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4] - 2026-12-09
+
+- Retain the enhanced IMU diagnostic columns in GPS CSV and the velocity filter changes from the drive betas. Use Diagnostics → Recording to enable them before a drive.
+- The recording dashboard polls GPS every 500 ms, with one request in flight. A full 32-fix window covers 1.28 seconds on the M9N.
+- Includes the drive.3 startup memory changes and reset reason logging. Boot stability on the reporting board still needs hardware confirmation.
+
 ## [0.0.4-beta.drive.3] - 2026-12-09
 
 - Increase the ESP32-C3 main task stack from 8 to 12 KiB and halve the GPS event allocation made during HTTP startup after reports of drive.2 restarting as Wi-Fi appeared.

@@ -71,3 +71,18 @@ test('altitude timestamp and vertical accuracy track the same GPS epoch in both 
  b.events[0].vertical_accuracy_m=-1;assert.throws(()=>c.gpsRows(b,null,1000),/vertical accuracy/);
  b.events[0].altitude_fix_utc_us=40000;assert.throws(()=>c.gpsRows(b,null,1000),/altitude timestamp/);
 });
+
+test('recording polls every 500 ms without stacking requests during a slow response',async()=>{
+ let begin,tick,release,requests=0;
+ const c={console,Math,Number,Date,performance,db:{},MAX_PENDING_SAMPLES:6000,
+  setTimeout:(fn,ms)=>{assert.equal(ms,250);begin=fn},
+  setInterval:(fn,ms)=>{assert.equal(ms,500);tick=fn},
+  requestDevice:()=>{requests++;return new Promise(resolve=>release=()=>resolve({ok:true,json:async()=>batch([])}))}
+ };
+ vm.createContext(c);vm.runInContext(section('// Recording state.','function updateRecUI()')+'function updateRecUI(){};'+section('function pollRecordingGps()', "document.addEventListener('visibilitychange'"),c);
+ begin();assert.equal(requests,0);
+ vm.runInContext('rec=true;sessionId=1',c);tick();tick();assert.equal(requests,1);
+ const pending=c.collectGpsLog();release();await pending;
+ tick();assert.equal(requests,2);const final=c.collectGpsLog();release();await final;
+ vm.runInContext('rec=false',c);tick();assert.equal(requests,2);
+});

@@ -4684,7 +4684,8 @@ setInterval(()=>{
 
 setInterval(updateDiag,1000);
 // Offset recording reads from the diagnostics poll; timestamps remain receiver-owned.
-setTimeout(()=>{if(rec)collectGpsLog();setInterval(()=>{if(rec)collectGpsLog()},1000)},500);
+function pollRecordingGps(){if(rec)collectGpsLog()}
+setTimeout(()=>{pollRecordingGps();setInterval(pollRecordingGps,500)},250);
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){checkpointDrive();if(recordingContext)saveChunk().catch(console.error)}});
 window.addEventListener('pagehide',()=>{checkpointDrive();if(recordingContext||chunkBuffer.length)saveChunk().catch(console.error)});
