@@ -143,3 +143,22 @@ fn gyro_pitch_rate_uses_roll_to_project_body_y_and_z() {
         assert!((rates.pitch_rate - expected).abs() < 1e-6);
     }
 }
+
+#[test]
+fn learned_residual_rotates_with_device_and_resets_on_recalibration() {
+    let mut ekf = Ekf::new();
+    ekf.x[2] = core::f32::consts::FRAC_PI_2;
+    for _ in 0..20 {
+        ekf.update_bias(0.0, 0.4);
+    }
+    for (yaw, east, north) in [(0.0, 0.4, 0.0), (core::f32::consts::PI, -0.4, 0.0)] {
+        ekf.x[2] = yaw;
+        ekf.predict(east, north, 0.0, 0.04);
+        assert!(ekf.speed() < 0.0001);
+    }
+    let position = ekf.position();
+    ekf.clear_acceleration_bias();
+    assert_eq!(ekf.biases(), (0.0, 0.0));
+    assert_eq!(ekf.position(), position);
+    assert_eq!(&ekf.p[5..7], &[1.0, 1.0]);
+}

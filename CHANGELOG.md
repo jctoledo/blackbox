@@ -5,6 +5,12 @@ All notable changes to Blackbox will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased drive corrections]
+
+- Moving starts no longer require stationary calibration to finish before the sensor loop begins. Parser bias updates wait for a sustained GPS-confirmed stop. Recalibration preserves the previous offsets until completion and clears the previous EKF residual bias afterward.
+- Preserve the first warm GPS velocity, apply yaw observations only once per received attitude, reject large parked bias observations, and rotate learned horizontal residuals with device heading.
+- GPS CSV now includes gyro-derived pitch change over accepted prediction intervals for comparison with the WT901 attitude.
+
 ## [0.0.4] - 2026-12-09
 
 - Retain the enhanced IMU diagnostic columns in GPS CSV and the velocity filter changes from the drive betas. Use Diagnostics → Recording to enable them before a drive.

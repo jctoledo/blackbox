@@ -358,7 +358,10 @@ mod tests {
                 update.window.stages = None;
             }
         }
-        println!("25 fixes: {} extra bytes for sample stages", wire.len() - serde_json::to_vec(&earlier).unwrap().len());
+        println!(
+            "25 fixes: {} extra bytes for sample stages",
+            wire.len() - serde_json::to_vec(&earlier).unwrap().len()
+        );
         let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true);
         assert_eq!(tail.events.len(), 1);
         assert_eq!(tail.events[0].crossing.unwrap().from_seq, last - 1);

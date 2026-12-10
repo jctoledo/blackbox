@@ -81,3 +81,41 @@ impl BiasCollection {
         self.calibrator.compute_bias()
     }
 }
+
+/// No calibration samples survive loss of parked evidence. The request remains
+/// pending until a continuous parked interval supplies enough distinct samples.
+#[derive(Default)]
+pub struct ParkedBiasCollection {
+    active: Option<BiasCollection>,
+    completed: bool,
+}
+
+impl ParkedBiasCollection {
+    pub fn observe(
+        &mut self,
+        parked: bool,
+        accel_us: u64,
+        data: &ImuData,
+        angle_us: u64,
+        gyro_us: u64,
+    ) -> Option<ImuBias> {
+        if self.completed || !parked {
+            self.active = None;
+            return None;
+        }
+        if self.active.as_ref().is_some_and(|c| c.expired(accel_us)) {
+            self.active = None;
+        }
+        let c = self
+            .active
+            .get_or_insert_with(|| BiasCollection::new(accel_us));
+        c.observe_accel(accel_us, data, angle_us, gyro_us);
+        if !c.is_complete() {
+            return None;
+        }
+        let bias = c.compute_bias()?;
+        self.active = None;
+        self.completed = true;
+        Some(bias)
+    }
+}

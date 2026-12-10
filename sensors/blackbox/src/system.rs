@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 /// System-level architecture for telemetry system
 /// Implements proper separation of concerns and dependency inversion
-use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::uart::UartDriver;
 // Import from framework crate
 use sensor_fusion::ekf::Ekf;
@@ -16,7 +15,7 @@ use crate::{
     gps_ingest::GpsAltitude,
     gps_timing::GpsTimingQueue,
     imu::{ImuBias, PacketType, Wt901Parser},
-    imu_bias_collection::{BiasCollection, CALIB_SAMPLES},
+    imu_bias_collection::ParkedBiasCollection,
     mode::ModeClassifier,
     mqtt::MqttClient,
     rgb_led::RgbLed,
@@ -162,99 +161,24 @@ impl SensorManager {
         }
     }
 
-    /// Calibrate stationary bias using fresh AHRS gravity projection.
-    pub fn calibrate_imu(
-        &mut self,
-        led: &mut RgbLed,
-        mut mqtt: Option<&mut MqttClient>,
-    ) -> Result<ImuBias, SystemError> {
-        use log::info;
-
-        info!("=== IMU Calibration Starting ===");
-        info!(
-            "Collecting {} samples, keep device stationary!",
-            CALIB_SAMPLES
-        );
-
-        // Initial yellow LED burst to indicate calibration starting
-        for _ in 0..3 {
-            led.yellow().ok();
-            FreeRtos::delay_ms(100);
-            led.set_low().ok();
-            FreeRtos::delay_ms(100);
-        }
-
-        let mut buf = [0u8; 1];
-        let mut last_progress = 0;
-
-        // Keep LED on during calibration (solid yellow)
-        led.yellow().ok();
-
-        let started_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let mut calibrator = BiasCollection::new(started_us);
-        while !calibrator.is_complete() {
-            if calibrator.expired(unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 }) {
-                led.set_low().ok();
-                return Err(SystemError::CalibrationFailed);
-            }
-            if self.imu_uart.read(&mut buf, 0).unwrap_or(0) > 0 {
-                let timestamp_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-                if let Some(packet_type) = self.imu_parser.feed_byte(buf[0], timestamp_us) {
-                    if packet_type == PacketType::Gyro {
-                        self.last_gyro_us = timestamp_us;
-                    }
-                    if packet_type == PacketType::Angle {
-                        self.last_angle_us = timestamp_us;
-                    }
-                    if packet_type == PacketType::Accel {
-                        match calibrator.observe_accel(
-                            timestamp_us,
-                            self.imu_parser.data(),
-                            self.last_angle_us,
-                            self.last_gyro_us,
-                        ) {
-                            None => continue,
-                            Some(false) => {
-                                last_progress = 0;
-                                continue;
-                            }
-                            Some(true) => {}
-                        }
-
-                        let progress = (calibrator.progress() * 100.0) as u32;
-                        if progress < last_progress {
-                            last_progress = 0;
-                        }
-                        if progress > last_progress && progress.is_multiple_of(10) {
-                            info!("Calibration progress: {}%", progress);
-                            if let Some(ref mut mqtt_client) = mqtt {
-                                mqtt_client
-                                    .publish_status("calib_running", Some(calibrator.progress()))
-                                    .ok();
-                            }
-                            last_progress = progress;
-                            // Blink off briefly then back on to show progress
-                            led.set_low().ok();
-                            FreeRtos::delay_ms(50);
-                            led.yellow().ok();
-                        }
-                    }
-                }
-            } else {
-                FreeRtos::delay_ms(1);
-            }
-        }
-
-        // Turn off LED when done
-        led.set_low().ok();
-        info!("=== IMU Calibration Complete ===");
-
-        // Reset last_imu_us to current time so first poll_imu() doesn't have huge dt
-        self.last_imu_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-
-        calibrator
-            .compute_bias()
-            .ok_or(SystemError::CalibrationFailed)
+    /// Observe while streaming. A valid low-speed fix must be renewed throughout
+    /// collection, including with the slower 5 Hz receiver.
+    pub fn poll_parked_bias(
+        &self,
+        now_ms: u32,
+        collection: &mut ParkedBiasCollection,
+    ) -> Option<ImuBias> {
+        let parked = self.gps_parser.is_warmed_up()
+            && self.gps_age_ms(now_ms).is_some_and(|age| age <= 300)
+            && self.gps_parser.last_fix().speed < 0.5 / 3.6
+            && self.is_stationary(now_ms);
+        collection.observe(
+            parked,
+            self.last_imu_us,
+            self.imu_parser.data(),
+            self.last_angle_us,
+            self.last_gyro_us,
+        )
     }
 
     /// Poll IMU and return dt if new accel data available

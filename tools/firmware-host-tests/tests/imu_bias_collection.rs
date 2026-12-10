@@ -135,3 +135,27 @@ fn interruptions_do_not_extend_the_overall_deadline_or_return_a_bias() {
     let saved = parser.bias();
     assert_eq!((saved.ax, saved.ay, saved.az), (0.1, -0.2, 0.3));
 }
+
+#[test]
+fn moving_boot_waits_and_requires_an_uninterrupted_parked_interval() {
+    use blackbox_host_tests::imu_bias_collection::ParkedBiasCollection;
+    let mut calibration = ParkedBiasCollection::default();
+    let mut t = 1_000_000;
+    for (parked, n) in [(false, 4000), (true, 149), (false, 1), (true, 149)] {
+        for _ in 0..n {
+            t += 10_000;
+            assert!(calibration
+                .observe(parked, t, &stationary(), t, t)
+                .is_none());
+        }
+    }
+    // A fast main loop must not count the same accelerometer packet twice.
+    assert!(calibration.observe(true, t, &stationary(), t, t).is_none());
+    t += 10_000;
+    let bias = calibration.observe(true, t, &stationary(), t, t).unwrap();
+    assert!(bias.ax.abs() < 0.001);
+    for _ in 0..200 {
+        t += 10_000;
+        assert!(calibration.observe(true, t, &stationary(), t, t).is_none());
+    }
+}

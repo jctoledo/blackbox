@@ -138,6 +138,6 @@ For pitch diagnosis, compare the change in reported pitch with the sum of
 `imu_gyro_pitch_delta_rad` over the same uninterrupted interval, converting
 degrees to radians first. This field integrates body gyro Y and Z, projected
 using roll, during accepted prediction steps. Check `imu_integrated_s` and
-skip counts before interpreting a disagreement. Gaps leave motion unmeasured.
+skip counts before interpreting a disagreement. Exclude windows with imu_max_batch above one: several packets drained together can share one timestamp, and the last gyro rate does not describe all motion in that interval. Gaps leave motion unmeasured.
 A stationary velocity lock still operates when the separate horizontal
 bias observation exceeds the provisional 0.6 m/s² limit and is rejected.

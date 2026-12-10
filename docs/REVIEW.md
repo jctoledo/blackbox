@@ -295,3 +295,23 @@ The integrated production preview was checked at 390×844, 667×375, 844×390 an
 Fresh demo startup was additionally verified with the actual storage guard, which caught the initialization-order integration defect described above. Native portrait/cluster, summary, recovery and Diagnostics screenshots are refreshed without stretching. The image check now reads JPEG as well as PNG dimensions, closing the previous PNG-only coverage gap. These are software/desktop-preview checks, not physical readability, phone endurance, sensor accuracy or mounting acceptance.
 
 The final focus edge test also starts a dialog with a visible but nonfocusable page body as its opener. The previous visible-only filter left focus in the hidden dialog; fallback now requires a keyboard-focusable control. This is a source/DOM focus invariant, not a claim about a particular phone browser.
+
+## Moving-start drive review, 2026-12-09
+
+Reviewed the drive firmware against v0.0.4. The paired exports covered 1,174.84 s
+on a single boot with 25,218 receiver records. The driver confirmed a moving
+start. The exports begin after startup and do not identify the motion or
+attitude during the original offset collection.
+
+| Case | Released behavior | Change or outstanding test |
+|---|---|---|
+| Moving startup | The main loop waited for 150 IMU-only samples before processing GPS. A quiet moving vehicle could satisfy the collector. Timeout panicked. | Stream immediately and collect only during a sustained, fresh GPS-confirmed stop. Manual requests use the same nonblocking path. Verify moving power-on and a subsequent full stop on the board. |
+| Warmup | The next loop wiped the position and velocity just corrected by the first usable fix. | Retain that correction. The estimator starts with the existing broad priors and does not run horizontal prediction before warmup. |
+| Parked bias | An approximately one-second stop took the horizontal estimate from 0.91 to 1.51 m/s². A smaller acceptable device-fixed error previously stayed fixed in east/north after a turn. | Gate observations independently of zero-velocity updates, learn in leveled device axes, and project to ENU at the prediction yaw. Reset the residual estimate when parser offsets change. The 0.6 m/s² gate is provisional. This two-axis model does not compensate arbitrary changes in roll or pitch. |
+| Yaw observations | More accelerometer predictions than attitude packets could repeatedly fuse the same magnetic yaw and shrink its uncertainty. | Apply each received attitude timestamp at most once. Host receipt time cannot distinguish separate angle packets in a single drain. Absolute yaw still needs an independent reference. |
+| Tilt versus acceleration | Straight acceleration averaged +1.33 m/s² from GPS but −0.53 from integrated EKF prediction. Raw body X averaged +1.17; the value after gravity subtraction averaged −0.24. | Keep the sign convention. Compare integrated gyro pitch change against AHRS pitch over clean windows before replacing the gravity model. No saved mount angle was present. Grade and suspension pitch were not independently measured. |
+| Timing and covariance | 2,322 receiver-clock gaps above 70 ms, 2,296 adjacent to skipped IMU integration. UART batches can share one timestamp. | The recording cannot separate receiver output, UART loss and scheduling delay. Check an independent receiver serial capture and UART overflow counters before changing baud, sample timing or interpolation. Only diagonal covariance is propagated; residuals against GPS after correction cannot validate uncertainty calibration. |
+
+Long GPS outages also need a separate reacquisition test. The application's
+1 km position gate can prevent recovery from a persistent displacement. That
+gate does not explain the short receiver gaps observed here.

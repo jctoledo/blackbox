@@ -23,7 +23,7 @@ Zero latitude or longitude is a valid coordinate, not a missing-data sentinel. B
 
 ## Estimator prediction
 
-The state is `[x, y, ψ, vx, vy, bax, bay]`; position, velocity and learned residual biases share the earth frame. After gravity removal and rotation:
+The state is `[x, y, ψ, vx, vy, bax, bay]`; position and velocity use ENU, while the residual horizontal bias uses leveled device X/Y axes and rotates into ENU at each prediction. Published east/north bias fields remain in ENU. After gravity removal and rotation:
 
 ```
 a = measured_earth_acceleration − learned_earth_bias
@@ -57,8 +57,8 @@ For the dashboard heading, `HeadingAligner` first converts mathematical EKF yaw 
 Only seven diagonal variances are retained. Prediction propagates the diagonal of `F P Fᵀ + Q` for independent position/velocity/bias states:
 
 ```
-P_position += P_velocity × dt² + ¼ × (P_bias + q_acc) × dt⁴
-P_velocity += (P_bias + q_acc) × dt²
+P_position += P_velocity × dt² + ¼ × (P_projected_bias + q_acc) × dt⁴ + q_velocity_model × dt³ / 3
+P_velocity += (P_projected_bias + q_acc) × dt² + q_velocity_model × dt
 P_yaw += q_gyro × dt²
 P_bias += q_bias × dt
 ```
