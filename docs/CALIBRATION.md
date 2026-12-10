@@ -44,7 +44,7 @@ No accuracy claim follows from location alone. See [physical acceptance](HARDWAR
 
 ## Use it
 
-1. Park on level ground and secure the sensor parallel to the car floor and nearly level; boot motionless for the separate IMU bias calibration. Wait outdoors for fresh GPS and a stationary indication.
+1. Park on level ground and secure the sensor parallel to the car floor and nearly level; park for the separate IMU bias calibration. Wait outdoors for fresh GPS and a stationary indication.
 2. Open the dashboard menu → **Align sensor to car**. Start while parked. The device must have writable NVS storage.
 3. At a controlled site, drive **forward**, then brake steadily in a straight line. Do not interact with the phone while moving. The screen does not tell the driver when to perform a sudden maneuver.
 4. Park and review the candidate. **Use this alignment** writes it before activating it. A failed write leaves the previous offset active and permits retry. **Cancel attempt** discards the candidate. **Reset alignment** restores the default axis assumption while parked.
@@ -58,7 +58,7 @@ The startup/recalibration candidate now subtracts the gravity vector predicted b
 
 It accepts only finite samples with gyro/attitude ages at most 200 ms, rotation below 0.03 rad/s, roll/pitch within 20°, acceleration magnitude within 1 m/s² of gravity and each gravity-removed residual within 0.6 m/s². Rejected evidence or an acceleration-packet gap over 200 ms resets collection, even if fresh gyro/attitude packets arrive on recovery. All 150 samples must be collected again after a reset. A maximum 100 Hz collection rate gives 150 samples at least approximately 1.5 seconds of coverage; residual standard deviation above 0.15 m/s² rejects the result. The 30-second timeout remains. These are conservative heuristics, not proof that the vehicle is stationary.
 
-A single pose cannot independently distinguish every sensor bias, attitude error and sustained acceleration. Keep the vehicle still, prefer level ground for the initial physical checks, and do not treat this as slope correction for performance runs. Menu recalibration replaces the previous bias only on success; startup refuses to complete after calibration failure. Horizontal mount alignment remains a separate workflow.
+A single pose cannot independently distinguish every sensor bias, attitude error and sustained acceleration. Keep the vehicle still, prefer level ground for the initial physical checks, and do not treat this as slope correction for performance runs. Menu recalibration replaces the previous bias only on success; startup continues with the parser defaults until a sustained, GPS-confirmed stop allows bias collection. Collection also waits for fresh gyro and attitude packets. A moving start or unavailable GPS leaves the calibration pending. Horizontal mount alignment remains a separate workflow.
 
 ## Evidence and gates
 

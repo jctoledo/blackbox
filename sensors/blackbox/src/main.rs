@@ -501,26 +501,9 @@ fn main() {
     // Create sensor manager
     let mut sensors = SensorManager::new(imu_uart, gps_uart, config.gps.warmup_fixes);
 
-    // Calibrate IMU
+    let mut parked_bias = imu_bias_collection::ParkedBiasCollection::default();
+    info!("Waiting for a GPS-confirmed stop to calibrate IMU bias");
     if let Some(ref mut mqtt) = mqtt_opt {
-        mqtt.publish_status("calib_start", Some(0.0)).ok();
-    }
-
-    let bias = sensors
-        .calibrate_imu(status_mgr.led_mut(), mqtt_opt.as_mut())
-        .expect("Calibration failed");
-    sensors.imu_parser.set_bias(bias);
-    if let Some(ref mut snapshot) = recording_metadata {
-        snapshot.calibration.accelerometer_bias_mps2 =
-            recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);
-        snapshot.captured_uptime_ms = recording_metadata_device::uptime_ms();
-        if let Some(ref state) = telemetry_state {
-            state.publish_recording_metadata(snapshot.clone());
-        }
-    }
-
-    if let Some(ref mut mqtt) = mqtt_opt {
-        mqtt.publish_status("calib_done", Some(1.0)).ok();
         mqtt.publish_status("waiting_gps", None).ok();
     }
 
@@ -565,6 +548,7 @@ fn main() {
     }
 
     // Main loop timing
+    let mut last_fused_attitude_us = 0;
     let mut last_telemetry_ms = 0u32;
     let mut last_gps_rate_ms = 0u32;
     let mut last_heap_check_ms = 0u32;
@@ -618,23 +602,8 @@ fn main() {
         if let Some(ref state) = telemetry_state {
             if state.take_calibration_request() {
                 mount_calibrator.command("cancel", now_ms);
-                info!(">>> Calibration requested via web UI - recalibrating IMU...");
-                match sensors.calibrate_imu(status_mgr.led_mut(), None) {
-                    Ok(bias) => {
-                        sensors.imu_parser.set_bias(bias);
-                        if let Some(ref mut snapshot) = recording_metadata {
-                            snapshot.calibration.accelerometer_bias_mps2 =
-                                recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);
-                        }
-                        info!(
-                            ">>> Recalibration complete! Bias: ax={:.4}, ay={:.4}, az={:.4}",
-                            bias.ax, bias.ay, bias.az
-                        );
-                    }
-                    Err(e) => {
-                        info!(">>> Recalibration FAILED: {:?}", e);
-                    }
-                }
+                parked_bias = imu_bias_collection::ParkedBiasCollection::default();
+                info!("IMU recalibration queued for a confirmed stop");
             }
 
             // Check for settings changes from web UI
@@ -744,8 +713,8 @@ fn main() {
                 pos_sigma,
                 vel_sigma,
                 yaw_sigma_deg,
-                estimator.ekf.x[5], // bias_x
-                estimator.ekf.x[6], // bias_y
+                estimator.ekf.biases().0,
+                estimator.ekf.biases().1,
                 estimator.ekf.altitude_msl(now_us),
             );
 
@@ -819,31 +788,13 @@ fn main() {
             last_mqtt_diag_ms = now_ms;
         }
 
-        // Reset EKF position once when GPS warmup completes (check every loop, not just
-        // on GPS poll)
-        static mut EKF_RESET_DONE: bool = false;
-        if sensors.gps_parser.is_warmed_up() && unsafe { !EKF_RESET_DONE } {
-            // Reset position to origin now that we have a valid reference
-            estimator.ekf.x[0] = 0.0;
-            estimator.ekf.x[1] = 0.0;
-            estimator.ekf.x[3] = 0.0; // vx
-            estimator.ekf.x[4] = 0.0; // vy
-            estimator.ekf.p[0] = 100.0;
-            estimator.ekf.p[1] = 100.0;
-            unsafe { EKF_RESET_DONE = true };
-        }
-
-        // Poll IMU and update EKF prediction (only after GPS warmup AND reset)
-        if let Some((dt, imu_at_us, accel_count)) = sensors.poll_imu(&mut prediction_window) {
-            // Record all processed Accel packets for accurate rate measurement
-            for _ in 0..accel_count {
-                diagnostics.record_imu_packet();
-            }
-            // Only run EKF prediction after reset is done
+        // The first warmed GPS fix initializes position and velocity. The fresh
+        // estimator already has zero state and broad position uncertainty.
+        if let Some((dt, imu_at_us)) = sensors.poll_imu(&mut prediction_window, &diagnostics) {
             let imu_now_ms = (imu_at_us / 1000) as u32;
             if let Some(evidence) = sensors
                 .motion_evidence(imu_now_ms)
-                .filter(|_| unsafe { EKF_RESET_DONE })
+                .filter(|_| sensors.gps_parser.is_warmed_up())
             {
                 // Near Euler pitch singularity, skip prediction rather than inventing a rate.
                 if let Some(heading_rate) = evidence.rates.heading {
@@ -876,9 +827,9 @@ fn main() {
                         pitch_deg: imu.pitch,
                         yaw_rad: yaw,
                         mount_rad: mount.is_calibrated.then_some(mount.yaw_offset),
-                        aligned_course_rad: sensor_fusion.is_heading_aligned().then(|| {
-                            sensor_fusion.heading_aligner.get_aligned_heading(yaw)
-                        }),
+                        aligned_course_rad: sensor_fusion
+                            .is_heading_aligned()
+                            .then(|| sensor_fusion.heading_aligner.get_aligned_heading(yaw)),
                         tilt_correction_deg: [pc, rc],
                     });
                     prediction_window.horizontal_energy += (ax_e * ax_e + ay_e * ay_e) * dt;
@@ -889,11 +840,15 @@ fn main() {
                     prediction_window.dv_n += after.1 - before.1;
                     prediction_window.predictions = prediction_window.predictions.saturating_add(1);
                     prediction_window.integrated_s += dt;
+                    prediction_window.gyro_pitch_delta_rad += evidence.rates.pitch_rate * dt;
                     diagnostics.record_ekf_prediction();
 
                     // Update yaw from magnetometer
-                    let yaw_mag = sensors.imu_parser.data().yaw.to_radians();
-                    estimator.update_yaw(yaw_mag);
+                    let attitude_us = sensors.attitude_received_us();
+                    if attitude_us != last_fused_attitude_us {
+                        estimator.update_yaw(sensors.imu_parser.data().yaw.to_radians());
+                        last_fused_attitude_us = attitude_us;
+                    }
                 } else {
                     prediction_window.no_heading = prediction_window.no_heading.saturating_add(1);
                 }
@@ -951,7 +906,10 @@ fn main() {
             // GPS acceleration only needs scalar speed - doesn't require full position
             // validity This ensures OrientationCorrector can learn even during
             // brief GPS hiccups
-            if sensors.gps_parser.is_warmed_up() && is_new_fix {
+            if sensors.gps_parser.is_warmed_up()
+                && is_new_fix
+                && sensors.gps_parser.last_fix().valid
+            {
                 let gps_speed = sensors.gps_parser.last_fix().speed;
                 let time_s = now_ms as f32 / 1000.0;
                 sensor_fusion.process_gps(gps_speed, time_s);
@@ -1032,6 +990,8 @@ fn main() {
                         gain = estimator.update_velocity(vx, vy);
                     }
                 }
+                prediction_window.gps_checksum_rejects_total =
+                    sensors.gps_parser.checksum_rejects();
                 recorded_update = Some(gps_log::VelocityUpdate {
                     predicted,
                     yaw_rad,
@@ -1053,6 +1013,22 @@ fn main() {
             if let Some(server) = telemetry_state.as_deref() {
                 server.finish_gps_batch(recorded_update);
             }
+        }
+
+        if let Some(bias) = sensors.poll_parked_bias(now_ms, &mut parked_bias) {
+            sensors.imu_parser.set_bias(bias);
+            estimator.ekf.clear_acceleration_bias();
+            sensor_fusion.reset_after_acceleration_calibration();
+            if let Some(ref mut snapshot) = recording_metadata {
+                snapshot.calibration.accelerometer_bias_mps2 =
+                    recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);
+                snapshot.captured_uptime_ms = recording_metadata_device::uptime_ms();
+                if let Some(ref state) = telemetry_state {
+                    state.publish_recording_metadata(snapshot.clone());
+                }
+            }
+            publisher.publish_status("calib_done", Some(1.0)).ok();
+            info!("IMU bias calibrated during a confirmed stop");
         }
 
         // Update GPS rate estimate periodically (every second)

@@ -962,7 +962,7 @@ body.cluster-view .bbCaptureHealth{grid-row:2;min-height:44px}
 </svg>
 <figcaption style="font-size:12px;line-height:1.5;margin-top:8px">Alignment learns the rotation between the sensor and the car. This is a top view, not a slope adjustment.</figcaption></figure>
  <ol style="padding-left:22px"><li>Secure the sensor nearly level. Park outdoors and wait for GPS.</li><li>Tap <strong>Start alignment</strong> while parked.</li><li>At a controlled site, drive <strong>forward</strong>, then brake steadily in a straight line. Leave the screen alone while moving.</li><li>Park again. When a proposed alignment is ready, tap <strong>Use this alignment</strong>.</li></ol>
- <p style="font-size:12px">This does not align GPS or point the car north. Startup bias calibration is a separate stationary step. Do not collect this alignment while reversing.</p>
+ <p style="font-size:12px">This does not align GPS or point the car north. IMU bias calibration runs separately during a GPS-confirmed stop. Do not collect this alignment while reversing.</p>
  <div class="bbSetupStatus" id="mount-message" role="status">Connecting to device…</div>
  <div class="bbRow"><span>Saved alignment</span><span class="bbNum" id="mount-saved">—</span></div>
  <div class="bbRow"><span>Proposed alignment</span><span class="bbNum" id="mount-candidate">—</span></div>
@@ -1538,7 +1538,7 @@ function imuStageSchema(){
     return imuStageSchema.columns;
 }
 function predictionColumns(){
-    return {packets:'imu_accel_packets',max_batch:'imu_max_batch',predictions:'imu_predictions',integrated_s:'imu_integrated_s',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
+    return {packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
 }
 function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){

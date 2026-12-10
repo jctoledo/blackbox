@@ -112,7 +112,7 @@ mod tests {
     fn diagnostics_counts_predictions_separately_from_imu_packets() {
         let diagnostics = crate::diagnostics::DiagnosticsState::new();
         for _ in 0..10 {
-            diagnostics.record_imu_packet();
+            diagnostics.record_imu_packets(1);
         }
         for _ in 0..4 {
             diagnostics.record_ekf_prediction();

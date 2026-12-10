@@ -26,10 +26,14 @@ pub struct ImuStages {
 pub struct PredictionWindow {
     pub packets: u32,
     pub max_batch: u32,
+    pub max_poll_gap_us: u32,
+    pub gps_checksum_rejects_total: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stages: Option<ImuStages>,
     pub predictions: u32,
     pub integrated_s: f32,
+    /// Gyro-derived pitch change across successful prediction steps only.
+    pub gyro_pitch_delta_rad: f32,
     /// Sum of squared horizontal acceleration (before EKF bias) times prediction dt.
     pub horizontal_energy: f32,
     pub dv_e: f32,
@@ -356,7 +360,10 @@ mod tests {
                 update.window.stages = None;
             }
         }
-        println!("25 fixes: {} extra bytes for sample stages", wire.len() - serde_json::to_vec(&earlier).unwrap().len());
+        println!(
+            "25 fixes: {} extra bytes for sample stages",
+            wire.len() - serde_json::to_vec(&earlier).unwrap().len()
+        );
         let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true);
         assert_eq!(tail.events.len(), 1);
         assert_eq!(tail.events[0].crossing.unwrap().from_seq, last - 1);

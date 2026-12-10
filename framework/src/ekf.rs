@@ -31,7 +31,7 @@ const CHI2_GATE_YAW: f32 = 12.0; // ~3.5 sigma - account for magnetic interferen
 #[derive(Debug, Clone, Copy)]
 pub struct EkfConfig {
     // Process noise parameters
-    pub q_acc: f32,  // (m/s²)² - Acceleration process noise
+    pub q_acc: f32, // (m/s²)² - Acceleration process noise
     /// Per-axis velocity model-error variance growth, (m/s)² per second.
     pub q_velocity_model: f32,
     pub q_gyro: f32, // (rad/s)² - Gyro process noise
@@ -396,10 +396,11 @@ impl Ekf {
         UpdateResult::Accepted
     }
 
-    /// Get accelerometer biases (bax, bay)
+    /// Project leveled sensor X/Y residuals into ENU for this yaw.
     #[allow(dead_code)]
     pub fn biases(&self) -> (f32, f32) {
-        (self.x[5], self.x[6])
+        let (s, c) = self.yaw().sin_cos();
+        (c * self.x[5] - s * self.x[6], s * self.x[5] + c * self.x[6])
     }
 
     /// Integrate earth-frame velocity and acceleration without applying yaw twice.
@@ -419,8 +420,11 @@ impl Ekf {
         let mut psi = self.x[2];
         let mut vx = self.x[3];
         let mut vy = self.x[4];
-        let bax = self.x[5];
-        let bay = self.x[6];
+        let (sy, cy) = psi.sin_cos();
+        let bax = cy * self.x[5] - sy * self.x[6];
+        let bay = sy * self.x[5] + cy * self.x[6];
+        let bias_var_e = cy * cy * self.p[5] + sy * sy * self.p[6];
+        let bias_var_n = sy * sy * self.p[5] + cy * cy * self.p[6];
 
         // vx/vy and ax/ay already share the earth ENU frame. Rotating the
         // displacement by absolute yaw again produces sideways/backwards motion.
@@ -453,11 +457,11 @@ impl Ekf {
         // time dependence. Faster polling must not eliminate model uncertainty.
         let model_v = self.config.q_velocity_model * dt;
         let model_pos = model_v * dt2 / 3.0;
-        self.p[0] += model_pos + self.p[3] * dt2 + 0.25 * (self.p[5] + self.config.q_acc) * dt4;
-        self.p[1] += model_pos + self.p[4] * dt2 + 0.25 * (self.p[6] + self.config.q_acc) * dt4;
+        self.p[0] += model_pos + self.p[3] * dt2 + 0.25 * (bias_var_e + self.config.q_acc) * dt4;
+        self.p[1] += model_pos + self.p[4] * dt2 + 0.25 * (bias_var_n + self.config.q_acc) * dt4;
         self.p[2] += self.config.q_gyro * dt2;
-        self.p[3] += model_v + (self.p[5] + self.config.q_acc) * dt2;
-        self.p[4] += model_v + (self.p[6] + self.config.q_acc) * dt2;
+        self.p[3] += model_v + (bias_var_e + self.config.q_acc) * dt2;
+        self.p[4] += model_v + (bias_var_n + self.config.q_acc) * dt2;
         self.p[5] += self.config.q_bias * dt;
         self.p[6] += self.config.q_bias * dt;
     }
@@ -622,12 +626,31 @@ impl Ekf {
         UpdateResult::Accepted
     }
 
+    /// A new parser offset changes the acceleration supplied to prediction.
+    /// Discard the old residual estimate and its confidence, preserving navigation.
+    pub fn clear_acceleration_bias(&mut self) {
+        self.x[5..7].fill(0.0);
+        self.p[5..7].fill(1.0);
+    }
+
     /// Update accelerometer biases when stationary
     pub fn update_bias(&mut self, z_ax: f32, z_ay: f32) {
-        if !z_ax.is_finite() || !z_ay.is_finite() {
+        // Stopping is enough evidence to zero velocity, but transient tilt and
+        // chassis motion can still resemble a large constant bias. Reject the
+        // whole observation before it changes either state or covariance.
+        const MAX_PARKED_BIAS_OBSERVATION_MPS2: f32 = 0.6;
+        if !z_ax.is_finite()
+            || !z_ay.is_finite()
+            || z_ax.hypot(z_ay) > MAX_PARKED_BIAS_OBSERVATION_MPS2
+        {
             return;
         }
         const R_BIAS: f32 = 0.05 * 0.05; // (0.05 m/s²)²
+
+        // Learn in leveled sensor axes. Bias learned while pointing east
+        // must rotate with the instrument when it later points west.
+        let (s, c) = self.yaw().sin_cos();
+        let (z_ax, z_ay) = (c * z_ax + s * z_ay, -s * z_ax + c * z_ay);
 
         // BAX update
         let s_x = self.p[5] + R_BIAS;

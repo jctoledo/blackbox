@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 /// System-level architecture for telemetry system
 /// Implements proper separation of concerns and dependency inversion
-use esp_idf_hal::delay::FreeRtos;
 use esp_idf_hal::uart::UartDriver;
 // Import from framework crate
 use sensor_fusion::ekf::Ekf;
@@ -16,7 +15,7 @@ use crate::{
     gps_ingest::GpsAltitude,
     gps_timing::GpsTimingQueue,
     imu::{ImuBias, PacketType, Wt901Parser},
-    imu_bias_collection::{BiasCollection, CALIB_SAMPLES},
+    imu_bias_collection::ParkedBiasCollection,
     mode::ModeClassifier,
     mqtt::MqttClient,
     rgb_led::RgbLed,
@@ -41,6 +40,8 @@ pub struct SensorManager {
     last_imu_us: u64,
     last_gyro_us: u64,
     last_angle_us: u64,
+    last_poll_us: Option<u64>,
+    bias_interrupted: bool,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
     gps_altitude: GpsAltitude,
@@ -60,6 +61,8 @@ impl SensorManager {
             last_imu_us: unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 },
             last_gyro_us: 0,
             last_angle_us: 0,
+            last_poll_us: None,
+            bias_interrupted: false,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
             gps_altitude: GpsAltitude::default(),
@@ -162,99 +165,25 @@ impl SensorManager {
         }
     }
 
-    /// Calibrate stationary bias using fresh AHRS gravity projection.
-    pub fn calibrate_imu(
+    /// Observe while streaming. A valid low-speed fix must be renewed throughout
+    /// collection, including with the slower 5 Hz receiver.
+    pub fn poll_parked_bias(
         &mut self,
-        led: &mut RgbLed,
-        mut mqtt: Option<&mut MqttClient>,
-    ) -> Result<ImuBias, SystemError> {
-        use log::info;
-
-        info!("=== IMU Calibration Starting ===");
-        info!(
-            "Collecting {} samples, keep device stationary!",
-            CALIB_SAMPLES
-        );
-
-        // Initial yellow LED burst to indicate calibration starting
-        for _ in 0..3 {
-            led.yellow().ok();
-            FreeRtos::delay_ms(100);
-            led.set_low().ok();
-            FreeRtos::delay_ms(100);
-        }
-
-        let mut buf = [0u8; 1];
-        let mut last_progress = 0;
-
-        // Keep LED on during calibration (solid yellow)
-        led.yellow().ok();
-
-        let started_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let mut calibrator = BiasCollection::new(started_us);
-        while !calibrator.is_complete() {
-            if calibrator.expired(unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 }) {
-                led.set_low().ok();
-                return Err(SystemError::CalibrationFailed);
-            }
-            if self.imu_uart.read(&mut buf, 0).unwrap_or(0) > 0 {
-                let timestamp_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-                if let Some(packet_type) = self.imu_parser.feed_byte(buf[0], timestamp_us) {
-                    if packet_type == PacketType::Gyro {
-                        self.last_gyro_us = timestamp_us;
-                    }
-                    if packet_type == PacketType::Angle {
-                        self.last_angle_us = timestamp_us;
-                    }
-                    if packet_type == PacketType::Accel {
-                        match calibrator.observe_accel(
-                            timestamp_us,
-                            self.imu_parser.data(),
-                            self.last_angle_us,
-                            self.last_gyro_us,
-                        ) {
-                            None => continue,
-                            Some(false) => {
-                                last_progress = 0;
-                                continue;
-                            }
-                            Some(true) => {}
-                        }
-
-                        let progress = (calibrator.progress() * 100.0) as u32;
-                        if progress < last_progress {
-                            last_progress = 0;
-                        }
-                        if progress > last_progress && progress.is_multiple_of(10) {
-                            info!("Calibration progress: {}%", progress);
-                            if let Some(ref mut mqtt_client) = mqtt {
-                                mqtt_client
-                                    .publish_status("calib_running", Some(calibrator.progress()))
-                                    .ok();
-                            }
-                            last_progress = progress;
-                            // Blink off briefly then back on to show progress
-                            led.set_low().ok();
-                            FreeRtos::delay_ms(50);
-                            led.yellow().ok();
-                        }
-                    }
-                }
-            } else {
-                FreeRtos::delay_ms(1);
-            }
-        }
-
-        // Turn off LED when done
-        led.set_low().ok();
-        info!("=== IMU Calibration Complete ===");
-
-        // Reset last_imu_us to current time so first poll_imu() doesn't have huge dt
-        self.last_imu_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-
-        calibrator
-            .compute_bias()
-            .ok_or(SystemError::CalibrationFailed)
+        now_ms: u32,
+        collection: &mut ParkedBiasCollection,
+    ) -> Option<ImuBias> {
+        let parked = !core::mem::take(&mut self.bias_interrupted)
+            && self.gps_parser.is_warmed_up()
+            && self.gps_age_ms(now_ms).is_some_and(|age| age <= 300)
+            && self.gps_parser.last_fix().speed < 0.5 / 3.6
+            && self.is_stationary(now_ms);
+        collection.observe(
+            parked,
+            self.last_imu_us,
+            self.imu_parser.data(),
+            self.last_angle_us,
+            self.last_gyro_us,
+        )
     }
 
     /// Poll IMU and return dt if new accel data available
@@ -263,17 +192,21 @@ impl SensorManager {
     /// At 115200 baud / 200 Hz, IMU sends ~6600 bytes/sec.
     /// Reading multiple bytes per call keeps up with the data rate.
     ///
-    /// Returns Option<(dt, timestamp_us, accel_packet_count)>
+    /// Returns Option<(dt, timestamp_us)>
     /// - dt: time since last valid Accel packet
     /// - timestamp_us: current timestamp
-    /// - accel_packet_count: number of Accel packets processed (for
-    ///   diagnostics)
     pub fn poll_imu(
         &mut self,
         window: &mut crate::gps_log::PredictionWindow,
-    ) -> Option<(f32, u64, u32)> {
+        diagnostics: &crate::diagnostics::DiagnosticsState,
+    ) -> Option<(f32, u64)> {
         let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let mut buf = [0u8; 64]; // Read up to 64 bytes at once (~10 packets worth)
+        if let Some(previous) = self.last_poll_us.replace(now_us) {
+            window.max_poll_gap_us = window
+                .max_poll_gap_us
+                .max(u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX));
+        }
+        let mut buf = [0u8; 64];
         let mut result: Option<(f32, u64)> = None;
         let mut accel_count: u32 = 0;
 
@@ -320,7 +253,8 @@ impl SensorManager {
             if result.is_none() {
                 window.bad_dt = window.bad_dt.saturating_add(1);
             }
-            result.map(|(dt, ts)| (dt, ts, accel_count))
+            diagnostics.record_imu_packets(accel_count);
+            result
         } else {
             None
         }
@@ -354,6 +288,9 @@ impl SensorManager {
                         let fix = *self.gps_parser.last_fix();
                         let seq = server.map_or(0, |s| s.record_gps_event(timing, &fix, host_us));
                         self.gps_timing.push_fix(fix, host_us, seq);
+                        if !fix.valid || !(0.0..0.5 / 3.6).contains(&fix.speed) {
+                            self.bias_interrupted = true;
+                        }
                         if fix.valid {
                             self.record_gps_fix((host_us / 1000) as u32);
                         } else {

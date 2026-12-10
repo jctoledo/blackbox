@@ -133,3 +133,18 @@ Each GPS diagnostic row keeps the last IMU sample used for prediction in its win
 | `imu_sample_mount_rad`, `imu_sample_aligned_course_rad`, `imu_sample_fusion_{pitch,roll}_correction_deg` | Mounting and alignment context for comparison with the separate vehicle acceleration signal |
 
 For a straight acceleration or braking interval, compare raw, calibrated and linear body axes first. Then project the rotated vector onto the receiver direction of travel and compare with GPS speed change over several fixes. The sample represents one prediction. For the full window, use `sqrt(imu_horizontal_energy_m2_s3 / imu_integrated_s)` when integrated time is positive. This is the RMS horizontal acceleration before learned bias subtraction. A large RMS alongside a small mean vector points to variation or cancellation between predictions.
+
+For pitch diagnosis, compare the change in reported pitch with the sum of
+`imu_gyro_pitch_delta_rad` over the same uninterrupted interval, converting
+degrees to radians first. This field integrates body gyro Y and Z, projected
+using roll, during accepted prediction steps. Check `imu_integrated_s` and
+skip counts before interpreting a disagreement. Exclude windows with imu_max_batch above one: several packets drained together can share one timestamp, and the last gyro rate does not describe all motion in that interval. Gaps leave motion unmeasured.
+A stationary velocity lock still operates when the separate horizontal
+bias observation exceeds the provisional 0.6 m/s² limit and is rejected.
+
+The GPS CSV field `imu_max_poll_gap_us` measures the longest interval between
+starts of IMU UART polls in the prediction window. It measures main-loop
+service timing even if no IMU packets arrived. `gps_checksum_rejects_total`
+counts complete text lines rejected by the NMEA checksum validator since boot.
+Check whether it rises across a receiver-time gap. A flat counter does not
+exclude entire missing sentences or a UART overflow.

@@ -71,7 +71,7 @@ First build takes 10-20 minutes. See [Build Guide](#building-from-source) for de
 1. Power on device → creates WiFi network **"Blackbox"**
 2. Connect your phone (password: `blackbox123`)
 3. Open browser → go to `192.168.71.1`
-4. Keep the unit still through calibration, then wait for a fresh GPS fix outdoors.
+4. Wait for a fresh GPS fix outdoors. Accelerometer bias calibration runs during a confirmed stop, even if you powered on while moving.
 5. Select or record a track to arm timing. Cross its finite start line in the recorded direction; check the displayed state before a timed run.
 
 ---
@@ -225,8 +225,8 @@ Proper calibration is critical for accurate readings.
 
 1. Mount device rigidly in final position
 2. Park on level ground, engine **OFF**
-3. Power on and **don't touch anything** during yellow LED (~10 seconds)
-4. Wait for cyan pulse = ready
+3. Power on and wait for fresh GPS. The dashboard remains available while waiting.
+4. Keep the unit still for 150 accepted accelerometer samples during a GPS-confirmed stop.
 
 **Signs of bad calibration:** Mode triggers incorrectly, G-meter not centered when parked, non-zero acceleration when stationary.
 
@@ -240,7 +240,6 @@ Proper calibration is critical for accurate readings.
 |---------|---------|
 | Cyan pulse (2s) | GPS locked, operational |
 | Yellow fast blink | Waiting for GPS fix |
-| Yellow pulses | Calibration in progress |
 | Green blinks (boot) | WiFi ready |
 | Red blink | Error (check wiring) |
 

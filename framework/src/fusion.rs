@@ -1277,6 +1277,19 @@ impl SensorFusion {
         )
     }
 
+    /// The accelerometer input changed. Preserve GPS, mounting and heading state.
+    pub fn reset_after_acceleration_calibration(&mut self) {
+        self.orientation_corrector.reset();
+        self.tilt_estimator = TiltEstimator::new(self.config.tilt_learn_time);
+        self.lon_filter.reset_to(0.0);
+        self.blended_lon = 0.0;
+        self.lon_display = 0.0;
+        self.lon_imu_raw = 0.0;
+        self.lon_imu_filtered = 0.0;
+        self.lat_corrected = 0.0;
+        self.lat_imu = 0.0;
+    }
+
     /// Reset orientation corrector (call after device remount)
     pub fn reset_orientation_corrector(&mut self) {
         self.orientation_corrector.reset();
