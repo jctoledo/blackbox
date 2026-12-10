@@ -1,5 +1,5 @@
 {
-  "stable": "v0.0.3",
-  "preview": "v0.0.4-beta.drive.1",
-  "test_preview": "v0.0.4-beta.drive.3"
+  "stable": "v0.0.4",
+  "previous_stable": "v0.0.3",
+  "preview": "v0.0.4-beta.drive.1"
 }

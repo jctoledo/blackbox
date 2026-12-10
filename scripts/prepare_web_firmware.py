@@ -50,6 +50,12 @@ def main():
                       for release in api(repo, 'releases?per_page=100')
                       if release['prerelease'] and not release['draft']}
         releases += [candidates[tag] for tag in previews if tag in candidates]
+    previous = configured.get('previous_stable')
+    if previous and previous != releases[0]['tag_name']:
+        rollback = api(repo, f'releases/tags/{previous}')
+        if rollback['draft'] or rollback['prerelease'] or rollback['tag_name'] != previous:
+            raise RuntimeError('Expected a published stable rollback release')
+        releases.append(rollback)
     projects = {}
     for release in releases:
         version = release['tag_name']
@@ -74,6 +80,8 @@ def main():
             (destination/manifest_name).write_text(json.dumps(manifest, indent=2)+'\n')
             suffix = " (test beta)" if version == test_preview else (
                 " (beta)" if "-beta" in version else " (release candidate)" if release["prerelease"] else "")
+            if version == previous:
+                suffix = " (previous stable)"
             projects[f'{version}-{name}'] = dict(
                 name=f"{VARIANTS[name]} — {version}{suffix}",
                 chip='esp32c3', firmwareUrl=f'firmware/{version}/{name}',
