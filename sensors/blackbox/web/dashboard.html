@@ -1538,7 +1538,7 @@ function imuStageSchema(){
     return imuStageSchema.columns;
 }
 function predictionColumns(){
-    return {packets:'imu_accel_packets',max_batch:'imu_max_batch',predictions:'imu_predictions',integrated_s:'imu_integrated_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
+    return {packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
 }
 function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){

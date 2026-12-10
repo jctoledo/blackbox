@@ -40,6 +40,7 @@ pub struct SensorManager {
     last_imu_us: u64,
     last_gyro_us: u64,
     last_angle_us: u64,
+    last_poll_us: Option<u64>,
     bias_interrupted: bool,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
@@ -60,6 +61,7 @@ impl SensorManager {
             last_imu_us: unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 },
             last_gyro_us: 0,
             last_angle_us: 0,
+            last_poll_us: None,
             bias_interrupted: false,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
@@ -190,17 +192,21 @@ impl SensorManager {
     /// At 115200 baud / 200 Hz, IMU sends ~6600 bytes/sec.
     /// Reading multiple bytes per call keeps up with the data rate.
     ///
-    /// Returns Option<(dt, timestamp_us, accel_packet_count)>
+    /// Returns Option<(dt, timestamp_us)>
     /// - dt: time since last valid Accel packet
     /// - timestamp_us: current timestamp
-    /// - accel_packet_count: number of Accel packets processed (for
-    ///   diagnostics)
     pub fn poll_imu(
         &mut self,
         window: &mut crate::gps_log::PredictionWindow,
-    ) -> Option<(f32, u64, u32)> {
+        diagnostics: &crate::diagnostics::DiagnosticsState,
+    ) -> Option<(f32, u64)> {
         let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let mut buf = [0u8; 64]; // Read up to 64 bytes at once (~10 packets worth)
+        if let Some(previous) = self.last_poll_us.replace(now_us) {
+            window.max_poll_gap_us = window
+                .max_poll_gap_us
+                .max(u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX));
+        }
+        let mut buf = [0u8; 64];
         let mut result: Option<(f32, u64)> = None;
         let mut accel_count: u32 = 0;
 
@@ -247,7 +253,8 @@ impl SensorManager {
             if result.is_none() {
                 window.bad_dt = window.bad_dt.saturating_add(1);
             }
-            result.map(|(dt, ts)| (dt, ts, accel_count))
+            diagnostics.record_imu_packets(accel_count);
+            result
         } else {
             None
         }

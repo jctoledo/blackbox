@@ -26,6 +26,8 @@ pub struct ImuStages {
 pub struct PredictionWindow {
     pub packets: u32,
     pub max_batch: u32,
+    pub max_poll_gap_us: u32,
+    pub gps_checksum_rejects_total: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stages: Option<ImuStages>,
     pub predictions: u32,

@@ -790,12 +790,7 @@ fn main() {
 
         // The first warmed GPS fix initializes position and velocity. The fresh
         // estimator already has zero state and broad position uncertainty.
-        if let Some((dt, imu_at_us, accel_count)) = sensors.poll_imu(&mut prediction_window) {
-            // Record all processed Accel packets for accurate rate measurement
-            for _ in 0..accel_count {
-                diagnostics.record_imu_packet();
-            }
-            // Only run EKF prediction after reset is done
+        if let Some((dt, imu_at_us)) = sensors.poll_imu(&mut prediction_window, &diagnostics) {
             let imu_now_ms = (imu_at_us / 1000) as u32;
             if let Some(evidence) = sensors
                 .motion_evidence(imu_now_ms)
@@ -995,6 +990,8 @@ fn main() {
                         gain = estimator.update_velocity(vx, vy);
                     }
                 }
+                prediction_window.gps_checksum_rejects_total =
+                    sensors.gps_parser.checksum_rejects();
                 recorded_update = Some(gps_log::VelocityUpdate {
                     predicted,
                     yaw_rad,

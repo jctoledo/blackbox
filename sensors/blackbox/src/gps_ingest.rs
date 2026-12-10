@@ -229,6 +229,7 @@ mod tests {
         sentence(&mut parser, &diagnostics, VALID);
         assert!(take_latest_fix(&mut parser));
         assert_eq!(diagnostics.gps_fix_count(), 1);
+        assert_eq!(parser.checksum_rejects(), 1);
         // Non-RMC sentences must not recount the retained valid position.
         for body in [GGA, GSA] {
             sentence(&mut parser, &diagnostics, body);

@@ -141,3 +141,10 @@ using roll, during accepted prediction steps. Check `imu_integrated_s` and
 skip counts before interpreting a disagreement. Exclude windows with imu_max_batch above one: several packets drained together can share one timestamp, and the last gyro rate does not describe all motion in that interval. Gaps leave motion unmeasured.
 A stationary velocity lock still operates when the separate horizontal
 bias observation exceeds the provisional 0.6 m/s² limit and is rejected.
+
+The GPS CSV field `imu_max_poll_gap_us` measures the longest interval between
+starts of IMU UART polls in the prediction window. It measures main-loop
+service timing even if no IMU packets arrived. `gps_checksum_rejects_total`
+counts complete text lines rejected by the NMEA checksum validator since boot.
+Check whether it rises across a receiver-time gap. A flat counter does not
+exclude entire missing sentences or a UART overflow.

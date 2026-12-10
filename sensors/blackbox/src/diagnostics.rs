@@ -238,8 +238,8 @@ impl DiagnosticsState {
 
     /// Record an IMU packet received (called from main loop)
     #[inline]
-    pub fn record_imu_packet(&self) {
-        self.imu_packet_count.fetch_add(1, Ordering::Relaxed);
+    pub fn record_imu_packets(&self, count: u32) {
+        self.imu_packet_count.fetch_add(count, Ordering::Relaxed);
     }
 
     /// Record one EKF prediction step.

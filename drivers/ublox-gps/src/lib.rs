@@ -195,6 +195,7 @@ pub struct NmeaParser {
     position_based_speed: f32,
     /// Flag set when a new valid RMC fix is received (cleared by take_new_fix)
     new_fix_available: bool,
+    checksum_rejects: u32,
     rmc_timing: RmcTiming,
     gga_altitude: Option<(u64, f32)>,
     gst_accuracy: Option<(u64, f32)>,
@@ -225,6 +226,7 @@ impl NmeaParser {
             last_valid_lon: 0.0,
             position_based_speed: 0.0,
             new_fix_available: false,
+            checksum_rejects: 0,
             rmc_timing: RmcTiming::default(),
             gga_altitude: None,
             gst_accuracy: None,
@@ -260,6 +262,11 @@ impl NmeaParser {
                 false
             }
         }
+    }
+
+    /// Completed text lines that failed NMEA checksum validation since startup.
+    pub fn checksum_rejects(&self) -> u32 {
+        self.checksum_rejects
     }
 
     /// Get reference to last GPS fix
@@ -408,6 +415,7 @@ impl NmeaParser {
         // Validate NMEA checksum before parsing
         // Format: $GPRMC,...*XX where XX is hex checksum
         if !validate_nmea_checksum(line) {
+            self.checksum_rejects = self.checksum_rejects.saturating_add(1);
             #[cfg(feature = "logging")]
             warn!("NMEA checksum failed, rejecting: {}", line);
             return;
