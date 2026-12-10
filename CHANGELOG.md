@@ -5,6 +5,11 @@ All notable changes to Blackbox will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Pair fusion diagnostics with the telemetry packet captured on the same tick. Refresh diagnostics altitude at telemetry cadence so it expires alongside the recording field.
+- GPS diagnostics count received GGA and GST sentences independently of whether their height or uncertainty matched a position epoch.
+
 ## [0.0.5] - 2026-12-09
 
 - Moving starts no longer require stationary calibration to finish before the sensor loop begins. Parser bias updates wait for a sustained GPS-confirmed stop. Recalibration preserves the previous offsets until completion and clears the previous EKF residual bias afterward.

@@ -196,6 +196,7 @@ pub struct NmeaParser {
     /// Flag set when a new valid RMC fix is received (cleared by take_new_fix)
     new_fix_available: bool,
     checksum_rejects: u32,
+    altitude_sentence_counts: (u32, u32),
     rmc_timing: RmcTiming,
     gga_altitude: Option<(u64, f32)>,
     gst_accuracy: Option<(u64, f32)>,
@@ -227,6 +228,7 @@ impl NmeaParser {
             position_based_speed: 0.0,
             new_fix_available: false,
             checksum_rejects: 0,
+            altitude_sentence_counts: (0, 0),
             rmc_timing: RmcTiming::default(),
             gga_altitude: None,
             gst_accuracy: None,
@@ -267,6 +269,11 @@ impl NmeaParser {
     /// Completed text lines that failed NMEA checksum validation since startup.
     pub fn checksum_rejects(&self) -> u32 {
         self.checksum_rejects
+    }
+
+    /// Checksum-valid, supported GGA and GST sentences received since startup.
+    pub fn altitude_sentence_counts(&self) -> (u32, u32) {
+        self.altitude_sentence_counts
     }
 
     /// Get reference to last GPS fix
@@ -424,8 +431,10 @@ impl NmeaParser {
         if line.starts_with("$GPRMC") || line.starts_with("$GNRMC") {
             self.parse_rmc(line);
         } else if line.starts_with("$GPGGA") || line.starts_with("$GNGGA") {
+            self.altitude_sentence_counts.0 = self.altitude_sentence_counts.0.saturating_add(1);
             self.parse_gga(line);
         } else if line.starts_with("$GPGST") || line.starts_with("$GNGST") {
+            self.altitude_sentence_counts.1 = self.altitude_sentence_counts.1.saturating_add(1);
             self.parse_gst(line);
         } else if line.starts_with("$GPGSA") || line.starts_with("$GNGSA") {
             self.parse_gsa(line);

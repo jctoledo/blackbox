@@ -383,9 +383,10 @@ impl DiagnosticsState {
 
     /// Update fusion diagnostics (filter pipeline, GPS blending, calibrators)
     #[allow(clippy::too_many_arguments)]
-    pub fn update_fusion(&self, fusion: FusionDiagnostics) {
+    pub fn update_fusion(&self, fusion: FusionDiagnostics, altitude_msl_m: Option<f32>) {
         if let Ok(mut inner) = self.inner.lock() {
             inner.fusion = fusion;
+            inner.ekf_health.altitude_msl_m = altitude_msl_m;
         }
     }
 

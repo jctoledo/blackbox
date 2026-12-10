@@ -11,6 +11,7 @@ use sensor_fusion::velocity::{select_best_velocity_with_source, VelocitySource};
 
 use crate::{
     binary_telemetry,
+    diagnostics::FusionDiagnostics,
     gps::NmeaParser,
     gps_ingest::GpsAltitude,
     gps_timing::GpsTimingQueue,
@@ -476,10 +477,11 @@ impl TelemetryPublisher {
         estimator: &StateEstimator,
         sensor_fusion: &crate::fusion::SensorFusion,
         now_us: u64,
-        velocity: DisplayVelocity,
         lap_timer_data: Option<(&sensor_fusion::LapTimer, u8, u32)>,
+        fusion_diagnostics: FusionDiagnostics,
     ) -> Result<(), SystemError> {
         let now_ms = (now_us / 1000) as u32;
+        let velocity = sensors.display_velocity(&estimator.ekf, now_ms);
         // Get accelerations for display
         // lon: GPS-derived when fresh (no vibration), otherwise blended with heavy
         // smoothing lat: centripetal (speed × yaw_rate) - instant, doesn't
@@ -583,7 +585,7 @@ impl TelemetryPublisher {
                 ekf_speed_mps: velocity.ekf_speed_mps,
                 display_speed_source: Some(velocity.source as u8),
             };
-            http_state.update_telemetry(bytes, status);
+            http_state.update_telemetry(bytes, status, fusion_diagnostics);
             sent = true;
         }
 

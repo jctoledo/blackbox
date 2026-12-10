@@ -990,6 +990,10 @@ fn main() {
                         gain = estimator.update_velocity(vx, vy);
                     }
                 }
+                (
+                    prediction_window.gps_gga_total,
+                    prediction_window.gps_gst_total,
+                ) = sensors.gps_parser.altitude_sentence_counts();
                 prediction_window.gps_checksum_rejects_total =
                     sensors.gps_parser.checksum_rejects();
                 recorded_update = Some(gps_log::VelocityUpdate {
@@ -1096,26 +1100,11 @@ fn main() {
                 lap_timer.invalidate_fix();
             }
             lap_timer.tick(now_ms);
-            let display_velocity = sensors.display_velocity(&estimator.ekf, now_ms);
-            publisher
-                .publish_telemetry(
-                    &sensors,
-                    &estimator,
-                    &sensor_fusion,
-                    gps_now_us,
-                    display_velocity,
-                    Some((&lap_timer, pending_lap_flags, lap_revision)),
-                )
-                .ok();
-            pending_lap_flags = 0;
 
-            // Update fusion diagnostics at telemetry rate for synchronized CSV export
-            // This ensures fusion data (lon_imu, lon_gps, etc.) matches the telemetry
-            // packet
             let (tilt_x, tilt_y, tilt_valid) = sensor_fusion.get_tilt_offsets();
             let (pitch_corr, roll_corr) = sensor_fusion.get_orientation_correction();
             let (pitch_conf, roll_conf) = sensor_fusion.get_orientation_confidence();
-            diagnostics.update_fusion(FusionDiagnostics {
+            let fusion_diagnostics = FusionDiagnostics {
                 lon_imu_raw: sensor_fusion.get_lon_imu_raw(),
                 lon_imu_filtered: sensor_fusion.get_lon_imu_filtered(),
                 lon_blended: sensor_fusion.get_lon_blended(),
@@ -1132,7 +1121,19 @@ fn main() {
                 tilt_offset_x: tilt_x,
                 tilt_offset_y: tilt_y,
                 tilt_valid,
-            });
+            };
+            publisher
+                .publish_telemetry(
+                    &sensors,
+                    &estimator,
+                    &sensor_fusion,
+                    gps_now_us,
+                    Some((&lap_timer, pending_lap_flags, lap_revision)),
+                    fusion_diagnostics,
+                )
+                .ok();
+            pending_lap_flags = 0;
+            diagnostics.update_fusion(fusion_diagnostics, estimator.ekf.altitude_msl(gps_now_us));
 
             last_telemetry_ms = now_ms;
         }
