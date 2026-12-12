@@ -4,7 +4,7 @@ const html=fs.readFileSync('sensors/blackbox/web/dashboard.html','utf8');
 const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 function context(db){
  const downloads=[],blobs=[];
- const c={db,IDBKeyRange,Blob,Date,Number,Math,console,chunkWrite:null,chunkBuffer:[],sessionId:null,setTimeout(){},
+ const c={db,IDBKeyRange,Blob,Date,Number,Math,console,gpsRequest:null,chunkWrite:null,chunkBuffer:[],sessionId:null,setTimeout(){},
   URL:{createObjectURL(blob){blobs.push(blob);return 'blob:csv'},revokeObjectURL(){}},
   document:{createElement(){return {click(){downloads.push(this.download)}}}},idbPromise:r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})};
  vm.createContext(c);
@@ -137,5 +137,24 @@ test('GPS diagnostics survive ingest, durable chunks and Saved data CSV export',
  for(const [name,value] of Object.entries({imu_sample_host_us:999000,imu_sample_attitude_us:997000,imu_sample_raw_body_y_mps2:-2,imu_sample_cal_body_z_mps2:9.7,imu_sample_linear_body_x_mps2:0,imu_sample_rotated_east_mps2:-.1,imu_sample_ekf_bias_north_mps2:-.05,imu_sample_fusion_pitch_correction_deg:-1,imu_sample_aligned_course_rad:0,imu_sample_mount_rad:'',imu_horizontal_energy_m2_s3:.23,imu_gyro_pitch_delta_rad:-.013,ekf_pred_north_mps:3,ekf_gps_north_mps:4,ekf_post_north_mps:3.1,ekf_gain_north:.1,imu_accel_packets:8,imu_max_poll_gap_us:68000,gps_checksum_rejects_total:3,gps_gga_total:70,gps_gst_total:0,imu_integrated_s:.038,ekf_position_coasted_s:.065,imu_dv_east_mps:0,imu_skip_heading:1,ekf_yaw_rad:.12,ekf_bias_east_mps2:-.002,crossing_from_seq:9,crossing_outcome:0,crossing_timestamp_ms:990,crossing_revision:3})){
   assert.equal(column(0,name),String(value),name);assert.equal(column(1,name),'',name);
  }
+ db.close();
+});
+
+test('startup yaw commits without receiver fixes and exports offline after retries and reboot',async()=>{
+ const db=await database(),{c}=context(db);
+ vm.runInContext(slice('function gpsRows(','// GPS log health core.')+slice('async function saveStartupYaw(','async function collectGpsLog(')+slice('function patchRecordingSession(','async function captureRecordingMetadata('),c);
+ const owner={sessionId:1};
+ function batch(boot,after,ids){
+  return {boot_id:boot,startup_after:after,boot_yaw:ids.map((n)=>({sample:{host_us:n*10,raw_deg:-n,accepted:null},accepted_total:0,rejected_total:0}))};
+ }
+ const first=batch(7,0,[1,2,3]);
+ await c.saveStartupYaw(db,owner,first);await c.saveStartupYaw(db,owner,first);
+ await c.saveStartupYaw(db,owner,batch(7,3,[4]));await c.saveStartupYaw(db,owner,batch(8,0,[1,2]));
+ const {c:offline,blobs}=context(db);await offline.exportSessionById(1,true);
+ const csv=async blob=>{const [header,...lines]=(await blob.text()).trimEnd().split('\n');return lines.map(l=>Object.fromEntries(header.split(',').map((key,i)=>[key,l.split(',')[i]])))};
+ let rows=await csv(blobs[0]);assert.equal(rows.length,6);assert.ok(rows.every(r=>r.startup_yaw_only==='1'&&r.rmc_seq===''&&r.host_parse_us===''));
+ await new Promise(resolve=>{const tx=db.transaction('chunks','readwrite');tx.objectStore('chunks').put(chunk(0,[gps(0),gps(1)]));tx.oncomplete=resolve});
+ await offline.exportSessionById(1,true);rows=await csv(blobs[1]);assert.equal(rows.length,6);assert.equal(rows[0].rmc_seq,'1');assert.equal(rows[1].startup_yaw_only,'');
+ assert.deepEqual(rows.map(r=>[r.boot_id,r.boot_yaw_index]),[['7','1'],['7','2'],['7','3'],['7','4'],['8','1'],['8','2']]);
  db.close();
 });

@@ -16,7 +16,7 @@ def vec(row, prefix, suffix):
 
 def trace(gps, session):
     s = read(session)
-    g = read(gps)
+    g = [r for r in read(gps) if r.get("startup_yaw_only") != "1"]
     if {r['boot_id'] for r in g} != {r['gps_boot_id'] for r in s} or len({r['boot_id'] for r in g})!=1:
         raise ValueError('Expected one paired boot')
     times = [value(r,'device_time_ms')/1000 for r in s]

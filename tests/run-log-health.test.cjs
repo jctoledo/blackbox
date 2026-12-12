@@ -37,3 +37,16 @@ test('Drive exposes the same GPS-log health while ordinary sensor readiness rema
  assert.match(c.$('drive-health').textContent,/GPS log unavailable/);assert.match(c.$('drive-health').title,/Connected.*GPS ready.*GPS log unavailable/);assert.equal(c.$('drive-health').attrs['data-unavailable'],'true');
  c.rec=false;c.renderDrive();assert.doesNotMatch(c.$('drive-health').textContent,/GPS log unavailable/);assert.equal(c.$('drive-health').attrs['data-unavailable'],'false');
 });
+
+test('legacy startup cursor advances and failed independent yaw write preserves GPS rows',async()=>{
+ const {c}=setup(),urls=[];c.recordingContext={sessionId:7,diagnostics:true};c.db={};
+ const sample={sample:{host_us:10,raw_deg:2,accepted:null},accepted_total:0,rejected_total:0};
+ let seq=0;
+ c.requestDevice=async url=>{urls.push(url);const b=batch(++seq);b.boot_yaw=[sample];if(seq>=3)b.startup_after=0;return response(b)};
+ await c.collectGpsLog();await c.collectGpsLog();
+ assert.match(urls[1],/yaw_after=1/);assert.equal(c.chunkBuffer[1].boot_yaw_index,2);
+ c.patchRecordingSession=async()=>{throw Error('quota')};
+ await c.collectGpsLog();assert.equal(c.chunkBuffer[2].gpsSeq,3);assert.equal(c.recordingContext.yawSaveFailed,true);
+ c.patchRecordingSession=async()=>true;
+ await c.collectGpsLog();assert.equal(c.chunkBuffer[3].gpsSeq,4);assert.equal(c.recordingContext.startupYaw[1].length,1);assert.equal(c.recordingContext.yawSaveFailed,false);
+});

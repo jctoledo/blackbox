@@ -18,7 +18,7 @@ def vector(row, prefix):
 
 def inspect(path, session, rate, r_vel):
     with open(path) as stream:
-        rows = list(csv.DictReader(stream))
+        rows = [r for r in csv.DictReader(stream) if r.get("startup_yaw_only") != "1"]
     with open(session) as stream:
         samples = list(csv.DictReader(stream))
     if not rows or not samples or not math.isfinite(rate) or rate < 0 or not math.isfinite(r_vel) or r_vel <= 0:
