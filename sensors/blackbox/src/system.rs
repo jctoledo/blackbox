@@ -393,8 +393,8 @@ impl StateEstimator {
     }
 
     /// Update with magnetometer yaw
-    pub fn update_yaw(&mut self, yaw: f32) {
-        self.ekf.update_yaw(yaw);
+    pub fn update_yaw(&mut self, yaw: f32) -> sensor_fusion::ekf::UpdateResult {
+        self.ekf.update_yaw(yaw)
     }
 
     /// Perform ZUPT (zero velocity update)

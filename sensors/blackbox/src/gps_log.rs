@@ -4,6 +4,76 @@ use ublox_gps::{AltitudeFix, GpsFix, RmcTiming};
 // Keep one second of 25 Hz fixes while leaving internal RAM for Wi-Fi and HTTP.
 pub const GPS_LOG_CAPACITY: usize = 32;
 const ALTITUDE_GRACE_US: u64 = 250_000;
+/// WT901 angle packet and the actual correction made for it. Before the EKF
+/// starts, only packet time and sensor angle are known.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct YawObservation {
+    pub host_us: u64,
+    pub raw_deg: f32,
+    pub prior_rad: Option<f32>,
+    pub post_rad: Option<f32>,
+    pub accepted: Option<bool>,
+}
+
+impl YawObservation {
+    pub fn raw(host_us: u64, raw_deg: f32) -> Self {
+        Self {
+            host_us,
+            raw_deg,
+            prior_rad: None,
+            post_rad: None,
+            accepted: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct BootYaw {
+    pub sample: YawObservation,
+    pub accepted_total: u32,
+    pub rejected_total: u32,
+}
+
+// First raw observation, first 16 decisions, 24 five-second buckets, and
+// first accepted/rejected even when they occur after the startup window.
+pub const BOOT_YAW_CAPACITY: usize = 43;
+
+#[derive(Default)]
+pub struct BootYawSampler {
+    accepted: u32,
+    rejected: u32,
+    last_bucket: Option<u64>,
+}
+
+impl BootYawSampler {
+    pub fn observe(&mut self, sample: YawObservation) -> Option<BootYaw> {
+        let bucket = sample.host_us / 5_000_000;
+        let first = self.last_bucket.is_none();
+        let decisions = self.accepted.saturating_add(self.rejected);
+        let milestone = match sample.accepted {
+            Some(true) => {
+                self.accepted = self.accepted.saturating_add(1);
+                decisions < 16 || self.accepted == 1
+            }
+            Some(false) => {
+                self.rejected = self.rejected.saturating_add(1);
+                decisions < 16 || self.rejected == 1
+            }
+            None => false,
+        };
+        if first || milestone || (bucket < 24 && self.last_bucket != Some(bucket)) {
+            self.last_bucket = Some(bucket);
+            Some(BootYaw {
+                sample,
+                accepted_total: self.accepted,
+                rejected_total: self.rejected,
+            })
+        } else {
+            None
+        }
+    }
+}
+
 /// Inputs and intermediates of the last successful EKF prediction in the window.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize)]
 pub struct ImuStages {
@@ -32,6 +102,10 @@ pub struct PredictionWindow {
     pub gps_gst_total: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stages: Option<ImuStages>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub yaw: Option<YawObservation>,
+    pub yaw_accepted: u32,
+    pub yaw_rejected: u32,
     pub predictions: u32,
     pub integrated_s: f32,
     /// Position-only coasting. Excluded from every measured IMU aggregate.
@@ -100,6 +174,8 @@ pub struct GpsLogSnapshot {
     pub latest_seq: u64,
     pub snapshot_us: u64,
     pub events: Vec<GpsEvent>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub boot_yaw: Vec<BootYaw>,
 }
 impl GpsLogSnapshot {
     /// Bound temporary HTTP memory even when a fresh client requests the whole ring.
@@ -120,11 +196,28 @@ impl GpsLogSnapshot {
                 bytes.clear();
             }
         }
-        bytes.extend_from_slice(b"]}");
+        bytes.push(b']');
+        if !self.boot_yaw.is_empty() {
+            bytes.extend_from_slice(b",\"boot_yaw\":[");
+            for (i, entry) in self.boot_yaw.iter().enumerate() {
+                if i != 0 {
+                    bytes.push(b',');
+                }
+                bytes
+                    .extend_from_slice(&serde_json::to_vec(entry).expect("finite yaw observation"));
+                if bytes.len() >= 2048 {
+                    write(&bytes)?;
+                    bytes.clear();
+                }
+            }
+            bytes.push(b']');
+        }
+        bytes.push(b'}');
         write(&bytes)
     }
 }
 pub struct GpsLog {
+    pub boot_yaw: Vec<BootYaw>,
     boot_id: u32,
     sequence: u64,
     events: VecDeque<GpsEvent>,
@@ -135,6 +228,7 @@ impl GpsLog {
     pub fn new(boot_id: u32) -> Self {
         Self {
             boot_id,
+            boot_yaw: Vec::new(),
             sequence: 0,
             events: VecDeque::with_capacity(GPS_LOG_CAPACITY),
             published_seq: 0,
@@ -242,6 +336,7 @@ impl GpsLog {
             capacity: GPS_LOG_CAPACITY,
             latest_seq: self.published_seq,
             snapshot_us: now_us,
+            boot_yaw: Vec::new(),
             events: self
                 .events
                 .iter()
@@ -262,6 +357,46 @@ impl GpsLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn boot_observations_keep_first_decisions_and_late_rejection() {
+        let mut sampler = BootYawSampler::default();
+        let mut retained = Vec::new();
+        retained.push(sampler.observe(YawObservation::raw(100, -90.0)).unwrap());
+        for n in 1..=30_000 {
+            let entry = YawObservation {
+                accepted: Some(n != 30_000),
+                prior_rad: Some(0.0),
+                post_rad: Some(0.1),
+                ..YawObservation::raw(n * 5_000, 5.0)
+            };
+            if let Some(saved) = sampler.observe(entry) {
+                retained.push(saved);
+            }
+        }
+        assert!(retained.len() <= BOOT_YAW_CAPACITY);
+        assert_eq!(retained[0].sample.accepted, None);
+        assert_eq!(retained[16].accepted_total, 16);
+        let last = retained.last().unwrap();
+        assert_eq!((last.accepted_total, last.rejected_total), (29_999, 1));
+        assert_eq!(last.sample.accepted, Some(false));
+    }
+
+    #[test]
+    fn raw_only_buckets_survive_after_fusion_has_started() {
+        let mut sampler = BootYawSampler::default();
+        let mut observation = YawObservation::raw(10, 0.0);
+        observation.accepted = Some(true);
+        sampler.observe(observation).unwrap();
+        for us in [5_000_000, 10_000_000] {
+            let entry = sampler.observe(YawObservation::raw(us, -30.0)).unwrap();
+            assert_eq!(entry.sample.accepted, None);
+            assert_eq!(entry.accepted_total, 1);
+            assert!(sampler
+                .observe(YawObservation::raw(us + 1, -30.0))
+                .is_none());
+        }
+    }
+
     #[test]
     fn staged_evidence_is_atomic_and_cursor_respects_boot() {
         let mut log = GpsLog::new(7);

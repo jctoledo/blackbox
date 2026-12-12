@@ -97,6 +97,110 @@ fn main() {
         .expect("Failed to initialize RGB LED");
     let mut status_mgr = StatusManager::new(led);
 
+    // Initialize UART for IMU with auto-detection of baud rate
+    // WT901 could be at 9600 (factory) or 115200 (configured for 200Hz)
+    // LED feedback: orange blink = trying baud, green = found, red = not found
+    info!("Detecting IMU baud rate...");
+
+    // Start with 115200 (preferred for 200Hz operation)
+    let imu_uart = UartDriver::new(
+        peripherals.uart1,
+        peripherals.pins.gpio18,
+        peripherals.pins.gpio19,
+        Option::<esp_idf_hal::gpio::Gpio0>::None,
+        Option::<esp_idf_hal::gpio::Gpio1>::None,
+        &Config::new().baudrate(115200.into()),
+    )
+    .unwrap();
+
+    // Try to detect IMU at different baud rates
+    let baud_rates: [u32; 4] = [115200, 9600, 38400, 19200];
+    let mut detected_baud: u32 = 0;
+    let mut configured_imu_baud = Some(115200);
+
+    let mut boot_yaw = gps_log::BootYawSampler::default();
+    let mut early_yaw = Vec::new();
+    for (idx, &baud) in baud_rates.iter().enumerate() {
+        if baud != 115200 {
+            configured_imu_baud = imu_uart
+                .change_baudrate(esp_idf_hal::units::Hertz(baud))
+                .map(|_| baud)
+                .ok();
+        }
+
+        // Orange blink to show which baud we're trying (1-4 blinks)
+        for _ in 0..=idx {
+            status_mgr.led_mut().orange().ok();
+            FreeRtos::delay_ms(100);
+            status_mgr.led_mut().set_low().ok();
+            FreeRtos::delay_ms(100);
+        }
+
+        info!("  Trying {} baud...", baud);
+
+        // Read for ~300ms and look for WT901 header bytes (0x55)
+        let mut buf = [0u8; 100];
+        let mut header_count = 0;
+        let mut probe = wt901::Wt901Parser::new();
+
+        // Do 30 read attempts with 10ms timeout each = ~300ms total
+        for _ in 0..30 {
+            if let Ok(n) = imu_uart.read(&mut buf, 10) {
+                let at = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                for &byte in buf.iter().take(n) {
+                    if probe.feed_byte(byte, at) == Some(wt901::PacketType::Angle) {
+                        if let Some(entry) =
+                            boot_yaw.observe(gps_log::YawObservation::raw(at, probe.data().yaw))
+                        {
+                            early_yaw.push(entry);
+                        }
+                    }
+                    if byte == 0x55 {
+                        header_count += 1;
+                    }
+                }
+            }
+        }
+
+        if header_count >= 5 {
+            let estimated_hz = header_count as f32 / 0.3 / 3.0; // 3 packets per cycle
+            info!(
+                "  FOUND IMU at {} baud (~{:.0} Hz, {} headers)",
+                baud, estimated_hz, header_count
+            );
+            detected_baud = baud;
+
+            // Green blinks to confirm detection
+            for _ in 0..3 {
+                status_mgr.led_mut().green().ok();
+                FreeRtos::delay_ms(150);
+                status_mgr.led_mut().set_low().ok();
+                FreeRtos::delay_ms(150);
+            }
+            break;
+        } else {
+            info!("  No data at {} baud ({} headers)", baud, header_count);
+        }
+    }
+
+    if detected_baud == 0 {
+        info!("WARNING: Could not detect IMU! Check wiring.");
+        info!("Defaulting to 9600 baud...");
+
+        // Red blinks to show IMU not found
+        for _ in 0..5 {
+            status_mgr.led_mut().red().ok();
+            FreeRtos::delay_ms(200);
+            status_mgr.led_mut().set_low().ok();
+            FreeRtos::delay_ms(200);
+        }
+
+        configured_imu_baud = imu_uart
+            .change_baudrate(esp_idf_hal::units::Hertz(9600))
+            .map(|_| 9600)
+            .ok();
+    }
+
     // Boot sequence - purple for AP mode, blue for station mode
     status_mgr.led_mut().set_low().unwrap();
     FreeRtos::delay_ms(1000);
@@ -268,108 +372,11 @@ fn main() {
         }
     }
 
-    // Initialize UART for IMU with auto-detection of baud rate
-    // WT901 could be at 9600 (factory) or 115200 (configured for 200Hz)
-    // LED feedback: orange blink = trying baud, green = found, red = not found
-    info!("Detecting IMU baud rate...");
-
-    // Start with 115200 (preferred for 200Hz operation)
-    let imu_uart = UartDriver::new(
-        peripherals.uart1,
-        peripherals.pins.gpio18,
-        peripherals.pins.gpio19,
-        Option::<esp_idf_hal::gpio::Gpio0>::None,
-        Option::<esp_idf_hal::gpio::Gpio1>::None,
-        &Config::new().baudrate(115200.into()),
-    )
-    .unwrap();
-
-    // Try to detect IMU at different baud rates
-    let baud_rates: [u32; 4] = [115200, 9600, 38400, 19200];
-    let mut detected_baud: u32 = 0;
-    let mut configured_imu_baud = Some(115200);
-
-    for (idx, &baud) in baud_rates.iter().enumerate() {
-        if baud != 115200 {
-            configured_imu_baud = imu_uart
-                .change_baudrate(esp_idf_hal::units::Hertz(baud))
-                .map(|_| baud)
-                .ok();
-        }
-
-        // Orange blink to show which baud we're trying (1-4 blinks)
-        for _ in 0..=idx {
-            status_mgr.led_mut().orange().ok();
-            FreeRtos::delay_ms(100);
-            status_mgr.led_mut().set_low().ok();
-            FreeRtos::delay_ms(100);
-        }
-
-        info!("  Trying {} baud...", baud);
-
-        // Read for ~300ms and look for WT901 header bytes (0x55)
-        let mut buf = [0u8; 100];
-        let mut header_count = 0;
-
-        // Do 30 read attempts with 10ms timeout each = ~300ms total
-        for _ in 0..30 {
-            if let Ok(n) = imu_uart.read(&mut buf, 10) {
-                for &byte in buf.iter().take(n) {
-                    if byte == 0x55 {
-                        header_count += 1;
-                    }
-                }
-            }
-        }
-
-        if header_count >= 5 {
-            let estimated_hz = header_count as f32 / 0.3 / 3.0; // 3 packets per cycle
-            info!(
-                "  FOUND IMU at {} baud (~{:.0} Hz, {} headers)",
-                baud, estimated_hz, header_count
-            );
-            detected_baud = baud;
-
-            // Green blinks to confirm detection
-            for _ in 0..3 {
-                status_mgr.led_mut().green().ok();
-                FreeRtos::delay_ms(150);
-                status_mgr.led_mut().set_low().ok();
-                FreeRtos::delay_ms(150);
-            }
-            break;
-        } else {
-            info!("  No data at {} baud ({} headers)", baud, header_count);
+    if let Some(server) = &telemetry_state {
+        for entry in early_yaw {
+            server.retain_boot_yaw(entry);
         }
     }
-
-    if detected_baud == 0 {
-        info!("WARNING: Could not detect IMU! Check wiring.");
-        info!("Defaulting to 9600 baud...");
-
-        // Red blinks to show IMU not found
-        for _ in 0..5 {
-            status_mgr.led_mut().red().ok();
-            FreeRtos::delay_ms(200);
-            status_mgr.led_mut().set_low().ok();
-            FreeRtos::delay_ms(200);
-        }
-
-        configured_imu_baud = imu_uart
-            .change_baudrate(esp_idf_hal::units::Hertz(9600))
-            .map(|_| 9600)
-            .ok();
-    }
-
-    // Clear IMU UART buffer after detection (limited reads to avoid infinite loop)
-    // IMU continuously sends data, so we just do a few reads to clear backlog
-    {
-        let mut flush_buf = [0u8; 256];
-        for _ in 0..5 {
-            let _ = imu_uart.read(&mut flush_buf, 0); // Non-blocking
-        }
-    }
-    FreeRtos::delay_ms(10);
 
     // Initialize UART for GPS
     // NEO-M9N two-step configuration:
@@ -499,6 +506,12 @@ fn main() {
     }
 
     // Create sensor manager
+    // UART1 has been receiving through LED, Wi-Fi and GPS initialization.
+    // Preserve the separately timestamped probe history and start the runtime
+    // parser on fresh bytes. The UART driver owns this port for its lifetime.
+    if unsafe { esp_idf_svc::sys::uart_flush_input(1) } != esp_idf_svc::sys::ESP_OK {
+        log::warn!("Unable to clear IMU RX backlog at startup");
+    }
     let mut sensors = SensorManager::new(imu_uart, gps_uart, config.gps.warmup_fixes);
 
     let mut parked_bias = imu_bias_collection::ParkedBiasCollection::default();
@@ -792,6 +805,7 @@ fn main() {
 
         // The first warmed GPS fix initializes position and velocity. The fresh
         // estimator already has zero state and broad position uncertainty.
+        let last_angle_before_poll = sensors.attitude_received_us();
         if let Some(interval) = sensors.poll_imu(&mut prediction_window, &diagnostics) {
             let imu_at_us = interval.at_us;
             if let Some(dt) = interval.measured_dt() {
@@ -852,7 +866,30 @@ fn main() {
                         // Update yaw from magnetometer
                         let attitude_us = sensors.attitude_received_us();
                         if attitude_us != last_fused_attitude_us {
-                            estimator.update_yaw(sensors.imu_parser.data().yaw.to_radians());
+                            let raw_deg = sensors.imu_parser.data().yaw;
+                            let prior = estimator.ekf.yaw();
+                            let accepted = estimator.update_yaw(raw_deg.to_radians())
+                                == sensor_fusion::ekf::UpdateResult::Accepted;
+                            let obs = gps_log::YawObservation {
+                                host_us: attitude_us,
+                                raw_deg,
+                                prior_rad: Some(prior),
+                                post_rad: Some(estimator.ekf.yaw()),
+                                accepted: Some(accepted),
+                            };
+                            prediction_window.yaw = Some(obs);
+                            if accepted {
+                                prediction_window.yaw_accepted =
+                                    prediction_window.yaw_accepted.saturating_add(1);
+                            } else {
+                                prediction_window.yaw_rejected =
+                                    prediction_window.yaw_rejected.saturating_add(1);
+                            }
+                            if let Some(entry) = boot_yaw.observe(obs) {
+                                if let Some(server) = &telemetry_state {
+                                    server.retain_boot_yaw(entry);
+                                }
+                            }
                             last_fused_attitude_us = attitude_us;
                         }
                     } else {
@@ -869,6 +906,23 @@ fn main() {
                 {
                     estimator.ekf.coast_position(dt);
                     prediction_window.coasted_s += dt;
+                }
+            }
+        }
+
+        let angle_us = sensors.attitude_received_us();
+        if angle_us != last_angle_before_poll && angle_us != last_fused_attitude_us {
+            let obs = gps_log::YawObservation::raw(angle_us, sensors.imu_parser.data().yaw);
+            if prediction_window
+                .yaw
+                .as_ref()
+                .is_none_or(|previous| previous.accepted.is_none())
+            {
+                prediction_window.yaw = Some(obs);
+            }
+            if let Some(entry) = boot_yaw.observe(obs) {
+                if let Some(server) = &telemetry_state {
+                    server.retain_boot_yaw(entry);
                 }
             }
         }

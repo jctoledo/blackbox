@@ -149,3 +149,32 @@ service timing even if no IMU packets arrived. `gps_checksum_rejects_total`
 counts complete text lines rejected by the NMEA checksum validator since boot.
 Check whether it rises across a receiver-time gap. A flat counter does not
 exclude entire missing sentences or a UART overflow.
+
+### Startup yaw history in v0.0.7
+
+Turn on recording diagnostics and export the GPS CSV. Starting at the first
+checksum-valid WT901 angle during the UART probe, the controller keeps a bounded
+history in RAM for the current power cycle. It retains the first observation,
+the first 16 EKF yaw decisions, a sample from each observed five-second interval
+during the first two minutes, and the first acceptance and rejection even if
+they occur later. Initialization can leave gaps between probe and main-loop
+samples. Power cycling clears this history.
+
+The phone adds retained observations to successive GPS CSV rows. Use
+`boot_yaw_host_us` (microseconds after boot) as their timestamp, independently
+of the GPS row time. `boot_yaw_index` counts retained observations starting at
+one. The `boot_yaw_accepted_total` and `boot_yaw_rejected_total` counters
+include all EKF yaw decisions through that sample.
+
+Both `boot_yaw_` and live `yaw_` columns include WT901 yaw in degrees, EKF yaw
+before and after correction in radians, and the decision (1 accepted, 0 rejected,
+blank when no update was attempted). The live fields describe the last attempt
+in the GPS window or the last observed angle if no attempt was made. The
+`yaw_window_accepted` and `yaw_window_rejected` columns count all attempts in
+that window. Packet times are host receive times and can be shared within a
+UART drain.
+
+While connected to the powered controller, Diagnostics → Recording → Startup
+yaw CSV downloads the complete retained history directly, including before any
+GPS fix or phone recording. A short GPS recording may carry only part of that
+history because each receiver row carries at most one startup observation.

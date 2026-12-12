@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-11
+
+- Save early WT901 yaw observations before Wi-Fi starts and retain startup EKF yaw decisions for later GPS CSV export.
+- Include live raw yaw, EKF yaw immediately before and after correction, and accepted/rejected counts in recording diagnostics.
+- Includes the position propagation and recovery changes from v0.0.6.
+
 - Pair fusion diagnostics with the telemetry packet captured on the same tick. Refresh diagnostics altitude at telemetry cadence so it expires alongside the recording field.
 - GPS diagnostics count received GGA and GST sentences independently of whether their height or uncertainty matched a position epoch.
 

@@ -122,12 +122,18 @@ test('GPS diagnostics survive ingest, durable chunks and Saved data CSV export',
  Object.assign(event.ekf.window,{horizontal_energy:.23,gyro_pitch_delta_rad:-.013,stages:{host_us:999000,attitude_us:997000,dt_s:.005,
   raw:[1,-2,9.8],calibrated:[.9,-2.1,9.7],linear:[0,-.3,.1],en:[-.1,.2],bias:[0,-.05],roll_deg:1,pitch_deg:2,yaw_rad:-.3,mount_rad:null,aligned_course_rad:0,tilt_correction_deg:[-1,2]}});
  const batch={version:1,simulated:false,boot_id:7,capacity:64,latest_seq:11,snapshot_us:1055000,events:[event,{...event,seq:11,host_us:1040041,ekf:null,crossing:null}]};
+ batch.boot_yaw=[{sample:{host_us:5000,raw_deg:-90,prior_rad:null,post_rad:null,accepted:null},accepted_total:0,rejected_total:0},
+  {sample:{host_us:500000,raw_deg:175,prior_rad:0,post_rad:0,accepted:false},accepted_total:7,rejected_total:1}];
+ Object.assign(event.ekf.window,{yaw:{host_us:999500,raw_deg:1.5,prior_rad:.02,post_rad:.023,accepted:true},yaw_accepted:7,yaw_rejected:1});
  const rows=c.gpsRows(batch,null,1234).rows;
  await new Promise((resolve,reject)=>{const tx=db.transaction('chunks','readwrite');tx.objectStore('chunks').put(chunk(0,rows));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
  await c.exportSessionById(1,true);
  const [header,...lines]=(await blobs[0].text()).trimEnd().split('\n');
  const column=(i,name)=>lines[i].split(',')[header.split(',').indexOf(name)];
  assert.equal(column(0,'gps_snapshot_us'),'');assert.equal(column(1,'gps_snapshot_us'),'1055000');
+ assert.equal(column(0,'boot_yaw_wt901_deg'),'-90');assert.equal(column(0,'boot_yaw_accepted'),'');
+ assert.equal(column(1,'boot_yaw_accepted'),'0');assert.equal(column(1,'boot_yaw_index'),'2');
+ assert.equal(column(0,'yaw_accepted'),'1');assert.equal(column(0,'yaw_window_rejected'),'1');
  for(const [name,value] of Object.entries({imu_sample_host_us:999000,imu_sample_attitude_us:997000,imu_sample_raw_body_y_mps2:-2,imu_sample_cal_body_z_mps2:9.7,imu_sample_linear_body_x_mps2:0,imu_sample_rotated_east_mps2:-.1,imu_sample_ekf_bias_north_mps2:-.05,imu_sample_fusion_pitch_correction_deg:-1,imu_sample_aligned_course_rad:0,imu_sample_mount_rad:'',imu_horizontal_energy_m2_s3:.23,imu_gyro_pitch_delta_rad:-.013,ekf_pred_north_mps:3,ekf_gps_north_mps:4,ekf_post_north_mps:3.1,ekf_gain_north:.1,imu_accel_packets:8,imu_max_poll_gap_us:68000,gps_checksum_rejects_total:3,gps_gga_total:70,gps_gst_total:0,imu_integrated_s:.038,ekf_position_coasted_s:.065,imu_dv_east_mps:0,imu_skip_heading:1,ekf_yaw_rad:.12,ekf_bias_east_mps2:-.002,crossing_from_seq:9,crossing_outcome:0,crossing_timestamp_ms:990,crossing_revision:3})){
   assert.equal(column(0,name),String(value),name);assert.equal(column(1,name),'',name);
  }
