@@ -1529,7 +1529,7 @@ function imuStageSchema(){
             ['bias','ekf_bias',['east','north']]]){
             axes.forEach((axis,i)=>columns.push([key,i,'imu_sample_'+prefix+'_'+axis+'_mps2']));
         }
-        for(const key of ['host_us','attitude_us','dt_s','roll_deg','pitch_deg','yaw_rad','mount_rad','aligned_course_rad']){
+        for(const key of ['host_us','attitude_us','dt_s','roll_deg','pitch_deg','prediction_pitch_deg','yaw_rad','mount_rad','aligned_course_rad']){
             columns.push([key,null,'imu_sample_'+key]);
         }
         for(const [i,axis] of ['pitch','roll'].entries())columns.push(['tilt_correction_deg',i,'imu_sample_fusion_'+axis+'_correction_deg']);

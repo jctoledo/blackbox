@@ -5,6 +5,32 @@ use wt901::ImuData;
 
 pub const MAX_IMU_AGE_MS: u32 = 200;
 
+/// Short-term pitch follows the body gyro. The AHRS supplies the initial tilt
+/// and a slow absolute reference, since sustained gyro integration drifts.
+#[derive(Default)]
+pub struct PredictionPitch {
+    previous: Option<(u64, f32)>,
+}
+
+impl PredictionPitch {
+    pub fn update(&mut self, at_us: u64, dt: f32, reported_deg: f32, rate_rad_s: f32) -> f32 {
+        const AHRS_TIME_CONSTANT_S: f32 = 5.0;
+        let pitch = match self.previous {
+            Some((at, last))
+                if at_us
+                    .checked_sub(at)
+                    .is_some_and(|gap| gap > 0 && gap <= u64::from(MAX_IMU_AGE_MS) * 1000) =>
+            {
+                let predicted = last + rate_rad_s.to_degrees() * dt;
+                predicted + dt / (AHRS_TIME_CONSTANT_S + dt) * (reported_deg - predicted)
+            }
+            _ => reported_deg,
+        };
+        self.previous = Some((at_us, pitch));
+        pitch
+    }
+}
+
 /// Interval between nonempty accelerometer drains on the monotonic receive clock.
 #[derive(Clone, Copy)]
 pub struct AccelInterval {

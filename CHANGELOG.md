@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Experimental branch: short-term EKF pitch follows body gyro rotation. Recording diagnostics export the pitch used for prediction alongside the WT901 attitude. Drive replay showed mixed longitudinal errors.
+
 - Pair fusion diagnostics with the telemetry packet captured on the same tick. Refresh diagnostics altitude at telemetry cadence so it expires alongside the recording field.
 - GPS diagnostics count received GGA and GST sentences independently of whether their height or uncertainty matched a position epoch.
 
@@ -41,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - This test release follows the EKF altitude beta firmware line. Select the binary for the GPS receiver fitted to your ESP32-C3.
 
 ## [Unreleased]
+
+- Experimental branch: short-term EKF pitch follows body gyro rotation. Recording diagnostics export the pitch used for prediction alongside the WT901 attitude. Drive replay showed mixed longitudinal errors.
 
 ### Changed
 - Renamed `neo6m` driver to `ublox-gps` to reflect support for multiple u-blox GPS modules (NEO-6M, NEO-M9N, etc.)

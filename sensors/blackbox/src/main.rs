@@ -550,6 +550,7 @@ fn main() {
     // Main loop timing
     let mut last_position_correction_us = None;
     let mut last_measured_prediction_us = None;
+    let mut prediction_pitch = imu_evidence::PredictionPitch::default();
     let mut last_fused_attitude_us = 0;
     let mut last_telemetry_ms = 0u32;
     let mut last_gps_rate_ms = 0u32;
@@ -802,18 +803,23 @@ fn main() {
                 {
                     // Near Euler pitch singularity, skip prediction rather than inventing a rate.
                     if let Some(heading_rate) = evidence.rates.heading {
-                        let [ax_b, ay_b, az_b] = evidence.linear_body;
+                        let imu = sensors.imu_parser.data();
+                        let pitch_deg = prediction_pitch.update(
+                            imu_at_us,
+                            dt,
+                            imu.pitch,
+                            evidence.rates.pitch_rate,
+                        );
+                        let [ax, ay, az] = evidence.calibrated_body;
+                        let (ax_b, ay_b, az_b) = remove_gravity(ax, ay, az, imu.roll, pitch_deg);
                         let (ax_e, ay_e) = body_to_earth(
                             ax_b,
                             ay_b,
                             az_b,
-                            sensors.imu_parser.data().roll,
-                            sensors.imu_parser.data().pitch,
+                            imu.roll,
+                            pitch_deg,
                             estimator.ekf.yaw(),
                         );
-                        // Copy the actual input and intermediate values before prediction and
-                        // the subsequent magnetic yaw update. No second rotation or UART read.
-                        let imu = sensors.imu_parser.data();
                         let (bx, by) = estimator.ekf.biases();
                         let yaw = estimator.ekf.yaw();
                         let (pc, rc) = sensor_fusion.get_orientation_correction();
@@ -824,11 +830,12 @@ fn main() {
                             dt_s: dt,
                             raw: [imu.ax, imu.ay, imu.az],
                             calibrated: evidence.calibrated_body,
-                            linear: evidence.linear_body,
+                            linear: [ax_b, ay_b, az_b],
                             en: [ax_e, ay_e],
                             bias: [bx, by],
                             roll_deg: imu.roll,
                             pitch_deg: imu.pitch,
+                            prediction_pitch_deg: pitch_deg,
                             yaw_rad: yaw,
                             mount_rad: mount.is_calibrated.then_some(mount.yaw_offset),
                             aligned_course_rad: sensor_fusion
