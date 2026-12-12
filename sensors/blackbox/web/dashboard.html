@@ -1546,14 +1546,15 @@ async function collectGpsLog(){
         try{
             const owner=recordingContext;
             const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const yawCursor=owner?.yawBoot!=null?'&yaw_boot='+owner.yawBoot+'&yaw_after='+(owner.startupYaw?.[owner.yawBoot]?.length??0):'';
+            const yawCursor=owner?.yawBoot!=null?'&yaw_boot='+owner.yawBoot+'&yaw_after='+(owner.startupYaw?.[owner.yawBoot]?.length??0):'&yaw_after='+(gpsCursor?.yawAfter??0);
             const response=await requestDevice('/api/gps-log?diag='+(recordingContext?.diagnostics===false?'0':'1')+cursor+'&startup=1'+yawCursor,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
             const result=gpsRows(batch,gpsCursor,Date.now());
             if(batch.startup_after!=null&&owner){
-                await saveStartupYaw(db,owner,batch);
+                try{await saveStartupYaw(db,owner,batch);owner.yawSaveFailed=false}
+                catch(error){owner.yawSaveFailed=true;console.warn('Startup yaw save failed; retrying',error)}
                 if(recording!==sessionId)return;
             }
             if(chunkBuffer.length+result.rows.length>MAX_PENDING_SAMPLES){checkpointDrive(recordingContext,'interrupt');rec=false;recordingError='Recording stopped: too many unsaved samples. Keep this tab open and export.';return}
@@ -1664,7 +1665,7 @@ function updateRecUI(){
     if(typeof renderDrive==='function')renderDrive();
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
     const savedYaw=Object.values(recordingContext?.startupYaw??{}).reduce((count,history)=>count+history.length,0);
-    $('gps-log-status').textContent=gpsLogStatus+(savedYaw?' Startup yaw saved on phone ('+savedYaw+').':'');
+    $('gps-log-status').textContent=gpsLogStatus+(savedYaw?' Startup yaw saved on phone ('+savedYaw+').':'')+(recordingContext?.yawSaveFailed?' Latest startup yaw could not be saved. Check phone storage.':'');
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
     $('capture-fusion').disabled=rec||recordingBusy;
     const dot=$('recDot'),txt=$('recTxt'),btn=$('menu-rec'),dbtn=$('diag-rec'),stat=$('rec-status');
@@ -1774,6 +1775,7 @@ async function deleteSession(targetId){
 
 async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
     if(!db)await openDB();
+    if(gpsOnly&&targetId===sessionId&&gpsRequest)await gpsRequest;
     if(chunkWrite){try{await chunkWrite}catch(e){console.warn('Exporting pending samples after storage failure',e)}}
     const pending=targetId===sessionId?chunkBuffer.slice():[];
     const serialize=gpsOnly?gpsSamplesToCSV:samplesToCSV;

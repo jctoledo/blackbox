@@ -4,7 +4,7 @@ const html=fs.readFileSync('sensors/blackbox/web/dashboard.html','utf8');
 const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
 function context(db){
  const downloads=[],blobs=[];
- const c={db,IDBKeyRange,Blob,Date,Number,Math,console,chunkWrite:null,chunkBuffer:[],sessionId:null,setTimeout(){},
+ const c={db,IDBKeyRange,Blob,Date,Number,Math,console,gpsRequest:null,chunkWrite:null,chunkBuffer:[],sessionId:null,setTimeout(){},
   URL:{createObjectURL(blob){blobs.push(blob);return 'blob:csv'},revokeObjectURL(){}},
   document:{createElement(){return {click(){downloads.push(this.download)}}}},idbPromise:r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})};
  vm.createContext(c);
