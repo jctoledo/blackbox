@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.1] - 2026-12-12
+
+- Drive-test beta for both GPS receivers. Increased per-axis velocity model-error variance growth from 0.05 to 0.20 (m/s)² per second. The next valid GPS velocity update corrects accumulated prediction error more quickly.
+- In two recorded drives, pre-correction moving-speed RMSE against the incoming GPS fix fell from 1.49 to 1.05 km/h and from 1.38 to 0.81 km/h. Steady-speed RMSE fell from 0.55 to 0.31 and from 0.57 to 0.34 km/h. On an earlier drive, acceleration RMSE rose from 0.91 to 1.00 km/h. Replay uses recorded IMU increments and stationary decisions. Physical validation is pending.
+- Flash the image matching your receiver and enable EKF recording diagnostics on the next drive. v0.0.8 remains the stable release.
+
 ## [0.0.8] - 2026-12-11
 
 - Start recording to save the complete retained startup yaw history on the phone. The normal GPS CSV includes it, even on short recordings and before a GPS fix. The recording panel shows the saved count.

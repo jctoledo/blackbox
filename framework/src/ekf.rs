@@ -47,7 +47,7 @@ impl Default for EkfConfig {
     fn default() -> Self {
         Self {
             q_acc: 0.40,
-            q_velocity_model: 0.05,
+            q_velocity_model: 0.20,
             q_gyro: 0.005,
             q_bias: 1e-3,
             r_pos: 20.0,
