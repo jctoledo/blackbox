@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.2] - 2026-12-12
+
+- Keeps beta.1 velocity tuning and records forward velocity increments before tilt compensation, after leveling, and after EKF bias subtraction on every successful prediction.
+- Measures the effect of using the average acceleration packet in a batch and captures bounded WT901 packet traces with host read timing. Download the GPS CSV with recording diagnostics enabled.
+- Both C3 receiver variants are available for a drive test. Physical capture and recording overhead still require confirmation on the board.
+
 ## [0.0.9-beta.1] - 2026-12-12
 
 - Drive-test beta for both GPS receivers. Increased per-axis velocity model-error variance growth from 0.05 to 0.20 (m/s)² per second. The next valid GPS velocity update corrects accumulated prediction error more quickly.

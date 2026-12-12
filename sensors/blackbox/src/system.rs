@@ -42,6 +42,7 @@ pub struct SensorManager {
     last_gyro_us: u64,
     last_angle_us: u64,
     last_poll_us: Option<u64>,
+    last_trace_us: u64,
     bias_interrupted: bool,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
@@ -63,6 +64,7 @@ impl SensorManager {
             last_gyro_us: 0,
             last_angle_us: 0,
             last_poll_us: None,
+            last_trace_us: 0,
             bias_interrupted: false,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
@@ -198,15 +200,22 @@ impl SensorManager {
         &mut self,
         window: &mut crate::gps_log::PredictionWindow,
         diagnostics: &crate::diagnostics::DiagnosticsState,
-    ) -> Option<crate::imu_evidence::AccelInterval> {
+    ) -> Option<(crate::imu_evidence::AccelInterval, Option<[f32; 3]>)> {
         let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        if let Some(previous) = self.last_poll_us.replace(now_us) {
-            window.max_poll_gap_us = window
-                .max_poll_gap_us
-                .max(u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX));
-        }
+        let poll_gap_us = self.last_poll_us.replace(now_us).map_or(0, |previous| {
+            u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX)
+        });
+        window.max_poll_gap_us = window.max_poll_gap_us.max(poll_gap_us);
+        let capture =
+            window.drain.is_none() && now_us.saturating_sub(self.last_trace_us) >= 2_000_000;
+        let mut trace = crate::gps_log::ImuDrainTrace {
+            host_us: now_us,
+            poll_gap_us,
+            ..Default::default()
+        };
         let mut buf = [0u8; 64];
         let mut accel_count: u32 = 0;
+        let mut accel_sum = [0.0; 3];
 
         // Read all available bytes to prevent buffer overflow
         while let Ok(n) = self.imu_uart.read(&mut buf, 0) {
@@ -214,9 +223,25 @@ impl SensorManager {
                 break;
             }
 
-            // Process each byte
+            // Packets completed by one read share its host read-completion time.
+            let read_offset = if capture && (trace.total as usize) < trace.samples.len() {
+                let read_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                u32::try_from(read_us.saturating_sub(now_us)).unwrap_or(u32::MAX)
+            } else {
+                0
+            };
             for &byte in buf.iter().take(n) {
                 if let Some(packet_type) = self.imu_parser.feed_byte(byte, now_us) {
+                    if capture {
+                        if let Some(slot) = trace.samples.get_mut(trace.total as usize) {
+                            *slot = (
+                                packet_type.to_u8(),
+                                read_offset,
+                                self.imu_parser.last_packet_axes(),
+                            );
+                        }
+                        trace.total = trace.total.saturating_add(1);
+                    }
                     if packet_type == PacketType::Gyro {
                         self.last_gyro_us = now_us;
                     }
@@ -225,9 +250,21 @@ impl SensorManager {
                     }
                     if packet_type == PacketType::Accel {
                         accel_count += 1;
+                        let data = self.imu_parser.data();
+                        for (sum, sample) in accel_sum.iter_mut().zip([data.ax, data.ay, data.az]) {
+                            *sum += sample;
+                        }
                     }
                 }
             }
+        }
+
+        if capture && trace.total > 0 && (accel_count > 1 || poll_gap_us >= 50_000) {
+            trace.accel = accel_count;
+            let end = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+            trace.elapsed_us = u32::try_from(end.saturating_sub(now_us)).unwrap_or(u32::MAX);
+            window.drain = Some(Box::new(trace));
+            self.last_trace_us = now_us;
         }
 
         let interval = (accel_count > 0).then(|| crate::imu_evidence::AccelInterval {
@@ -250,7 +287,12 @@ impl SensorManager {
                 window.bad_dt = window.bad_dt.saturating_add(1);
             }
             diagnostics.record_imu_packets(accel_count);
-            Some(interval)
+            let difference = (accel_count > 1).then(|| {
+                let data = self.imu_parser.data();
+                let last = [data.ax, data.ay, data.az];
+                std::array::from_fn(|i| accel_sum[i] / accel_count as f32 - last[i])
+            });
+            Some((interval, difference))
         } else {
             None
         }

@@ -92,9 +92,27 @@ pub struct ImuStages {
     pub aligned_course_rad: Option<f32>,
     pub tilt_correction_deg: [f32; 2], // pitch, roll used by the separate vehicle-force path
 }
+/// A bounded prefix of one anomalous receive drain. Times are ESP host times.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize)]
+pub struct ImuDrainTrace {
+    pub host_us: u64,
+    pub poll_gap_us: u32,
+    pub elapsed_us: u32,
+    pub total: u32,
+    pub accel: u32,
+    pub samples: [(u8, u32, [i16; 3]); 6],
+}
+
+#[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct PredictionWindow {
     pub packets: u32,
+    pub forward_cal_dv: f32,
+    pub forward_tilt_dv: f32,
+    pub forward_net_dv: f32,
+    pub batch_forward_delta: f32,
+    pub batch_integrated_s: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drain: Option<Box<ImuDrainTrace>>,
     pub max_batch: u32,
     pub max_poll_gap_us: u32,
     pub gps_checksum_rejects_total: u32,
@@ -120,7 +138,7 @@ pub struct PredictionWindow {
     pub no_evidence: u32,
     pub no_heading: u32,
 }
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct VelocityUpdate {
     pub predicted: (f32, f32),
     pub yaw_rad: f32,
@@ -143,7 +161,7 @@ pub struct LapEvent {
     pub flags: u8,
     pub revision: u32,
 }
-#[derive(Clone, Copy, Debug, serde::Serialize)]
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct GpsEvent {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ekf: Option<VelocityUpdate>,
@@ -165,6 +183,17 @@ pub struct GpsEvent {
     pub altitude_fix_utc_us: Option<u64>,
     pub vertical_accuracy_m: Option<f32>,
 }
+
+impl GpsEvent {
+    pub fn without_diagnostics(&self) -> Self {
+        Self {
+            ekf: None,
+            crossing: None,
+            ..*self
+        }
+    }
+}
+
 #[derive(Clone, serde::Serialize)]
 pub struct GpsLogSnapshot {
     pub version: u8,
@@ -307,8 +336,8 @@ impl GpsLog {
         }
     }
 
-    pub fn latest(&self) -> (u32, Option<GpsEvent>) {
-        (self.boot_id, self.events.back().copied())
+    pub fn latest(&self) -> (u32, Option<&GpsEvent>) {
+        (self.boot_id, self.events.back())
     }
     #[cfg(test)]
     pub fn snapshot(&mut self, now_us: u64) -> GpsLogSnapshot {
@@ -348,13 +377,12 @@ impl GpsLog {
                 .iter()
                 .take_while(|e| e.seq <= self.published_seq)
                 .filter(|e| e.seq > after)
-                .copied()
-                .map(|mut e| {
-                    if !diagnostics {
-                        e.ekf = None;
-                        e.crossing = None;
+                .map(|e| {
+                    if diagnostics {
+                        e.clone()
+                    } else {
+                        e.without_diagnostics()
                     }
-                    e
                 })
                 .collect(),
         }
@@ -512,7 +540,7 @@ mod tests {
         let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true);
         assert_eq!(tail.events.len(), 1);
         assert_eq!(tail.events[0].crossing.unwrap().from_seq, last - 1);
-        let window = tail.events[0].ekf.unwrap().window;
+        let window = &tail.events[0].ekf.as_ref().unwrap().window;
         assert_eq!(window.predictions, 8);
         assert_eq!(window.stages.unwrap().host_us, 1_960_200);
         assert_eq!(window.stages.unwrap().linear, [-0.03, 0.04, -0.05]);

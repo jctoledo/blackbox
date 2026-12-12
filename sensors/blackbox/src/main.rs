@@ -806,7 +806,9 @@ fn main() {
         // The first warmed GPS fix initializes position and velocity. The fresh
         // estimator already has zero state and broad position uncertainty.
         let last_angle_before_poll = sensors.attitude_received_us();
-        if let Some(interval) = sensors.poll_imu(&mut prediction_window, &diagnostics) {
+        if let Some((interval, batch_difference)) =
+            sensors.poll_imu(&mut prediction_window, &diagnostics)
+        {
             let imu_at_us = interval.at_us;
             if let Some(dt) = interval.measured_dt() {
                 let imu_now_ms = (imu_at_us / 1000) as u32;
@@ -850,6 +852,31 @@ fn main() {
                                 .then(|| sensor_fusion.heading_aligner.get_aligned_heading(yaw)),
                             tilt_correction_deg: [pc, rc],
                         });
+                        // Same successful prediction and dt at all three stages.
+                        let mount_angle = if mount.is_calibrated {
+                            mount.yaw_offset
+                        } else {
+                            0.0
+                        };
+                        let forward = if mount.is_calibrated {
+                            let (s, c) = mount_angle.sin_cos();
+                            evidence.calibrated_body[0] * c + evidence.calibrated_body[1] * s
+                        } else {
+                            evidence.calibrated_body[0]
+                        };
+                        let (s, c) = (yaw + mount_angle).sin_cos();
+                        if let Some([x, y, z]) = batch_difference {
+                            // Hold the actual end-of-drain attitude fixed to isolate
+                            // equal-weight mean versus last accelerometer packet.
+                            let (delta, _) =
+                                body_to_earth(x, y, z, imu.roll, imu.pitch, -mount_angle);
+                            prediction_window.batch_forward_delta += delta * dt;
+                            prediction_window.batch_integrated_s += dt;
+                        }
+                        prediction_window.forward_cal_dv += forward * dt;
+                        prediction_window.forward_tilt_dv += (ax_e * c + ay_e * s) * dt;
+                        prediction_window.forward_net_dv +=
+                            ((ax_e - bx) * c + (ay_e - by) * s) * dt;
                         prediction_window.horizontal_energy += (ax_e * ax_e + ay_e * ay_e) * dt;
                         let before = estimator.ekf.velocity();
                         estimator.predict(ax_e, ay_e, heading_rate, dt);

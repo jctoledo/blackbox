@@ -257,11 +257,7 @@ impl TelemetryServerState {
         if let Ok(log) = self.gps_log.lock() {
             let (boot_id, event) = log.latest();
             timing.gps_boot_id = Some(boot_id);
-            timing.gps_event = event.map(|mut e| {
-                e.ekf = None;
-                e.crossing = None;
-                e
-            });
+            timing.gps_event = event.map(crate::gps_log::GpsEvent::without_diagnostics);
         }
         let fusion = self.diagnostics_state.as_ref().map(|_| fusion);
         if let Ok(mut guard) = self.telemetry_data.lock() {

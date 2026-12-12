@@ -192,3 +192,36 @@ The export matches startup history to rows from the same boot. If a boot has
 more retained observations than GPS rows, extra observations appear with
 `startup_yaw_only=1` and empty receiver fields. Use `boot_yaw_host_us` for
 their time and exclude those rows when computing GPS cadence or distance.
+
+## Drive-test diagnostics in v0.0.9-beta.2
+
+Enable **Record EKF and crossing diagnostics** and export the normal GPS CSV.
+The three `imu_forward_{cal,tilt,net}_dv_mps` columns sum forward acceleration
+times the actual prediction dt over the same successful predictions as
+`imu_integrated_s`. In order, they use calibrated body acceleration, leveled
+acceleration, and leveled acceleration after EKF bias subtraction. Forward
+uses the saved mount yaw or device +X when unavailable. Each contribution uses
+the mount and attitude at that prediction. A turn can change the forward axis
+inside the window. Zero integrated time means there were no measured steps.
+
+`imu_batch_integrated_s` counts measured time from predictions consuming two
+or more accelerometer packets in a UART drain. `imu_batch_mean_minus_last_dv_mps`
+is the change in forward impulse if every packet in those drains were weighted
+equally at the logged end-of-drain attitude. The running EKF still uses the
+last packet. Equal packet weights are an experiment, not measured sample times.
+
+At most once per two seconds, capture the first eligible nonempty drain with
+multiple accel packets or a poll gap of at least 50 ms. Keep at most one trace
+per GPS update window. `imu_drain_host_us` is the ESP poll start,
+`poll_gap_us` the interval since the previous poll, and `elapsed_us` the host
+time spent in the selected drain. `total` counts recognized checksum-valid
+packets, `accel` counts acceleration packets, and six numbered slots store
+the prefix in parser order. A total above six means the prefix was truncated.
+Each slot stores the type, the offset from poll start when the UART read
+completed, and the three signed 16-bit WT901 words. Types 81, 82 and 83 are
+acceleration, angular velocity and Euler angle. Multiply each word by 16 g,
+2000 degrees/s or 180 degrees respectively, then divide by 32768. Packets
+completed in the same read share a timestamp. Sensor-side acquisition time
+is unknown. Blank trace fields mean no retained trace on that row. Existing
+CSV timestamps, sequence gaps and poll intervals can be compared with beta.1
+to check recording overhead.

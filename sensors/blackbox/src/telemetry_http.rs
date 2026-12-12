@@ -2,7 +2,7 @@ use crate::diagnostics::{DiagnosticsSnapshot, FusionDiagnostics};
 
 /// Persistent timing results accompany the v4 binary packet. A browser may miss
 /// individual packets without losing the exact completed lap time.
-#[derive(Clone, Copy, Default, serde::Serialize)]
+#[derive(Clone, Default, serde::Serialize)]
 pub struct TimingTelemetry {
     pub state: &'static str,
     pub revision: u32,
@@ -52,7 +52,7 @@ impl TelemetrySnapshot {
         Some(EncodedTelemetrySnapshot {
             data: base64_encode(&self.data),
             seq: self.seq,
-            timing: self.timing,
+            timing: self.timing.clone(),
             fusion: self.fusion,
         })
     }

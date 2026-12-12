@@ -1491,6 +1491,15 @@ function gpsDiagnosticFields(event){
         put('ekf_yaw_rad',ekf.yaw_rad);put('ekf_update_us',ekf.update_us);put('ekf_outcome',ekf.outcome);
         for(const [key,column] of Object.entries(predictionColumns()))put(column,ekf.window?.[key]);
         put('imu_horizontal_energy_m2_s3',ekf.window?.horizontal_energy);
+        const drain=ekf.window?.drain;
+        if(drain){
+            for(const key of ['host_us','poll_gap_us','elapsed_us','total','accel'])put('imu_drain_'+key,drain[key]);
+            for(const [i,packet] of drain.samples.slice(0,Math.min(6,drain.total)).entries()){
+                const prefix='imu_drain_p'+(i+1)+'_';
+                put(prefix+'type',packet[0]);put(prefix+'read_offset_us',packet[1]);
+                for(const [axis,name] of ['x','y','z'].entries())put(prefix+name,packet[2][axis]);
+            }
+        }
         if(ekf.window?.yaw)Object.assign(fields,yawFields(ekf.window.yaw,'yaw_'));
         const stages=ekf.window?.stages;
         if(stages)for(const [key,index,column] of imuStageSchema())put(column,index===null?stages[key]:stages[key]?.[index]);
@@ -1573,6 +1582,8 @@ function gpsSamplesToCSV(samples,includeHeader=true){
     const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k),'gps_snapshot_us',...imuStageSchema().map(x=>x[2]),'imu_horizontal_energy_m2_s3'];
     for(const prefix of ['yaw_','boot_yaw_'])for(const key of ['host_us','wt901_deg','accepted','prior_rad','post_rad'])diagnosticKeys.push(prefix+key);
     diagnosticKeys.push('boot_yaw_index','boot_yaw_accepted_total','boot_yaw_rejected_total','startup_yaw_only');
+    diagnosticKeys.push(...['host_us','poll_gap_us','elapsed_us','total','accel'].map(k=>'imu_drain_'+k));
+    for(let i=1;i<=6;i++)for(const k of ['type','read_offset_us','x','y','z'])diagnosticKeys.push('imu_drain_p'+i+'_'+k);
     keys.push(...diagnosticKeys);
     return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
 }
@@ -1595,7 +1606,7 @@ function imuStageSchema(){
     return imuStageSchema.columns;
 }
 function predictionColumns(){
-    return {yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
+    return {yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading',forward_cal_dv:'imu_forward_cal_dv_mps',forward_tilt_dv:'imu_forward_tilt_dv_mps',forward_net_dv:'imu_forward_net_dv_mps',batch_forward_delta:'imu_batch_mean_minus_last_dv_mps',batch_integrated_s:'imu_batch_integrated_s'};
 }
 function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){

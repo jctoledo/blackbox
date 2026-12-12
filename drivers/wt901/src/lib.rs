@@ -72,8 +72,8 @@ impl PacketType {
         }
     }
 
-    #[allow(dead_code)] // Helper function for future use
-    fn to_u8(self) -> u8 {
+    /// WT901 wire type for a checksum-valid parsed packet.
+    pub fn to_u8(self) -> u8 {
         match self {
             PacketType::Accel => 0x51,
             PacketType::Gyro => 0x52,
@@ -206,6 +206,11 @@ impl Wt901Parser {
         }
 
         Some(packet_type)
+    }
+
+    /// Read immediately after feed_byte returns a packet, before feeding more bytes.
+    pub fn last_packet_axes(&self) -> [i16; 3] {
+        [2, 4, 6].map(|i| i16::from_le_bytes([self.buffer[i], self.buffer[i + 1]]))
     }
 
     /// Get reference to current IMU data
