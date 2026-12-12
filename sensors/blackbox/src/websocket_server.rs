@@ -135,6 +135,14 @@ impl TelemetryServerState {
     }
 
     /// Replace the latest typed context under a brief lock; serialize only on reads.
+    pub fn retain_boot_yaw(&self, entry: crate::gps_log::BootYaw) {
+        if let Ok(mut log) = self.gps_log.lock() {
+            if log.boot_yaw.len() < crate::gps_log::BOOT_YAW_CAPACITY {
+                log.boot_yaw.push(entry);
+            }
+        }
+    }
+
     pub fn publish_recording_metadata(
         &self,
         snapshot: crate::recording_metadata::RecordingMetadata,
@@ -507,7 +515,21 @@ impl TelemetryServer {
                 let diagnostics = param("diag") == Some("1");
                 let snapshot = gps_state.gps_log.lock().ok().map(|mut log| {
                     let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-                    log.snapshot_since(now_us, cursor, diagnostics)
+                    let mut snapshot = log.snapshot_since(now_us, cursor, diagnostics);
+                    if diagnostics {
+                        let after = cursor
+                            .filter(|c| c.0 == snapshot.boot_id)
+                            .and_then(|_| param("yaw_after")?.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        snapshot.boot_yaw.extend(
+                            log.boot_yaw
+                                .iter()
+                                .skip(after)
+                                .take(snapshot.events.len())
+                                .copied(),
+                        );
+                    }
+                    snapshot
                 });
 
                 let mut response = req.into_response(

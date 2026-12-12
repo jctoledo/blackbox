@@ -1446,8 +1446,33 @@ function gpsRows(batch,cursor,receivedAt){
         rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),...gpsDiagnosticFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
         next={boot:batch.boot_id,seq:e.seq};
     }
+    if(batch.boot_yaw!=null){
+        if(!Array.isArray(batch.boot_yaw)||batch.boot_yaw.length>rows.length)throw Error('Invalid startup yaw count');
+        const after=cursor?.boot===batch.boot_id?(cursor.yawAfter??0):0;
+        batch.boot_yaw.forEach((entry,i)=>{
+            const row=rows[i];
+            Object.assign(row,yawFields(entry.sample,'boot_yaw_'));
+            if(!integer(entry.accepted_total)||!integer(entry.rejected_total))throw Error('Invalid yaw totals');
+            row.boot_yaw_index=after+i+1;
+            row.boot_yaw_accepted_total=entry.accepted_total;
+            row.boot_yaw_rejected_total=entry.rejected_total;
+        });
+        if(next)next.yawAfter=after+batch.boot_yaw.length;
+    }else if(next&&cursor?.boot===next.boot&&cursor.yawAfter!=null){
+        next.yawAfter=cursor.yawAfter;
+    }
     if(rows.length&&integer(batch.snapshot_us))rows[rows.length-1].gps_snapshot_us=batch.snapshot_us;
     return{rows,cursor:next};
+}
+function yawFields(sample,prefix){
+    if(!sample||!Number.isSafeInteger(sample.host_us)||sample.host_us<0||!Number.isFinite(sample.raw_deg))throw Error('Invalid yaw sample');
+    const fields={[prefix+'host_us']:sample.host_us,[prefix+'wt901_deg']:sample.raw_deg};
+    if(sample.accepted!=null){
+        if(typeof sample.accepted!=='boolean'||!Number.isFinite(sample.prior_rad)||!Number.isFinite(sample.post_rad))throw Error('Invalid yaw decision');
+        fields[prefix+'accepted']=Number(sample.accepted);
+        fields[prefix+'prior_rad']=sample.prior_rad;fields[prefix+'post_rad']=sample.post_rad;
+    }
+    return fields;
 }
 function gpsDiagnosticFields(event){
     const fields={};
@@ -1462,6 +1487,7 @@ function gpsDiagnosticFields(event){
         put('ekf_yaw_rad',ekf.yaw_rad);put('ekf_update_us',ekf.update_us);put('ekf_outcome',ekf.outcome);
         for(const [key,column] of Object.entries(predictionColumns()))put(column,ekf.window?.[key]);
         put('imu_horizontal_energy_m2_s3',ekf.window?.horizontal_energy);
+        if(ekf.window?.yaw)Object.assign(fields,yawFields(ekf.window.yaw,'yaw_'));
         const stages=ekf.window?.stages;
         if(stages)for(const [key,index,column] of imuStageSchema())put(column,index===null?stages[key]:stages[key]?.[index]);
     }
@@ -1498,7 +1524,7 @@ async function collectGpsLog(){
     const recording=sessionId;
     gpsRequest=(async()=>{
         try{
-            const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
+            const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq+'&yaw_after='+(gpsCursor.yawAfter??0):'';
             const response=await requestDevice('/api/gps-log?diag='+(recordingContext?.diagnostics===false?'0':'1')+cursor,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
@@ -1516,6 +1542,8 @@ async function collectGpsLog(){
 function gpsSamplesToCSV(samples,includeHeader=true){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM'];
     const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k),'gps_snapshot_us',...imuStageSchema().map(x=>x[2]),'imu_horizontal_energy_m2_s3'];
+    for(const prefix of ['yaw_','boot_yaw_'])for(const key of ['host_us','wt901_deg','accepted','prior_rad','post_rad'])diagnosticKeys.push(prefix+key);
+    diagnosticKeys.push('boot_yaw_index','boot_yaw_accepted_total','boot_yaw_rejected_total');
     keys.push(...diagnosticKeys);
     return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
 }
@@ -1538,7 +1566,7 @@ function imuStageSchema(){
     return imuStageSchema.columns;
 }
 function predictionColumns(){
-    return {packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
+    return {yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading'};
 }
 function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){
