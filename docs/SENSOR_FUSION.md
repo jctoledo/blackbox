@@ -110,3 +110,20 @@ The GPS velocity correction used a median gain of 0.029 on this altitude-beta dr
 The updated covariance model adds 0.05 (m/s)² of per-axis velocity variance per integrated second for unmodeled acceleration. This value is a tuning choice. It is separate from per-sample acceleration variance and is included in new recording metadata as `q_velocity_model`. The speed display, stationary detector and IMU rotation are unchanged. Higher GPS gain also gives noisy velocity fixes more influence.
 
 Run `python3 scripts/replay_velocity_diagnostics.py GPS.csv SESSION.csv` on the paired December 6 beta exports. The comparison holds the recorded inertial increments, GPS vectors, update decisions and ZUPTs fixed. It reconstructs each nominal prior variance from the recorded gain and the beta's 0.2 (m/s)² measurement variance. It then propagates the extra variance and a separate velocity estimate. Centered GPS differences label acceleration and braking **only for scoring**. This is a same-drive GPS agreement test. It does not validate physical speed or model the effect of the new browser poll timing.
+
+### Experimental pitch replay
+
+The candidate propagates Euler pitch using the body gyro and blends back toward
+WT901 pitch with a five-second time constant. The first prediction after a gap
+longer than 200 ms takes WT901 pitch as its starting point. Both gravity removal
+and the subsequent acceleration rotation use the same pitch. The extra GPS CSV
+field `imu_sample_prediction_pitch_deg` records that value.
+
+Run `python3 scripts/replay_prediction_pitch.py GPS.csv [GPS.csv ...]` on v0.0.6
+exports. Each receiver window supplies integrated gyro rotation, measured time
+and the final accelerometer sample. The replay checks the reconstructed baseline
+against the actual logged rotation. It freezes recorded yaw, bias and velocity
+gains, and estimates the velocity difference using the last sample for each
+window. Centered GPS speed changes score maneuvers. The separate aligned-heading
+experiment assumes device X faces forward when no mount angle was saved. Neither
+drive provides independent pitch, mount or speed truth.
