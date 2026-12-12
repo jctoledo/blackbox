@@ -61,12 +61,7 @@ impl BootYawSampler {
             }
             None => false,
         };
-        if first
-            || milestone
-            || (bucket < 24
-                && self.last_bucket != Some(bucket)
-                && (decisions == 0 || sample.accepted.is_some()))
-        {
+        if first || milestone || (bucket < 24 && self.last_bucket != Some(bucket)) {
             self.last_bucket = Some(bucket);
             Some(BootYaw {
                 sample,
@@ -208,7 +203,8 @@ impl GpsLogSnapshot {
                 if i != 0 {
                     bytes.push(b',');
                 }
-                serde_json::to_writer(&mut bytes, entry).expect("finite yaw observation");
+                bytes
+                    .extend_from_slice(&serde_json::to_vec(entry).expect("finite yaw observation"));
                 if bytes.len() >= 2048 {
                     write(&bytes)?;
                     bytes.clear();
@@ -383,6 +379,22 @@ mod tests {
         let last = retained.last().unwrap();
         assert_eq!((last.accepted_total, last.rejected_total), (29_999, 1));
         assert_eq!(last.sample.accepted, Some(false));
+    }
+
+    #[test]
+    fn raw_only_buckets_survive_after_fusion_has_started() {
+        let mut sampler = BootYawSampler::default();
+        let mut observation = YawObservation::raw(10, 0.0);
+        observation.accepted = Some(true);
+        sampler.observe(observation).unwrap();
+        for us in [5_000_000, 10_000_000] {
+            let entry = sampler.observe(YawObservation::raw(us, -30.0)).unwrap();
+            assert_eq!(entry.sample.accepted, None);
+            assert_eq!(entry.accepted_total, 1);
+            assert!(sampler
+                .observe(YawObservation::raw(us + 1, -30.0))
+                .is_none());
+        }
     }
 
     #[test]

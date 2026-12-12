@@ -201,16 +201,6 @@ fn main() {
             .ok();
     }
 
-    // Clear IMU UART buffer after detection (limited reads to avoid infinite loop)
-    // IMU continuously sends data, so we just do a few reads to clear backlog
-    {
-        let mut flush_buf = [0u8; 256];
-        for _ in 0..5 {
-            let _ = imu_uart.read(&mut flush_buf, 0); // Non-blocking
-        }
-    }
-    FreeRtos::delay_ms(10);
-
     // Boot sequence - purple for AP mode, blue for station mode
     status_mgr.led_mut().set_low().unwrap();
     FreeRtos::delay_ms(1000);
@@ -516,6 +506,12 @@ fn main() {
     }
 
     // Create sensor manager
+    // UART1 has been receiving through LED, Wi-Fi and GPS initialization.
+    // Preserve the separately timestamped probe history and start the runtime
+    // parser on fresh bytes. The UART driver owns this port for its lifetime.
+    if unsafe { esp_idf_svc::sys::uart_flush_input(1) } != esp_idf_svc::sys::ESP_OK {
+        log::warn!("Unable to clear IMU RX backlog at startup");
+    }
     let mut sensors = SensorManager::new(imu_uart, gps_uart, config.gps.warmup_fixes);
 
     let mut parked_bias = imu_bias_collection::ParkedBiasCollection::default();

@@ -173,3 +173,8 @@ in the GPS window or the last observed angle if no attempt was made. The
 `yaw_window_accepted` and `yaw_window_rejected` columns count all attempts in
 that window. Packet times are host receive times and can be shared within a
 UART drain.
+
+While connected to the powered controller, Diagnostics → Recording → Startup
+yaw CSV downloads the complete retained history directly, including before any
+GPS fix or phone recording. A short GPS recording may carry only part of that
+history because each receiver row carries at most one startup observation.

@@ -509,6 +509,25 @@ impl TelemetryServer {
                         .find(|(k, _)| *k == name)
                         .map(|(_, v)| v)
                 };
+                if param("startup_csv") == Some("1") {
+                    let history = gps_state.gps_log.lock().ok().map(|log| (log.latest().0, log.boot_yaw.clone()));
+                    let mut response = req.into_response(200, None, &[
+                        ("Content-Type", "text/csv"), ("Cache-Control", "no-store"),
+                        ("Content-Disposition", "attachment; filename=blackbox_startup_yaw.csv"),
+                    ])?;
+                    response.write_all(b"boot_id,boot_yaw_index,boot_yaw_host_us,boot_yaw_wt901_deg,boot_yaw_accepted,boot_yaw_prior_rad,boot_yaw_post_rad,boot_yaw_accepted_total,boot_yaw_rejected_total\n")?;
+                    if let Some((boot, history)) = history {
+                        for (i, entry) in history.iter().enumerate() {
+                            let sample = entry.sample;
+                            let line = format!("{},{},{},{},{},{},{},{},{}\n", boot, i + 1,
+                                sample.host_us, sample.raw_deg, sample.accepted.map_or_else(String::new, |v| u8::from(v).to_string()),
+                                sample.prior_rad.map_or_else(String::new, |v| v.to_string()),
+                                sample.post_rad.map_or_else(String::new, |v| v.to_string()), entry.accepted_total, entry.rejected_total);
+                            response.write_all(line.as_bytes())?;
+                        }
+                    }
+                    return Ok(());
+                }
                 let cursor = param("boot")
                     .and_then(|v| v.parse().ok())
                     .zip(param("after").and_then(|v| v.parse().ok()));
