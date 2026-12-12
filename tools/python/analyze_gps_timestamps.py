@@ -26,6 +26,7 @@ def analyze(rows):
     for line, row in enumerate(rows, 2):
         if row.get("startup_yaw_only") == "1":
             continue
+
         def number(key, optional=False):
             value = row.get(key)
             if optional and value == '':

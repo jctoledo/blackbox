@@ -1414,10 +1414,12 @@ async function stopRecording(){
     recordingBusy=true;
     const owner=recordingContext,ownerId=sessionId;
     checkpointDrive(owner,'stop'); // Stop fence and duration precede every await.
+    const pendingGps=gpsRequest;
     const finalGps=collectGpsLog();
     rec=false;updateRecUI();
     try{
         await finalGps;
+        if(pendingGps&&(owner?.yawBoot!=null||owner?.yawSaveFailed))await collectGpsLog();
         await saveChunk();
         if(db&&ownerId)await patchRecordingSession(db,ownerId,{status:'complete',chunks:chunkIndex});
     }catch(e){recordingError='Recording could not be finalized. Keep this tab open and export from Saved data.';console.error('Recording remains recoverable in this tab:',e)}
@@ -1540,7 +1542,7 @@ async function saveStartupYaw(database,owner,batch){
 }
 async function collectGpsLog(){
     if(gpsRequest)return gpsRequest;
-    if(!rec)return;
+    if(!rec&&!recordingBusy)return;
     const recording=sessionId;
     gpsRequest=(async()=>{
         try{
