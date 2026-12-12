@@ -339,3 +339,24 @@ over a second on both clocks, with a trajectory consistent with GPS velocity.
 The tests cover a single jump, duplicates, interrupted fixes and recovery in motion
 and at rest. A receiver that is persistently wrong but internally consistent can
 still pass this check. These changes do not correct the forward pitch error.
+
+### Experimental pitch compensation on the two v0.0.6 recordings
+
+Pre-fix speed RMSE in km/h, using the same scored rows in each pair:
+
+| Recording | Selected motion | Rows | Recorded | Gyro-supported pitch replay |
+|---|---|---:|---:|---:|
+| 14-09-46 | Accelerating | 308 | 2.09 | 2.07 |
+| 14-09-46 | Braking | 370 | 3.64 | 3.76 |
+| 14-17-28 | Accelerating | 18 | 0.89 | 1.16 |
+| 14-17-28 | Braking | 26 | 1.13 | 0.95 |
+
+Rows overlap. The selection scores centered receiver speed changes above 1 or
+below −1 m/s², at speed above 2 m/s, with a usable prediction sample. The first
+drive's leveled device X recovered from −0.45 to −1.59 m/s² under braking, while
+the GPS direction of travel saw −0.016 and −0.009 m/s² respectively. Applying
+the logged heading alignment as an extra replay experiment reduced braking
+acceleration RMSE on this drive from 2.30 to 0.96 m/s² but raised its steady
+error from 0.25 to 0.92. Neither mechanism passed both drives. The data support
+keeping this candidate experimental. Firmware samples, gyro timing within each
+window and relearned stationary bias cannot be fully reconstructed.

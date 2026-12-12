@@ -14,12 +14,12 @@ def read_number(row, key):
     return float(row[key] or "nan")
 
 
-def replay(path):
+def replay(path, continuous_only=False):
     with open(path, newline="") as stream:
         rows = list(csv.DictReader(stream))
     if len({r["boot_id"] for r in rows}) != 1:
         raise ValueError("split recording at boot boundaries")
-    pitch = previous = None
+    pitch = previous = previous_reported = None
     posterior_delta = 0j
     speed_errors = {"acceleration": [], "braking": [], "steady": []}
     groups = {"acceleration": [], "braking": [], "steady": []}
@@ -27,7 +27,7 @@ def replay(path):
         def val(key):
             return read_number(row, key)
 
-        if row["ekf_outcome"] == "2" or row["fix_accepted"] != "1":
+        if row["ekf_outcome"] == "2":
             posterior_delta = 0j
         at = val("imu_sample_host_us")
         measured = val("imu_integrated_s")
@@ -44,9 +44,13 @@ def replay(path):
         if previous is None or not 0 < at - previous <= 200_000:
             pitch = reported
         else:
-            predicted = pitch + rotation
+            # The export cannot locate a skip within the window. Where
+            # measured time leaves a gap, approximate its angle change from
+            # the two reported attitudes spanning that window.
+            gap = (at - previous) * 1e-6 - measured
+            predicted = pitch + (reported - previous_reported if gap > .000025 else rotation)
             pitch = predicted + measured / (5.0 + measured) * (reported - predicted)
-        previous = at
+        previous, previous_reported = at, reported
         course = math.atan2(val("ekf_gps_north_mps"), val("ekf_gps_east_mps"))
         yaw = val("imu_sample_yaw_rad")
         roll = math.radians(val("imu_sample_roll_deg"))
@@ -70,13 +74,19 @@ def replay(path):
         gains = (val("ekf_gain_east"), val("ekf_gain_north"))
         if row["ekf_outcome"] == "1" and all(map(math.isfinite, gains)):
             posterior_delta = complex((1-gains[0])*prior_delta.real, (1-gains[1])*prior_delta.imag)
-        else:
+        elif row["ekf_outcome"] == "2":
             posterior_delta = 0j
+        else:
+            posterior_delta = prior_delta
         if i < 6 or i + 6 >= len(rows) or row["ekf_outcome"] != "1":
             continue
         before, after = rows[i-6], rows[i+6]
         if any(r["fix_accepted"] != "1" for r in rows[i-6:i+7]):
             continue
+        if continuous_only:
+            epochs = [read_number(r, "receiver_utc_us_of_day") for r in rows[i-6:i+7]]
+            if any(not 0 < newer-older <= 120_000 for older, newer in zip(epochs, epochs[1:])):
+                continue
         span = (read_number(after, "receiver_utc_us_of_day") -
                 read_number(before, "receiver_utc_us_of_day")) / 1e6
         if not 0 < span < .8 or val("speed_mps") <= 2 or val("imu_skip_dt") != 0:
@@ -106,7 +116,7 @@ def replay(path):
         if items:
             means = [statistics.mean(c) for c in zip(*items)]
             rms = [math.sqrt(statistics.mean((r[j]-r[0])**2 for r in items)) for j in (3,4,5)]
-            print(name, len(items), "GPS, device X old/new, forward old/pitch/pitch+aligned:",
+            print(name, len(items), "GPS, leveled device X old/new, forward old/pitch/pitch+aligned:",
                   *(round(x,3) for x in means), "forward RMSE:", *(round(x,3) for x in rms))
             errors = speed_errors[name]
             print("  pre-fix speed RMSE, km/h, recorded and pitch-only replay:",
@@ -118,5 +128,7 @@ if __name__ == "__main__":
     from pathlib import Path
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("gps", type=Path, nargs="+")
-    for filename in parser.parse_args().gps:
-        replay(filename)
+    parser.add_argument("--continuous-only", action="store_true")
+    args = parser.parse_args()
+    for filename in args.gps:
+        replay(filename, args.continuous_only)

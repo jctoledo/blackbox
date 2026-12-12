@@ -63,19 +63,35 @@ fn earlier_fixes_are_not_replayed_and_repeated_skips_do_not_extend_the_horizon()
 fn prediction_pitch_preserves_short_force_transients_and_follows_physical_rotation() {
     use blackbox_host_tests::imu_evidence::PredictionPitch;
     let mut pitch = PredictionPitch::default();
-    let mut time = 1000;
-    assert_eq!(pitch.update(time, 0.01, 6.0, 0.0), 6.0);
+    let mut time: u64 = 1000;
+    assert_eq!(
+        pitch.update(interval(time.saturating_sub(10_000), time), 0.01, 6.0, 0.0),
+        6.0
+    );
     for _ in 0..20 {
         time += 10_000;
-        let angle = pitch.update(time, 0.01, -5.0, 0.0);
+        let angle = pitch.update(interval(time.saturating_sub(10_000), time), 0.01, -5.0, 0.0);
         assert!(angle > 5.5);
     }
+    // The gyro missed the first 90 ms. A physical 6° pitch change in the
+    // attitude packets must still advance the estimate across that interval.
+    time += 100_000;
+    let angle = pitch.update(interval(time - 10_000, time), 0.01, 1.0, 0.0);
+    assert!(angle > 11.4);
     time += 250_000;
-    assert_eq!(pitch.update(time, 0.01, -4.0, 0.0), -4.0);
+    assert_eq!(
+        pitch.update(interval(time.saturating_sub(10_000), time), 0.01, -4.0, 0.0),
+        -4.0
+    );
     for i in 1..=20 {
         time += 10_000;
         let expected = -4.0 + i as f32 * 0.2;
-        let actual = pitch.update(time, 0.01, expected, 20_f32.to_radians());
+        let actual = pitch.update(
+            interval(time.saturating_sub(10_000), time),
+            0.01,
+            expected,
+            20_f32.to_radians(),
+        );
         assert!((actual - expected).abs() < 0.001);
     }
 }

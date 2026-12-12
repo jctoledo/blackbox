@@ -130,7 +130,8 @@ Each GPS diagnostic row keeps the last IMU sample used for prediction in its win
 | `imu_sample_rotated_{east,north}_mps2` | Horizontal acceleration passed into EKF prediction |
 | `imu_sample_ekf_bias_{east,north}_mps2` | Learned bias the EKF subtracts from that prediction |
 | `imu_sample_host_us`, `imu_sample_attitude_us`, `imu_sample_dt_s` | Device poll time, most recent attitude receive time, and prediction interval |
-| `imu_sample_roll_deg`, `imu_sample_pitch_deg`, `imu_sample_yaw_rad` | Attitude used in the rotation, with yaw measured from east toward north |
+| `imu_sample_roll_deg`, `imu_sample_pitch_deg`, `imu_sample_yaw_rad` | WT901 roll and pitch, and EKF yaw measured from east toward north |
+| `imu_sample_prediction_pitch_deg` | Pitch actually used to remove gravity and rotate acceleration on the experimental pitch branch. v0.0.6 uses reported pitch. |
 | `imu_sample_mount_rad`, `imu_sample_aligned_course_rad`, `imu_sample_fusion_{pitch,roll}_correction_deg` | Mounting and alignment context for comparison with the separate vehicle acceleration signal |
 
 For a straight acceleration or braking interval, compare raw, calibrated and linear body axes first. Then project the rotated vector onto the receiver direction of travel and compare with GPS speed change over several fixes. The sample represents one prediction. For the full window, use `sqrt(imu_horizontal_energy_m2_s3 / imu_integrated_s)` when integrated time is positive. This is the RMS horizontal acceleration before learned bias subtraction. A large RMS alongside a small mean vector points to variation or cancellation between predictions.

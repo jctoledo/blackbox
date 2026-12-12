@@ -9,24 +9,39 @@ pub const MAX_IMU_AGE_MS: u32 = 200;
 /// and a slow absolute reference, since sustained gyro integration drifts.
 #[derive(Default)]
 pub struct PredictionPitch {
-    previous: Option<(u64, f32)>,
+    previous: Option<(u64, f32, f32)>,
 }
 
 impl PredictionPitch {
-    pub fn update(&mut self, at_us: u64, dt: f32, reported_deg: f32, rate_rad_s: f32) -> f32 {
+    pub fn update(
+        &mut self,
+        interval: AccelInterval,
+        dt: f32,
+        reported_deg: f32,
+        rate_rad_s: f32,
+    ) -> f32 {
         const AHRS_TIME_CONSTANT_S: f32 = 5.0;
         let pitch = match self.previous {
-            Some((at, last))
-                if at_us
+            Some((at, last, last_reported))
+                if interval
+                    .at_us
                     .checked_sub(at)
                     .is_some_and(|gap| gap > 0 && gap <= u64::from(MAX_IMU_AGE_MS) * 1000) =>
             {
-                let predicted = last + rate_rad_s.to_degrees() * dt;
+                // Across a short unmeasured gap only the change in reported
+                // attitude spans the whole interval. Integrating the new rate
+                // over that gap would assume motion we never measured.
+                let delta = if at == interval.previous_us {
+                    rate_rad_s.to_degrees() * dt
+                } else {
+                    reported_deg - last_reported
+                };
+                let predicted = last + delta;
                 predicted + dt / (AHRS_TIME_CONSTANT_S + dt) * (reported_deg - predicted)
             }
             _ => reported_deg,
         };
-        self.previous = Some((at_us, pitch));
+        self.previous = Some((interval.at_us, pitch, reported_deg));
         pitch
     }
 }

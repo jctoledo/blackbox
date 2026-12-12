@@ -805,7 +805,7 @@ fn main() {
                     if let Some(heading_rate) = evidence.rates.heading {
                         let imu = sensors.imu_parser.data();
                         let pitch_deg = prediction_pitch.update(
-                            imu_at_us,
+                            interval,
                             dt,
                             imu.pitch,
                             evidence.rates.pitch_rate,
@@ -951,8 +951,6 @@ fn main() {
                 && sensors.gps_parser.is_warmed_up()
                 && sensors.gps_parser.last_fix().valid
             {
-                let (ax_corr, ay_corr, az_corr) = sensors.imu_parser.get_accel_corrected();
-
                 // Always update position from GPS first (even when stationary)
                 // This prevents EKF from diverging during extended stops
                 if let Some((x, y)) = sensors.gps_parser.to_local_coords() {
@@ -983,22 +981,22 @@ fn main() {
                     estimator.ekf.lock_yaw();
                     diagnostics.record_zupt();
 
-                    let (ax_b, ay_b, az_b) = remove_gravity(
-                        ax_corr,
-                        ay_corr,
-                        az_corr,
-                        sensors.imu_parser.data().roll,
-                        sensors.imu_parser.data().pitch,
-                    );
-                    let (ax_e, ay_e) = body_to_earth(
-                        ax_b,
-                        ay_b,
-                        az_b,
-                        sensors.imu_parser.data().roll,
-                        sensors.imu_parser.data().pitch,
-                        estimator.ekf.yaw(),
-                    );
-                    estimator.update_bias(ax_e, ay_e);
+                    // Use the same calibrated, gravity-free sample as prediction.
+                    if let Some(stage) = prediction_window.stages.filter(|stage| {
+                        gps_now_us.saturating_sub(stage.host_us)
+                            <= u64::from(imu_evidence::MAX_IMU_AGE_MS) * 1000
+                    }) {
+                        let [x, y, z] = stage.linear;
+                        let (east, north) = body_to_earth(
+                            x,
+                            y,
+                            z,
+                            stage.roll_deg,
+                            stage.prediction_pitch_deg,
+                            estimator.ekf.yaw(),
+                        );
+                        estimator.update_bias(east, north);
+                    }
                     estimator.reset_speed();
                 } else {
                     // Issue 4: Store current aligned heading while moving
@@ -1048,6 +1046,7 @@ fn main() {
 
         if let Some(bias) = sensors.poll_parked_bias(now_ms, &mut parked_bias) {
             sensors.imu_parser.set_bias(bias);
+            prediction_window.stages = None;
             estimator.ekf.clear_acceleration_bias();
             sensor_fusion.reset_after_acceleration_calibration();
             if let Some(ref mut snapshot) = recording_metadata {
