@@ -1384,6 +1384,7 @@ async function startRecording(){
         const owner={sessionId:id,diagnostics:recordFusionDiagnostics,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
         owner.driveSession.apply({owner:id,type:'start',...recordingClock()});latestDriveRecording=null;
         resetGpsLogHealth(id);if(typeof resetPerformanceRuns==='function')resetPerformanceRuns();gpsCursor=null;gpsLogStatus='Waiting for GPS timestamp log…';sessionId=id;sessionStart=started;chunkIndex=0;lastSaveMono=null;rec=true;recordingError='';
+        void collectGpsLog();
         void captureRecordingMetadata(db,owner);
     }catch(e){recordingError='Storage error — recording not started';console.error(e)}
     finally{recordingBusy=false;updateRecUI()}
@@ -1447,7 +1448,7 @@ function gpsRows(batch,cursor,receivedAt){
         rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),...gpsDiagnosticFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
         next={boot:batch.boot_id,seq:e.seq};
     }
-    if(batch.boot_yaw!=null){
+    if(batch.startup_after==null&&batch.boot_yaw!=null){
         if(!Array.isArray(batch.boot_yaw)||batch.boot_yaw.length>rows.length)throw Error('Invalid startup yaw count');
         const after=cursor?.boot===batch.boot_id?(cursor.yawAfter??0):0;
         batch.boot_yaw.forEach((entry,i)=>{
@@ -1519,18 +1520,42 @@ function gpsLogReadiness(now=performance.now()){
     return null;
 }
 // End GPS log health core.
+// Commit before acknowledging the independent startup cursor. Each recording
+// owns its snapshots, including any additional controller boots it observes.
+async function saveStartupYaw(database,owner,batch){
+    const boot=batch.boot_id,after=batch.startup_after,entries=batch.boot_yaw??[];
+    const history=owner.startupYaw??{},saved=history[boot]??[];
+    if(!Number.isSafeInteger(after)||after<0||after>saved.length||!Array.isArray(entries)||after+entries.length>43)throw Error('Invalid startup yaw cursor');
+    const rows=entries.map((entry,i)=>{
+        const fields=yawFields(entry.sample,'boot_yaw_');
+        for(const v of [entry.accepted_total,entry.rejected_total])if(!Number.isSafeInteger(v)||v<0)throw Error('Invalid startup yaw totals');
+        return {...fields,boot_yaw_index:after+i+1,boot_yaw_accepted_total:entry.accepted_total,boot_yaw_rejected_total:entry.rejected_total};
+    });
+    if(after+rows.length>saved.length){
+        const updated={...history,[boot]:saved.concat(rows.slice(saved.length-after))};
+        if(!await patchRecordingSession(database,owner.sessionId,{startupYaw:updated}))throw Error('Recording no longer available');
+        owner.startupYaw=updated;
+    }
+    owner.yawBoot=boot;
+}
 async function collectGpsLog(){
     if(gpsRequest)return gpsRequest;
     if(!rec)return;
     const recording=sessionId;
     gpsRequest=(async()=>{
         try{
-            const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq+'&yaw_after='+(gpsCursor.yawAfter??0):'';
-            const response=await requestDevice('/api/gps-log?diag='+(recordingContext?.diagnostics===false?'0':'1')+cursor,{maxBytes:128*1024});
+            const owner=recordingContext;
+            const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
+            const yawCursor=owner?.yawBoot!=null?'&yaw_boot='+owner.yawBoot+'&yaw_after='+(owner.startupYaw?.[owner.yawBoot]?.length??0):'';
+            const response=await requestDevice('/api/gps-log?diag='+(recordingContext?.diagnostics===false?'0':'1')+cursor+'&startup=1'+yawCursor,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
             const result=gpsRows(batch,gpsCursor,Date.now());
+            if(batch.startup_after!=null&&owner){
+                await saveStartupYaw(db,owner,batch);
+                if(recording!==sessionId)return;
+            }
             if(chunkBuffer.length+result.rows.length>MAX_PENDING_SAMPLES){checkpointDrive(recordingContext,'interrupt');rec=false;recordingError='Recording stopped: too many unsaved samples. Keep this tab open and export.';return}
             chunkBuffer.push(...result.rows);recordingContext?.driveSession?.apply({owner:recording,type:'gps',rows:result.rows});gpsCursor=result.cursor;noteGpsLogHealth(recording,'connected',result.rows.length>0);if(typeof updatePerformanceRuns==='function')updatePerformanceRuns(result.rows);
             gpsLogStatus=result.rows.length?'GPS timestamps captured with this recording. Export GPS CSV from Saved data.':'GPS log connected; waiting for new receiver timestamps.';
@@ -1544,7 +1569,7 @@ function gpsSamplesToCSV(samples,includeHeader=true){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM'];
     const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k),'gps_snapshot_us',...imuStageSchema().map(x=>x[2]),'imu_horizontal_energy_m2_s3'];
     for(const prefix of ['yaw_','boot_yaw_'])for(const key of ['host_us','wt901_deg','accepted','prior_rad','post_rad'])diagnosticKeys.push(prefix+key);
-    diagnosticKeys.push('boot_yaw_index','boot_yaw_accepted_total','boot_yaw_rejected_total');
+    diagnosticKeys.push('boot_yaw_index','boot_yaw_accepted_total','boot_yaw_rejected_total','startup_yaw_only');
     keys.push(...diagnosticKeys);
     return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
 }
@@ -1638,7 +1663,8 @@ function updateRecUI(){
     renderCaptureHealth();
     if(typeof renderDrive==='function')renderDrive();
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
-    $('gps-log-status').textContent=gpsLogStatus;
+    const savedYaw=Object.values(recordingContext?.startupYaw??{}).reduce((count,history)=>count+history.length,0);
+    $('gps-log-status').textContent=gpsLogStatus+(savedYaw?' Startup yaw saved on phone ('+savedYaw+').':'');
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
     $('capture-fusion').disabled=rec||recordingBusy;
     const dot=$('recDot'),txt=$('recTxt'),btn=$('menu-rec'),dbtn=$('diag-rec'),stat=$('rec-status');
@@ -1756,6 +1782,7 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
     let session,sampleCount=0,matching=0,chunkCount=0;
     // Only Session CSV needs to join altitude that arrived after its telemetry
     // snapshot. Index sparse altitude fixes, keeping raw rows chunk-bounded.
+    const yawOffsets=new Map();
     const altitudeByFix=gpsOnly||runsOnly?null:new Map();
     const fixKey=row=>row.gpsBootId+':'+row.gpsSeq;
     const indexAltitude=rows=>{
@@ -1771,6 +1798,11 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
         if(runsOnly){for(const row of rows){if(gpsOnly?row.rowType===1:row.rowType!==1)matching++;for(const detector of detectors)detector.update(row)}}
         else{
             let selected=rows.filter(row=>gpsOnly?row.rowType===1:row.rowType!==1);
+            if(gpsOnly&&session?.startupYaw)selected=selected.map(row=>{
+                const boot=row.gpsBootId,index=yawOffsets.get(boot)??0,sample=session.startupYaw[boot]?.[index];
+                if(!sample)return row;
+                yawOffsets.set(boot,index+1);return {...row,...sample};
+            });
             if(joinAltitude)selected=selected.map(row=>{
                 const fix=row.gpsOk===1?altitudeByFix.get(fixKey(row)):null;
                 return fix&&fix.gpsAltitudeFixUtcUs===row.gpsUtcUs?{...row,...fix}:row;
@@ -1814,7 +1846,15 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
         };
     });
     append(pending,joinedAltitude);
-    if(!chunkCount&&!pending.length)throw new Error('No data in recording');
+    if(gpsOnly&&!runsOnly&&session?.startupYaw){
+        for(const [key,history] of Object.entries(session.startupYaw)){
+            const boot=Number(key),remaining=history.slice(yawOffsets.get(boot)??0);
+            if(!remaining.length)continue;
+            const rows=remaining.map(sample=>({...sample,rowType:1,gpsBootId:boot,startup_yaw_only:1}));
+            parts.push(serialize(rows,false));matching+=rows.length;
+        }
+    }
+    if(!matching&&!chunkCount&&!pending.length)throw new Error('No data in recording');
     if(!matching)throw Error(gpsOnly?'No GPS timestamp evidence in this recording. Use updated firmware and record while connected.':'No dashboard samples in recording');
     if(runsOnly)parts.push(runExportToCSV(detectors));
     const b=new Blob(parts,{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');
@@ -3887,6 +3927,14 @@ function validateBackup(value){
     const sessions=unique(data.sessions,'sessionId'),tracks=unique(data.tracks,'id');unique(data.references,'id');unique(data.history,'id');
     for(const s of data.sessions){
         backupCheck(integer(s.sessionId)&&finite(s.startTime)&&s.startTime>=0,'invalid session timestamp');
+        if(s.startupYaw!==undefined){
+            backupCheck(s.startupYaw&&typeof s.startupYaw==='object'&&!Array.isArray(s.startupYaw),'invalid startup yaw');
+            const allowed=new Set(['boot_yaw_host_us','boot_yaw_wt901_deg','boot_yaw_accepted','boot_yaw_prior_rad','boot_yaw_post_rad','boot_yaw_index','boot_yaw_accepted_total','boot_yaw_rejected_total']);
+            for(const [boot,history] of Object.entries(s.startupYaw)){
+                backupCheck(integer(+boot)&&+boot<=0xffffffff&&String(+boot)===boot&&Array.isArray(history)&&history.length<=43,'invalid startup boot');
+                history.forEach((r,i)=>backupCheck(r&&Object.entries(r).every(([k,v])=>allowed.has(k)&&finite(v))&&integer(r.boot_yaw_host_us)&&finite(r.boot_yaw_wt901_deg)&&r.boot_yaw_index===i+1&&integer(r.boot_yaw_accepted_total)&&integer(r.boot_yaw_rejected_total)&&(r.boot_yaw_accepted===undefined?r.boot_yaw_prior_rad===undefined&&r.boot_yaw_post_rad===undefined:[0,1].includes(r.boot_yaw_accepted)&&finite(r.boot_yaw_prior_rad)&&finite(r.boot_yaw_post_rad)),'invalid startup sample'));
+            }
+        }
         if(s.drive!==undefined){let projected;try{projected=projectDrive(s.drive)}catch{backupCheck(false,'invalid Drive summary')}backupCheck(sameRecordingMetadata(projected,s.drive),'invalid Drive summary payload')}
         if(s.recordingMetadata!==undefined){let projected;try{projected=projectRecordingMetadata(s.recordingMetadata)}catch{backupCheck(false,'invalid recording metadata')}backupCheck(sameRecordingMetadata(projected,s.recordingMetadata),'invalid recording metadata payload')}
     }

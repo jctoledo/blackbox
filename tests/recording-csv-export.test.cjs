@@ -139,3 +139,22 @@ test('GPS diagnostics survive ingest, durable chunks and Saved data CSV export',
  }
  db.close();
 });
+
+test('startup yaw commits without receiver fixes and exports offline after retries and reboot',async()=>{
+ const db=await database(),{c}=context(db);
+ vm.runInContext(slice('function gpsRows(','// GPS log health core.')+slice('async function saveStartupYaw(','async function collectGpsLog(')+slice('function patchRecordingSession(','async function captureRecordingMetadata('),c);
+ const owner={sessionId:1};
+ function batch(boot,after,ids){
+  return {boot_id:boot,startup_after:after,boot_yaw:ids.map((n)=>({sample:{host_us:n*10,raw_deg:-n,accepted:null},accepted_total:0,rejected_total:0}))};
+ }
+ const first=batch(7,0,[1,2,3]);
+ await c.saveStartupYaw(db,owner,first);await c.saveStartupYaw(db,owner,first);
+ await c.saveStartupYaw(db,owner,batch(7,3,[4]));await c.saveStartupYaw(db,owner,batch(8,0,[1,2]));
+ const {c:offline,blobs}=context(db);await offline.exportSessionById(1,true);
+ const csv=async blob=>{const [header,...lines]=(await blob.text()).trimEnd().split('\n');return lines.map(l=>Object.fromEntries(header.split(',').map((key,i)=>[key,l.split(',')[i]])))};
+ let rows=await csv(blobs[0]);assert.equal(rows.length,6);assert.ok(rows.every(r=>r.startup_yaw_only==='1'&&r.rmc_seq===''&&r.host_parse_us===''));
+ await new Promise(resolve=>{const tx=db.transaction('chunks','readwrite');tx.objectStore('chunks').put(chunk(0,[gps(0),gps(1)]));tx.oncomplete=resolve});
+ await offline.exportSessionById(1,true);rows=await csv(blobs[1]);assert.equal(rows.length,6);assert.equal(rows[0].rmc_seq,'1');assert.equal(rows[1].startup_yaw_only,'');
+ assert.deepEqual(rows.map(r=>[r.boot_id,r.boot_yaw_index]),[['7','1'],['7','2'],['7','3'],['7','4'],['8','1'],['8','2']]);
+ db.close();
+});

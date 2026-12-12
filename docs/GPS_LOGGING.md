@@ -178,3 +178,17 @@ While connected to the powered controller, Diagnostics → Recording → Startup
 yaw CSV downloads the complete retained history directly, including before any
 GPS fix or phone recording. A short GPS recording may carry only part of that
 history because each receiver row carries at most one startup observation.
+
+### Automatic startup capture in v0.0.8
+
+Starting a recording requests all retained startup observations and immediately
+commits them to that recording on the phone. Recording polls retry on failure
+and fetch new observations, including after a controller restart. This works
+before GPS has a fix and with detailed live EKF diagnostics turned off.
+“Startup yaw saved on phone” confirms the phone has committed the displayed
+number of observations. Export the usual GPS CSV from Saved data after the drive.
+
+The export matches startup history to rows from the same boot. If a boot has
+more retained observations than GPS rows, extra observations appear with
+`startup_yaw_only=1` and empty receiver fields. Use `boot_yaw_host_us` for
+their time and exclude those rows when computing GPS cadence or distance.

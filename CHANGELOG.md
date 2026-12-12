@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.8] - 2026-12-11
+
+- Start recording to save the complete retained startup yaw history on the phone. The normal GPS CSV includes it, even on short recordings and before a GPS fix. The recording panel shows the saved count.
+
 ## [0.0.7] - 2026-12-11
 
 - Save early WT901 yaw observations before Wi-Fi starts and retain startup EKF yaw decisions for later GPS CSV export.

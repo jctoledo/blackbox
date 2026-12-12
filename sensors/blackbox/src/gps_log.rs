@@ -176,6 +176,8 @@ pub struct GpsLogSnapshot {
     pub events: Vec<GpsEvent>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub boot_yaw: Vec<BootYaw>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub startup_after: Option<usize>,
 }
 impl GpsLogSnapshot {
     /// Bound temporary HTTP memory even when a fresh client requests the whole ring.
@@ -197,6 +199,9 @@ impl GpsLogSnapshot {
             }
         }
         bytes.push(b']');
+        if let Some(after) = self.startup_after {
+            bytes.extend_from_slice(format!(",\"startup_after\":{after}").as_bytes());
+        }
         if !self.boot_yaw.is_empty() {
             bytes.extend_from_slice(b",\"boot_yaw\":[");
             for (i, entry) in self.boot_yaw.iter().enumerate() {
@@ -337,6 +342,7 @@ impl GpsLog {
             latest_seq: self.published_seq,
             snapshot_us: now_us,
             boot_yaw: Vec::new(),
+            startup_after: None,
             events: self
                 .events
                 .iter()

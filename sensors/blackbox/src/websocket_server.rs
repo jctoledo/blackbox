@@ -535,7 +535,16 @@ impl TelemetryServer {
                 let snapshot = gps_state.gps_log.lock().ok().map(|mut log| {
                     let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
                     let mut snapshot = log.snapshot_since(now_us, cursor, diagnostics);
-                    if diagnostics {
+                    if param("startup") == Some("1") {
+                        // Yaw has its own boot and cursor. A phone can persist the
+                        // entire retained history before the first receiver fix.
+                        let after = param("yaw_boot").and_then(|v| v.parse::<u32>().ok())
+                            .filter(|boot| *boot == snapshot.boot_id)
+                            .and_then(|_| param("yaw_after")?.parse::<usize>().ok())
+                            .filter(|after| *after <= log.boot_yaw.len()).unwrap_or(0);
+                        snapshot.startup_after = Some(after);
+                        snapshot.boot_yaw.extend_from_slice(&log.boot_yaw[after..]);
+                    } else if diagnostics {
                         let after = cursor
                             .filter(|c| c.0 == snapshot.boot_id)
                             .and_then(|_| param("yaw_after")?.parse::<usize>().ok())
