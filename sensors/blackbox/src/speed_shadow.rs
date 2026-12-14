@@ -80,12 +80,10 @@ impl SpeedShadow {
     pub fn forecasts(&self, now: u64) -> (Option<Forecast>, Option<Forecast>) {
         (
             self.previous.and_then(|a| a.forecast(now)),
-            self.probe
-                .and_then(|a| a.forecast(now))
-                .and_then(|mut f| {
-                    f.checkpoint_ms = [200, 500, 1000][self.probe_stage];
-                    (f.age_us >= u32::from(f.checkpoint_ms) * 1000).then_some(f)
-                }),
+            self.probe.and_then(|a| a.forecast(now)).and_then(|mut f| {
+                f.checkpoint_ms = [200, 500, 1000][self.probe_stage];
+                (f.age_us >= u32::from(f.checkpoint_ms) * 1000).then_some(f)
+            }),
         )
     }
 

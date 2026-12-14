@@ -225,3 +225,21 @@ completed in the same read share a timestamp. Sensor-side acquisition time
 is unknown. Blank trace fields mean no retained trace on that row. Existing
 CSV timestamps, sequence gaps and poll intervals can be compared with beta.1
 to check recording overhead.
+
+### Beta.3 speed forecast comparison
+
+Enable EKF recording diagnostics and export the GPS CSV. Run
+`python3 scripts/score_shadow_speed.py path/to/blackbox_gps.csv` for each drive.
+Errors are against the incoming receiver speed. Compare matched sample counts,
+RMSE, p95, maximum and the fraction outside 0.3 km/h for each maneuver.
+The scorer groups braking and acceleration by average speed change from the
+anchor exceeding 0.5 m/s² in magnitude.
+
+The forecast timestamp precedes the UART poll. Each next-fix comparison uses
+the preceding fix. The probe keeps one GPS speed anchor while integrating the
+calibrated forward accelerometer through intervening fixes. It records the
+first eligible target past each 200, 500 and 1000 ms checkpoint. Inspect actual
+age_us, measured_s, ready and ekf_outcome for late targets, partial IMU coverage,
+trend warmup and stationary or rejected updates. Forecast speeds use m/s and
+trend uses m/s². A blank forecast indicates missing coverage. Receiver
+measurement latency and absolute road speed require an independent reference.
