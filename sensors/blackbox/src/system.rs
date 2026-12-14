@@ -43,6 +43,7 @@ pub struct SensorManager {
     last_angle_us: u64,
     last_poll_us: Option<u64>,
     last_trace_us: u64,
+    pub last_rmc_log: (u64, u64),
     bias_interrupted: bool,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
@@ -65,6 +66,7 @@ impl SensorManager {
             last_angle_us: 0,
             last_poll_us: None,
             last_trace_us: 0,
+            last_rmc_log: (0, 0),
             bias_interrupted: false,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
@@ -325,6 +327,7 @@ impl SensorManager {
                         self.gps_altitude.observe(&self.gps_parser, host_us, ekf);
                         let fix = *self.gps_parser.last_fix();
                         let seq = server.map_or(0, |s| s.record_gps_event(timing, &fix, host_us));
+                        self.last_rmc_log = (seq, host_us);
                         self.gps_timing.push_fix(fix, host_us, seq);
                         if !fix.valid || !(0.0..0.5 / 3.6).contains(&fix.speed) {
                             self.bias_interrupted = true;

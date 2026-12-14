@@ -106,6 +106,12 @@ pub struct ImuDrainTrace {
 #[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct PredictionWindow {
     pub packets: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_at_us: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_next: Option<crate::speed_shadow::Forecast>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_probe: Option<Box<crate::speed_shadow::Forecast>>,
     pub forward_cal_dv: f32,
     pub forward_tilt_dv: f32,
     pub forward_net_dv: f32,

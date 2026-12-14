@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.3] - 2026-12-13
+
+- Records four speed forecasts before reading each GPS update. The GPS CSV includes their common anchor, elapsed time, integrated IMU time, and results at 0.2, 0.5 and 1 second. Live speed selection follows beta.2.
+- Records the last moving prediction when the next valid fix triggers a stop or a rejected velocity update. The 5 Hz build uses longer trend windows to gather enough samples.
+
 ## [0.0.9-beta.2] - 2026-12-12
 
 - Keeps beta.1 velocity tuning and records forward velocity increments before tilt compensation, after leveling, and after EKF bias subtraction on every successful prediction.

@@ -18,6 +18,7 @@ mod nvs_storage;
 mod recording_metadata;
 mod recording_metadata_device;
 mod rgb_led;
+mod speed_shadow;
 mod system;
 mod telemetry_http;
 mod udp_stream;
@@ -528,6 +529,7 @@ fn main() {
     }
     let mut publisher = TelemetryPublisher::new(udp_stream, mqtt_opt, telemetry_state.clone());
     // Create lap timer (configured via HTTP API)
+    let mut speed_shadow = speed_shadow::SpeedShadow::new(config.gps.update_rate_hz);
     let mut prediction_window = gps_log::PredictionWindow::default();
     let mut lap_timer = LapTimer::new();
     let mut pending_lap_flags = 0u8;
@@ -873,6 +875,7 @@ fn main() {
                             prediction_window.batch_forward_delta += delta * dt;
                             prediction_window.batch_integrated_s += dt;
                         }
+                        speed_shadow.integrate(forward * dt, dt);
                         prediction_window.forward_cal_dv += forward * dt;
                         prediction_window.forward_tilt_dv += (ax_e * c + ay_e * s) * dt;
                         prediction_window.forward_net_dv +=
@@ -954,6 +957,9 @@ fn main() {
             }
         }
 
+        // Freeze both forecasts before the target RMC can enter the parser.
+        let shadow_at = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+        let (next_forecast, probe_forecast) = speed_shadow.forecasts(shadow_at);
         // Poll GPS and update EKF correction
         let gps_updated =
             sensors.poll_gps(telemetry_state.as_deref(), &diagnostics, &mut estimator.ekf);
@@ -971,6 +977,9 @@ fn main() {
             let mut recorded_update = None;
             // Rates count each valid RMC at ingest; estimation remains latest-only.
             let is_new_fix = gps_ingest::take_latest_fix(&mut sensors.gps_parser);
+            if is_new_fix && !sensors.gps_parser.last_fix().valid {
+                speed_shadow.reset();
+            }
 
             if is_new_fix
                 && sensors.gps_parser.is_warmed_up()
@@ -1097,6 +1106,28 @@ fn main() {
                 ) = sensors.gps_parser.altitude_sentence_counts();
                 prediction_window.gps_checksum_rejects_total =
                     sensors.gps_parser.checksum_rejects();
+                let timing = sensors.gps_parser.rmc_timing();
+                let (seq, parse_us) = sensors.last_rmc_log;
+                if let Some(epoch) = timing.utc_us.filter(|_| seq > 0 && shadow_at <= parse_us) {
+                    let consecutive = speed_shadow.observe(
+                        seq,
+                        epoch,
+                        timing.date_ddmmyy,
+                        parse_us,
+                        sensors.gps_parser.last_fix().speed,
+                        probe_forecast.is_some(),
+                    );
+                    if consecutive && next_forecast.is_some() {
+                        prediction_window.shadow_at_us = Some(shadow_at);
+                        prediction_window.shadow_next = next_forecast;
+                        prediction_window.shadow_probe = probe_forecast.map(Box::new);
+                    }
+                    if gain.is_none() {
+                        speed_shadow.reset();
+                    }
+                } else {
+                    speed_shadow.reset();
+                }
                 recorded_update = Some(gps_log::VelocityUpdate {
                     predicted,
                     yaw_rad,
