@@ -1005,6 +1005,28 @@ mod tests {
     }
 
     #[test]
+    fn both_axes_use_the_variance_selected_by_the_vector_residual() {
+        for (measurement, fallback, expected_r) in [
+            ((3.0, 0.0), Some(0.2), 0.02),
+            ((2.2, 2.2), Some(0.2), 0.2),
+            ((2.2, 2.2), None, 0.02),
+        ] {
+            let mut ekf = Ekf::with_config(EkfConfig {
+                r_vel: 0.02,
+                r_vel_large_residual: fallback,
+                ..EkfConfig::default()
+            });
+            ekf.p[3] = 0.02;
+            ekf.p[4] = 0.04;
+            let gains = ekf
+                .update_velocity_with_gain(measurement.0, measurement.1)
+                .unwrap();
+            assert!((gains.0 - 0.02 / (0.02 + expected_r)).abs() < 1e-6);
+            assert!((gains.1 - 0.04 / (0.04 + expected_r)).abs() < 1e-6);
+        }
+    }
+
+    #[test]
     fn large_course_residual_still_allows_velocity_recovery() {
         let mut ekf = Ekf::with_config(EkfConfig {
             r_vel: 0.02,
