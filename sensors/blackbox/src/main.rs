@@ -522,7 +522,7 @@ fn main() {
     }
 
     // Create state estimator and telemetry publisher
-    let mut estimator = StateEstimator::new();
+    let mut estimator = StateEstimator::new(config.ekf);
     if let (Some(metadata), Some(server)) = (&mut recording_metadata, &telemetry_state) {
         metadata.set_ekf(&estimator.ekf.config);
         server.publish_recording_metadata(metadata.clone());

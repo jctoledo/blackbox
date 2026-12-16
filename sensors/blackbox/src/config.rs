@@ -293,6 +293,12 @@ impl SystemConfig {
             }
         }
 
+        // Drive-test tuning for the receiver and rate represented in the recordings.
+        // A smaller variance gives each accepted ENU velocity more weight.
+        if config.gps.model == GpsModel::NeoM9n && config.gps.update_rate_hz == 25 {
+            config.ekf.r_vel = 0.02;
+        }
+
         // GPS baud rate override (optional)
         if let Some(baud) = option_env!("GPS_BAUD") {
             if let Ok(b) = baud.parse::<u32>() {

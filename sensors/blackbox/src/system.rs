@@ -6,7 +6,7 @@ use std::sync::Arc;
 /// Implements proper separation of concerns and dependency inversion
 use esp_idf_hal::uart::UartDriver;
 // Import from framework crate
-use sensor_fusion::ekf::Ekf;
+use sensor_fusion::ekf::{Ekf, EkfConfig};
 use sensor_fusion::velocity::{select_best_velocity_with_source, VelocitySource};
 
 use crate::{
@@ -415,9 +415,9 @@ pub struct StateEstimator {
 }
 
 impl StateEstimator {
-    pub fn new() -> Self {
+    pub fn new(config: EkfConfig) -> Self {
         Self {
-            ekf: Ekf::new(),
+            ekf: Ekf::with_config(config),
             mode_classifier: ModeClassifier::new(),
         }
     }
