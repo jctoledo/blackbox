@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.5] - 2026-12-15
+
+- Completed laps refine a saved circuit or stage where at least three of the seven most recent qualifying passes agree within 2.5 m. The dashboard applies the update when you stop recording, stop timing, or switch tracks. Timing gates and pace references are independent of map updates.
+- Export the track before and after a session to compare its centerline. The track JSON includes the source points from qualifying laps. GPS gaps, uncertain positions, and ambiguous branches are excluded from the affected sections.
+- This beta builds on beta.4, including its M9N velocity tuning and recording diagnostics. Use the image matching your receiver. Real-drive map repeatability still needs field validation.
+
 ## [0.0.9-beta.4] - 2026-12-15
 
 - The NEO-M9N 25 Hz drive beta gives small GPS velocity corrections more weight in the EKF. Its per-axis measurement variance is 0.02 (m/s)² when the ENU velocity discrepancy is at most 3 m/s, and 0.2 (m/s)² above that threshold. This tuning targets speed agreement at the following fix. The NEO-6M uses 0.2 (m/s)².

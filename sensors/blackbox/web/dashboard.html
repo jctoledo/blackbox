@@ -1415,6 +1415,7 @@ async function stopRecording(){
     if(recordingBusy)return;
     recordingBusy=true;
     const owner=recordingContext,ownerId=sessionId;
+    const timedTrack=activeTrack;
     checkpointDrive(owner,'stop'); // Stop fence and duration precede every await.
     const pendingGps=gpsRequest;
     const finalGps=collectGpsLog();
@@ -1426,6 +1427,7 @@ async function stopRecording(){
         if(db&&ownerId)await patchRecordingSession(db,ownerId,{status:'complete',chunks:chunkIndex});
     }catch(e){recordingError='Recording could not be finalized. Keep this tab open and export from Saved data.';console.error('Recording remains recoverable in this tab:',e)}
     finally{recordingBusy=false;updateRecUI()}
+    if(timedTrack?.centerline?.length)await finishLapMap(timedTrack);
 }
 
 // GPS evidence rows share the durable recording chunks and backup flow, but
@@ -1910,7 +1912,7 @@ async function getTrackDataStats(){
     let totalBytes=0;
     const result=tracks.map(t=>{
         const ref=refMap.get(t.id);
-        const tBytes=estimateObjectSize(t);
+        const tBytes=estimateObjectSize(t)+(t.mapTraceBytes||0);
         const rBytes=ref?estimateObjectSize(ref):0;
         totalBytes+=tBytes+rBytes;
         const corners=typeof t.corners==='number'?t.corners:(Array.isArray(t.corners)?t.corners.length:0);
@@ -2012,12 +2014,167 @@ class TrackRecorder{
     _gpsQualityRating(sigma){if(sigma<2.5)return'excellent';if(sigma<4.0)return'good';if(sigma<6.0)return'fair';return'poor'}
     cancel(){this.recording=false}
     // Finish recording - uses this.gpsRef (set at start) as the coordinate reference
-    finish(trackName){if(!this.recording||this.keyPoints.length<10)return null;this.recording=false;const centerline=this._smoothPath(this.keyPoints,3);const startLine=this._calculateTimingLine(centerline,'start');let finishLine=null;if(this.trackType==='point_to_point')finishLine=this._calculateTimingLine(centerline,'finish');const bounds=this._calculateBounds(centerline);const totalDist=this._calculatePathLength(centerline);const quality=this._assessQuality();return{id:'track_'+Date.now()+'_'+Math.random().toString(36).substr(2,9),name:trackName,type:this.trackType,created:Date.now(),startLine:startLine,finishLine:finishLine,centerline:centerline,bounds:bounds,totalDistance:totalDist,origin:{x:this.startPos.x,y:this.startPos.y},gpsOrigin:this.gpsRef,quality:quality,corners:this.cornerCount,keyPoints:this.keyPoints.length}}
+    finish(trackName){if(!this.recording||this.keyPoints.length<10)return null;this.recording=false;const centerline=this._smoothPath(this.keyPoints,3);const startLine=this._calculateTimingLine(centerline,'start');let finishLine=null;if(this.trackType==='point_to_point')finishLine=this._calculateTimingLine(centerline,'finish');const bounds=TrackRecorder.bounds(centerline);const totalDist=TrackRecorder.pathLength(centerline);const quality=this._assessQuality();return{id:'track_'+Date.now()+'_'+Math.random().toString(36).substr(2,9),name:trackName,type:this.trackType,created:Date.now(),startLine:startLine,finishLine:finishLine,centerline:centerline,bounds:bounds,totalDistance:totalDist,origin:{x:this.startPos.x,y:this.startPos.y},gpsOrigin:this.gpsRef,quality:quality,corners:this.cornerCount,keyPoints:this.keyPoints.length}}
     _smoothPath(pts,ws){if(!pts||pts.length===0)return[];if(pts.length<=ws)return pts.map(p=>({...p}));const result=[];const hw=Math.floor(ws/2);for(let i=0;i<pts.length;i++){const s=Math.max(0,i-hw),e=Math.min(pts.length-1,i+hw),w=pts.slice(s,e+1);if(w.length===0){result.push({...pts[i]});continue}let sx=0,sy=0,sw=0;for(let j=0;j<w.length;j++){const df=Math.abs(j-(i-s)),pw=1/(1+df*0.5),sg=w[j].sigma||3.0,qw=1/(sg+0.5),wt=pw*qw;sx+=w[j].x*wt;sy+=w[j].y*wt;sw+=wt}const x=sw>0?sx/sw:pts[i].x,y=sw>0?sy/sw:pts[i].y;result.push({x:isNaN(x)?pts[i].x:x,y:isNaN(y)?pts[i].y:y,lat:pts[i].lat,lon:pts[i].lon,heading:pts[i].heading,speed:pts[i].speed,sigma:pts[i].sigma,t:pts[i].t,curvature:pts[i].curvature,isCorner:pts[i].isCorner})}return result}
     _calculateTimingLine(cl,which='start'){if(!cl||cl.length===0)return{p1:[0,12],p2:[0,-12],direction:0};const idx=which==='start'?Math.min(2,cl.length-1):Math.max(0,cl.length-3);const ns=5,s=Math.max(0,idx-ns),e=Math.min(cl.length-1,idx+ns),pts=cl.slice(s,e+1);let sx=0,sy=0,sw=0;for(const p of pts){const wt=1/(p.sigma||3.0+0.5);sx+=p.x*wt;sy+=p.y*wt;sw+=wt}const cx=sw>0?sx/sw:cl[idx].x,cy=sw>0?sy/sw:cl[idx].y;const safeCx=isNaN(cx)?0:cx,safeCy=isNaN(cy)?0:cy;let dir=0;if(pts.length>=2){const f=pts[0],l=pts[pts.length-1];dir=Math.atan2(l.y-f.y,l.x-f.x)}const w=12,perp=dir+Math.PI/2;return{p1:[safeCx+Math.cos(perp)*w,safeCy+Math.sin(perp)*w],p2:[safeCx-Math.cos(perp)*w,safeCy-Math.sin(perp)*w],direction:dir}}
-    _calculateBounds(cl){if(!cl||cl.length===0)return{minX:0,minY:0,maxX:100,maxY:100};let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;for(const p of cl){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y)}return{minX,minY,maxX,maxY}}
-    _calculatePathLength(cl){if(!cl||cl.length<2)return 0;let len=0;for(let i=1;i<cl.length;i++){const dx=cl[i].x-cl[i-1].x,dy=cl[i].y-cl[i-1].y;len+=Math.sqrt(dx*dx+dy*dy)}return len}
+    static bounds(cl){if(!cl||cl.length===0)return{minX:0,minY:0,maxX:100,maxY:100};let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;for(const p of cl){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y)}return{minX,minY,maxX,maxY}}
+    static pathLength(cl){if(!cl||cl.length<2)return 0;let len=0;for(let i=1;i<cl.length;i++){const dx=cl[i].x-cl[i-1].x,dy=cl[i].y-cl[i-1].y;len+=Math.sqrt(dx*dx+dy*dy)}return len}
     _assessQuality(){if(this.keyPoints.length===0)return{rating:'poor',avgUncertainty:5.0,goodSampleRatio:0,corners:0,totalPoints:0};const vp=this.keyPoints.filter(p=>p.sigma<4.0);const ts=this.keyPoints.reduce((s,p)=>s+(p.sigma||3.0),0);const as=ts/this.keyPoints.length;const displayCorners=this.inCorner?this.cornerCount+1:this.cornerCount;const gr=vp.length/this.keyPoints.length;let rating='good';if(isNaN(as)||as>4.5||gr<0.7)rating='fair';if(isNaN(as)||as>6.0||gr<0.5)rating='poor';return{rating:rating,avgUncertainty:isNaN(as)?3.0:as,goodSampleRatio:isNaN(gr)?0.5:gr,corners:displayCorners,totalPoints:this.keyPoints.length}}
+}
+
+// Map observations are GPS positions in the selected track's frame. Keep the
+// source with its lap. Each lap contributes at most one lateral offset per vertex.
+class MapLapCapture{
+    constructor(){this.points=[];this.last=null;this.failed=false}
+    add(timing,elapsed,origin,sigma){
+        if(this.failed)return;
+        const e=timing?.gps_event,age=timing?.gps_age_ms,boot=timing?.gps_boot_id;
+        if(!Number.isFinite(sigma)||sigma<0||sigma>4||!timing?.gps_valid||!e?.accepted||!e.active||!Number.isFinite(age)||age<0||age>250||
+            !Number.isSafeInteger(boot)||!Number.isSafeInteger(e.seq)||!Number.isSafeInteger(e.host_us)||
+            !validGpsCoordinates(e.lat,e.lon)||!Number.isFinite(e.course_rad)||!Number.isFinite(e.speed_mps)||e.speed_mps<1){
+            this.gap=true;return;
+        }
+        const last=this.last;
+        if(last&&boot===this.boot&&e.seq===last.seq)return;
+        const p=referencePosition({valid:true,lat:e.lat,lon:e.lon},origin);
+        if(!p){this.failed=true;return}
+        const t=elapsed-age;
+        if(!last){
+            if(t<0)return; // Fix precedes the start crossing.
+            if(t>750)this.gap=true;
+            this.boot=boot;this.first=e.seq;
+        }else{
+            const dt=(e.host_us-last.host)/1e6,d=Math.hypot(p.x-last.x,p.y-last.y);
+            if(boot!==this.boot||e.seq<=last.seq||dt<=0||t<last.t){this.failed=true;return}
+            if(dt>.75||t-last.t>750||d>3+1.7*Math.max(last.speed,e.speed_mps)*dt)this.gap=true;
+        }
+        this.last={seq:e.seq,host:e.host_us,t,speed:e.speed_mps,x:p.x,y:p.y};
+        const prior=this.points.at(-1);
+        if(this.gap||!prior||Math.hypot(p.x-prior.x,p.y-prior.y)>=2||t-prior.t>=400){
+            if(this.points.length>=6000){this.failed=true;return}
+            this.points.push({...p,t,course:e.course_rad,...(this.gap?{gap:true}:{})});
+            this.gap=false;
+        }
+    }
+    finish(duration){
+        const end=this.points.at(-1);
+        if(this.failed||this.points.length<10||duration<end.t)return null;
+        return {version:1,boot:this.boot,first:this.first,last:this.last.seq,points:this.points};
+    }
+}
+
+function mapBasePoint(p){return p.mapAnchor||p}
+
+function lapMapOffsets(track,trace){
+    const base=track.centerline.map(mapBasePoint),grid=new Map(),distance=[0];
+    // Index the original capture. Refinements never become new evidence.
+    for(let i=1;i<base.length;i++){
+        const a=base[i-1],b=base[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+        if(!Number.isFinite(len)||len>100)return null;
+        distance.push(distance[i-1]+len);
+        if(len<.05)continue;
+        const segment={i,a,ux:dx/len,uy:dy/len,len};
+        for(let x=Math.floor((Math.min(a.x,b.x)-7)/16);x<=Math.floor((Math.max(a.x,b.x)+7)/16);x++){
+            for(let y=Math.floor((Math.min(a.y,b.y)-7)/16);y<=Math.floor((Math.max(a.y,b.y)+7)/16);y++){
+                const key=x+','+y;
+                if(!grid.has(key))grid.set(key,[]);
+                grid.get(key).push(segment);
+            }
+        }
+    }
+    const length=distance.at(-1);
+    if(!(length>50))return null;
+    const offsets=Array(base.length).fill(null);
+    let previous=null,next=1,lastS=0,runStart=0,interrupted=false;
+    // Leave a margin at either end of an interrupted run. This also excludes
+    // the portion where a detour first diverges within the matching corridor.
+    function breakRun(){
+        interrupted=true;
+        if(previous){
+            for(let i=next-1;i>0&&distance[i]>=previous.s-15;i--)offsets[i]=null;
+        }
+        previous=null;
+    }
+    for(const p of trace.points){
+        if(p.gap)breakRun();
+        const east=Math.sin(p.course),north=Math.cos(p.course),candidates=[];
+        for(const seg of grid.get(Math.floor(p.x/16)+','+Math.floor(p.y/16))||[]){
+            if(east*seg.ux+north*seg.uy<.7)continue;
+            const dx=p.x-seg.a.x,dy=p.y-seg.a.y;
+            const along=Math.max(0,Math.min(seg.len,dx*seg.ux+dy*seg.uy));
+            const error=Math.hypot(dx-along*seg.ux,dy-along*seg.uy);
+            if(error<=7)candidates.push({s:distance[seg.i-1]+along,error});
+        }
+        candidates.sort((a,b)=>a.error-b.error);
+        const reach=previous?Math.hypot(p.x-previous.p.x,p.y-previous.p.y)*1.6+4:
+            (lastS===0&&p.t<=750&&!p.gap?25:Infinity);
+        const best=candidates.find(c=>c.s>=lastS-2&&c.s<=lastS+reach);
+        // Check competing branches before using direction-of-progress to choose
+        // one. Never use a reconnect chord or match through a backwards jump.
+        const ambiguous=best&&candidates.some(c=>{
+            const difference=Math.abs(c.s-best.s);
+            return difference>20&&(track.type!=='loop'||length-difference>20)&&c.error<=best.error+3;
+        });
+        if(!best||ambiguous){breakRun();continue}
+        if(previous&&best.s<=previous.s)continue;
+        if(!previous)runStart=best.s+(interrupted?15:0);
+        while(next<base.length-1&&distance[next]<=best.s){
+            if(previous&&distance[next]>=runStart&&distance[next]>=previous.s&&best.s-previous.s<=25){
+                const f=(distance[next]-previous.s)/(best.s-previous.s);
+                const x=previous.p.x+f*(p.x-previous.p.x)-base[next].x;
+                const y=previous.p.y+f*(p.y-previous.p.y)-base[next].y;
+                const dx=base[next+1].x-base[next-1].x,dy=base[next+1].y-base[next-1].y;
+                const lateral=(y*dx-x*dy)/Math.hypot(dx,dy);
+                if(Math.abs(lateral)<=7)offsets[next]=Math.round(lateral*10);
+            }
+            next++;
+        }
+        previous={s:best.s,p};
+        lastS=Math.max(lastS,best.s);
+    }
+    return offsets.some(Number.isFinite)?offsets:null;
+}
+
+function refineLapMap(track){
+    const base=track.centerline.map(mapBasePoint);
+    const centerline=track.centerline.map((p,i)=>{
+        const votes=track.mapPasses.map(pass=>pass.offsets[i]).filter(Number.isFinite).sort((a,b)=>a-b);
+        if(i===0||i===base.length-1||votes.length<3||votes.at(-1)-votes[0]>25)return p;
+        const dx=base[i+1].x-base[i-1].x,dy=base[i+1].y-base[i-1].y,len=Math.hypot(dx,dy);
+        if(len<.1)return p;
+        const offset=(votes[Math.floor((votes.length-1)/2)]+votes[Math.floor(votes.length/2)])/20;
+        const x=base[i].x-offset*dy/len,y=base[i].y+offset*dx/len;
+        if(x===p.x&&y===p.y)return p;
+        return {...p,mapAnchor:{x:base[i].x,y:base[i].y},x,y,lat:track.gpsOrigin.lat+y/111320,
+            lon:track.gpsOrigin.lon+x/(111320*Math.cos(track.gpsOrigin.lat*Math.PI/180))};
+    });
+    if(centerline.every((p,i)=>p===track.centerline[i]))return {...track,mapPending:false};
+    return {...track,centerline,bounds:TrackRecorder.bounds(centerline),
+        pathLength:TrackRecorder.pathLength(centerline),mapPending:false};
+}
+
+// All readers/writers operate on the committed track row, including when a
+// second browser tab finishes a session or the driver re-arms the same layout.
+async function finishLapMap(track){
+    if(!track?.centerline?.length)return track;
+    try{
+        if(!trackDb)await openTrackDB();
+        return await new Promise((resolve,reject)=>{
+            const tx=trackDb.transaction('tracks','readwrite'),store=tx.objectStore('tracks');
+            let saved;
+            tx.oncomplete=()=>resolve(saved);
+            tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Map update failed'));
+            const request=store.get(track.id);
+            request.onsuccess=()=>{
+                saved=request.result;
+                if(saved?.mapPending){saved=refineLapMap(saved);store.put(saved)}
+            };
+        });
+    }catch(error){
+        lapPersistenceError='Could not update the saved map. Arm the track again to retry.';updateRecUI();
+        console.error('Map refinement failed:',error);
+        return track;
+    }
 }
 
 // Track Manager IndexedDB (v3 adds lap_history for session history)
@@ -2252,13 +2409,45 @@ async function recordLapHistory(trackId,lapTimeMs,lapNum){
 }
 async function getLapHistory(trackId,limit=200){
     if(!trackDb)await openTrackDB();
-    return new Promise((res,rej)=>{const tx=trackDb.transaction('lap_history','readonly');const r=tx.objectStore('lap_history').index('trackId').getAll(IDBKeyRange.only(trackId));
-        r.onsuccess=()=>{const laps=r.result||[];laps.sort((a,b)=>b.timestamp-a.timestamp);const ltd=laps.slice(0,limit);
-            const sm=new Map();for(const l of ltd){if(!sm.has(l.sessionId))sm.set(l.sessionId,{sessionId:l.sessionId,sessionStart:l.sessionStart,laps:[],bestMs:Infinity});const s=sm.get(l.sessionId);s.laps.push(l);if(l.lapTimeMs<s.bestMs)s.bestMs=l.lapTimeMs}
-            const sessions=Array.from(sm.values());sessions.sort((a,b)=>b.sessionStart-a.sessionStart);for(const s of sessions)s.laps.sort((a,b)=>a.lapNumber-b.lapNumber);
-            res({sessions,totalLaps:laps.length})};r.onerror=()=>rej(r.error)})
+    return new Promise((resolve,reject)=>{
+        const tx=trackDb.transaction('lap_history'),history=tx.objectStore('lap_history');
+        const ids=history.index('trackId').getAllKeys(trackId),sessions=new Map();
+        // The v3 timestamp index orders all tracks. Walk its inexpensive keys,
+        // reading one matching lap at a time, up to the requested display limit.
+        // Older firmware can still open this database after a rollback.
+        ids.onsuccess=()=>{
+            const remaining=new Set(ids.result);
+            if(!remaining.size)return;
+            const scan=history.index('timestamp').openKeyCursor(null,'prev');
+            let count=0;
+            scan.onsuccess=()=>{
+                const cursor=scan.result;
+                if(!cursor)return;
+                if(!remaining.delete(cursor.primaryKey)){cursor.continue();return}
+                const row=history.get(cursor.primaryKey);
+                row.onsuccess=()=>{
+                    const lap=row.result;
+                    if(limit!==Infinity)delete lap.mapTrace;
+                    if(!sessions.has(lap.sessionId))sessions.set(lap.sessionId,{sessionId:lap.sessionId,sessionStart:lap.sessionStart,laps:[],bestMs:Infinity});
+                    const session=sessions.get(lap.sessionId);
+                    session.laps.push(lap);session.bestMs=Math.min(session.bestMs,lap.lapTimeMs);
+                    if(++count<limit&&remaining.size)cursor.continue();
+                };
+            };
+        };
+        tx.oncomplete=()=>{
+            const sorted=[...sessions.values()].sort((a,b)=>b.sessionStart-a.sessionStart);
+            for(const session of sorted)session.laps.sort((a,b)=>a.lapNumber-b.lapNumber);
+            resolve({sessions:sorted,totalLaps:ids.result.length});
+        };
+        tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Lap history unavailable'));
+    });
 }
 async function clearLapHistory(trackId=null){
+    function withoutLaps(track){
+        const {mapPasses,mapPending,mapTraceBytes,...saved}=track;
+        return {...saved,lapCount:0};
+    }
     if(!trackDb)await openTrackDB();
     await new Promise((resolve,reject)=>{
         const tx=trackDb.transaction(['tracks','lap_history'],'readwrite');
@@ -2266,11 +2455,11 @@ async function clearLapHistory(trackId=null){
         const history=tx.objectStore('lap_history'),tracks=tx.objectStore('tracks');
         if(trackId===null){
             history.clear();
-            const request=tracks.openCursor();request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.update({...cursor.value,lapCount:0});cursor.continue()}};
+            const request=tracks.openCursor();request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.update(withoutLaps(cursor.value));cursor.continue()}};
         }else{
             const request=history.index('trackId').openCursor(IDBKeyRange.only(trackId));
             request.onsuccess=()=>{const cursor=request.result;if(cursor){cursor.delete();cursor.continue()}};
-            const track=tracks.get(trackId);track.onsuccess=()=>{if(track.result)tracks.put({...track.result,lapCount:0})};
+            const track=tracks.get(trackId);track.onsuccess=()=>{if(track.result)tracks.put(withoutLaps(track.result))};
         }
     });
     if(activeTrack&&(trackId===null||activeTrack.id===trackId))activeTrack.lapCount=0;
@@ -2352,7 +2541,7 @@ class SpatialMatcher{
 // End spatial reference matching.
 class LapTracker{
     constructor(){this.reset()}
-    reset(){this.dist=0;this.lastPos=null;this.samples=[];this.startTime=null;this.lastSampleT=0;this.lastTime=null;this.reliable=true;this.spatialPoints=[];this.spatialOrigin=null;this.matcher=null;this.match=null}
+    reset(){this.dist=0;this.lastPos=null;this.samples=[];this.startTime=null;this.lastSampleT=0;this.lastTime=null;this.reliable=true;this.spatialPoints=[];this.mapCapture=null;this.spatialOrigin=null;this.matcher=null;this.match=null}
     invalidate(){this.reliable=false;this.lastPos=null}
     update(x,y,lapTimeMs,pos=null,origin=null){
         if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(lapTimeMs)){this.invalidate();return this.dist}
@@ -2670,6 +2859,8 @@ async function activateSavedTrack(id){return queueTrackCommand(async()=>{
     let track;
     try{track=await getTrack(id)}catch(error){alert('Could not load the saved track. '+error.message);return false}
     if(!track){alert('This track is no longer saved. Choose another track.');return false}
+    if(track.mapPending)track=await finishLapMap(track);
+    if(!track)return false;
     return activateTrackCommand(track);
 })}
 async function deactivateTrack(){return queueTrackCommand(()=>deactivateTrackCommand())}
@@ -2720,6 +2911,7 @@ async function activateTrackCommand(track){
         let loadedReference=null;
         try{loadedReference=await getRefLap(track.id)}catch(e){console.warn('Reference lap unavailable:',e)}
         expectedLapRevision=j.revision??null;
+        const priorTrack=activeTrack;
         activeTrack={...track,startLine:line,finishLine:finLine};referenceLap=loadedReference;referencePersistenceError='';updateRecUI();
         $('lap-result').hidden=true;lapResultGeneration++;
         suppressStartLineIndicator=false;
@@ -2753,6 +2945,7 @@ async function activateTrackCommand(track){
         $('lap-delta').textContent='—';
         $('lap-delta').className='bbLapHistValue bbNum delta';
         updateActiveTrackDisplay();
+        if(priorTrack?.centerline?.length)await finishLapMap(priorTrack);
         console.log('Track activated:',track.name,'Type:',track.type);return true;
     }catch(e){alert('Failed to configure lap timer: '+e.message);return false}finally{trackAutoDetector.endTrackChange()}
 }
@@ -2760,6 +2953,7 @@ async function activateTrackCommand(track){
 async function deactivateTrackCommand(){
     trackAutoDetector.beginTrackChange();
     try{const r=await requestDevice('/api/laptimer/configure?type=clear');if(!r.ok)throw new Error('Device rejected the request');const j=await r.json();if(j.error)throw new Error(j.error);expectedLapRevision=j.revision??null}catch(e){alert('Could not stop device timing. Reconnect and retry. '+e.message);return false}finally{trackAutoDetector.endTrackChange()}
+    const priorTrack=activeTrack;
     activeTrack=null;referenceLap=null;referencePersistenceError='';updateRecUI();clearSession();$('lap-result').hidden=true;lapResultGeneration++;
     if(lapTracker)lapTracker.reset();
     p2pNeedsWarmup=false;
@@ -2774,6 +2968,7 @@ async function deactivateTrackCommand(){
     $('lap-state').textContent='Ready for start';
     $('lap-state').classList.remove('timing','finished');
     updateActiveTrackDisplay();
+    if(priorTrack?.centerline?.length)await finishLapMap(priorTrack);
 }
 
 // Track Recording Functions
@@ -2919,16 +3114,16 @@ function confirmStopTiming(){
     if(confirm('Stop timing "'+activeTrack.name+'"?'))clearActiveTrack();
 }
 
-async function updateTrackBestLap(lapTimeMs){
+async function updateTrackBestLap(lapTimeMs,mapTrace=null){
     // Capture ownership before any asynchronous work: setup may change meanwhile.
     const owner=activeTrack,session=currentSessionId,sessionStart=currentSessionStart;
     if(!owner)return;
     const track={...owner},lap={id:genUUID(),trackId:owner.id,timestamp:Date.now(),lapTimeMs,sessionId:session,sessionStart};
     if(!session)throw new Error('No active lap history session');
     if(!trackDb)await openTrackDB();
-    const saved=await new Promise((resolve,reject)=>{
+    const writeLap=trace=>new Promise((resolve,reject)=>{
         const tx=trackDb.transaction(['tracks','lap_history'],'readwrite');let result,failure;
-        tx.oncomplete=()=>resolve(result);tx.onabort=tx.onerror=()=>reject(failure||tx.error||new Error('Lap result storage failed'));
+        tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(failure||tx.error||new Error('Lap result storage failed'));
         // Read inside the transaction so overlapping completions cannot lose counts
         // and an earlier failed completion cannot inflate a later saved result.
         const tracks=tx.objectStore('tracks'),request=tracks.get(track.id);
@@ -2936,9 +3131,34 @@ async function updateTrackBestLap(lapTimeMs){
             if(!request.result){failure=new Error('Track was deleted before the lap result could be saved');tx.abort();return}
             const previous=request.result;
             result={...previous,lapCount:(previous.lapCount||0)+1,bestLapMs:Math.min(previous.bestLapMs||Infinity,lapTimeMs),modified:Date.now()};
-            tracks.put(result);tx.objectStore('lap_history').add({...lap,lapNumber:result.lapCount});
+            const history={...lap,lapNumber:result.lapCount};
+            if(trace){
+                const passes=previous.mapPasses||[];
+                // Two tabs observing the same receiver lap still have one vote.
+                const duplicate=passes.some(p=>p.boot===trace.boot&&p.first<=trace.last&&trace.first<=p.last);
+                const offsets=duplicate?null:lapMapOffsets(previous,trace);
+                if(offsets){
+                    const {boot,first,last}=trace;
+                    result.mapPasses=[...passes.slice(-6),{boot,first,last,offsets}];
+                    result.mapPending=true;
+                }
+                if(!duplicate){
+                    history.mapTrace=trace;
+                    result.mapTraceBytes=(previous.mapTraceBytes||0)+estimateObjectSize(trace);
+                }
+            }
+            tracks.put(result);tx.objectStore('lap_history').add(history);
         };
     });
+    let saved;
+    try{saved=await writeLap(mapTrace)}
+    catch(error){
+        // An optional trace can be much larger than a timing result. After an
+        // aborted transaction, retry the same lap ID and owner without the trace.
+        if(!mapTrace||error.name!=='QuotaExceededError')throw error;
+        saved=await writeLap(null);
+        lapPersistenceError='Lap time saved. Browser storage was too full to save its map observations.';updateRecUI();
+    }
     if(activeTrack===owner){owner.bestLapMs=saved.bestLapMs;owner.lapCount=saved.lapCount}
 }
 
@@ -3503,6 +3723,7 @@ function clearUnconfirmedTiming(label){
     if(lapTracker){
         // A late response from before track activation must not taint a lap that has not started.
         if(lapTracker.startTime!=null||prevLapTimeMs>0)lapTracker.invalidate?.();
+        if(lapTracker.mapCapture)lapTracker.mapCapture.failed=true;
         lapTracker.matcher=null;lapTracker.match=null;
     }
     lastDeltaMs=0;deltaTrend=0;updateLapProgress(false);
@@ -3575,7 +3796,9 @@ function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
                 deltaEl.className='bbLapHistValue bbNum delta '+(deltaMs<0?'faster':deltaMs>0?'slower':'');
             }
             const displayBest=Math.min(activeTrack.bestLapMs||Infinity,completedMs);$('best-lap').textContent=fmtLapTime(displayBest);
-            updateTrackBestLap(completedMs).catch(e=>{lapPersistenceError='Lap result '+fmtLapTime(completedMs)+' could not be saved. Keep this tab open and note this result before closing.';setWarningNotice('recording-notice',lapPersistenceError);console.error('Lap history storage failed:',e)});
+            const mapTrace=timing&&lapCnt===prevLapCnt+1&&lapTracker?.mapCapture
+                ?lapTracker.mapCapture?.finish(completedMs):null;
+            updateTrackBestLap(completedMs,mapTrace).catch(e=>{lapPersistenceError='Lap result '+fmtLapTime(completedMs)+' could not be saved. Keep this tab open and note this result before closing.';setWarningNotice('recording-notice',lapPersistenceError);console.error('Lap history storage failed:',e)});
         }
         // Reset lap tracker for next lap
         if(lapTracker){lapTracker.reset();lastDeltaMs=0;deltaTrend=0}
@@ -3585,6 +3808,10 @@ function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
     }
     if((timing?timing.state==='timing':lapTimeMs>0)&&!countIncreased){
         // Track distance and calculate delta
+        if(lapTracker&&timing&&activeTrack.centerline?.length){
+            if(!lapTracker.mapCapture)lapTracker.mapCapture=new MapLapCapture();
+            lapTracker.mapCapture.add(timing,lapTimeMs,activeTrack.gpsOrigin,currentPos?.sigma);
+        }
         if(lapTracker&&currentPos&&currentPos.valid){
             lapTracker.update(currentPos.x,currentPos.y,lapTimeMs,currentPos,activeTrack.gpsOrigin);
             const isP2P=activeTrack&&activeTrack.type==='point_to_point';
@@ -3805,7 +4032,7 @@ function markTelemetryUnavailable(label){
     clearForces('No live force data');
     $('lap-result').hidden=true;lapResultGeneration++;
     if(lapTimerActive){$('lap-state').textContent='Timing unconfirmed';$('lap-state').classList.remove('timing');$('lap-section').classList.remove('timing')}
-    if(lapTracker)lapTracker.invalidate();updateLapProgress(false);updateDeltaBar({deltaMs:null,hasRef:!!referenceLap});
+    if(lapTracker){lapTracker.invalidate();if(lapTracker.mapCapture)lapTracker.mapCapture.gap=true}updateLapProgress(false);updateDeltaBar({deltaMs:null,hasRef:!!referenceLap});
     $('liveDot').classList.remove('on');$('gpsDot').classList.remove('on');$('stxt').textContent=label;
     $('gpsHz').textContent='GPS --';$('cluster-link').textContent=label;$('cluster-gps').textContent='GPS —';if(currentPos)currentPos.valid=false;lastGpsState=false;
     document.body.classList.add('telemetry-stale');
@@ -3978,6 +4205,13 @@ function validateBackup(value){
         backupCheck(line(t.startLine)&&(t.type!=='point_to_point'||line(t.finishLine)),'invalid timing line');
         backupCheck(t.gpsOrigin&&finite(t.gpsOrigin.lat)&&Math.abs(t.gpsOrigin.lat)<90&&finite(t.gpsOrigin.lon)&&Math.abs(t.gpsOrigin.lon)<=180,'invalid track origin');
         backupCheck(Array.isArray(t.centerline)&&t.centerline.every(p=>p&&coordinate(p.x)&&coordinate(p.y)),'invalid track path');
+        backupCheck(t.centerline.every(p=>p.mapAnchor===undefined||(p.mapAnchor&&coordinate(p.mapAnchor.x)&&coordinate(p.mapAnchor.y)&&Math.hypot(p.x-p.mapAnchor.x,p.y-p.mapAnchor.y)<=7.01)),'invalid captured map anchor');
+        if(t.mapPasses!==undefined){
+            backupCheck(Array.isArray(t.mapPasses)&&t.mapPasses.length<=7&&t.mapPasses.every(p=>p&&integer(p.boot)&&integer(p.first)&&integer(p.last)&&p.first<=p.last&&Array.isArray(p.offsets)&&p.offsets.length===t.centerline.length&&p.offsets.every(n=>n===null||(Number.isInteger(n)&&Math.abs(n)<=70))),'invalid map observations');
+        }
+        if(t.mapPasses)backupCheck(t.mapPasses.every((p,i)=>t.mapPasses.slice(0,i).every(q=>p.boot!==q.boot||p.first>q.last||q.first>p.last)),'overlapping map observations');
+        backupCheck(t.mapTraceBytes===undefined||integer(t.mapTraceBytes),'invalid map trace size');
+        backupCheck(t.mapPending===undefined||(typeof t.mapPending==='boolean'&&Array.isArray(t.mapPasses)),'invalid pending map update');
         backupCheck((t.pathLength==null||(finite(t.pathLength)&&t.pathLength>=0))&&(t.corners==null||integer(t.corners)),'invalid track statistics');
         backupCheck((t.bestLapMs==null||(finite(t.bestLapMs)&&t.bestLapMs>0))&&(t.lapCount==null||integer(t.lapCount)),'invalid track results');
     }
@@ -3990,7 +4224,11 @@ function validateBackup(value){
         backupCheck(r.samples[r.samples.length-2]<=r.totalDistance+1&&r.samples[r.samples.length-1]<=r.lapTimeMs+1000,'reference exceeds totals');
         if(r.spatial!==undefined)backupCheck(validSpatialReference(r.spatial,r.lapTimeMs),'invalid spatial reference');
     }
-    for(const lap of data.history)backupCheck(tracks.has(lap.trackId)&&typeof lap.sessionId==='string'&&finite(lap.timestamp)&&finite(lap.sessionStart)&&finite(lap.lapTimeMs)&&lap.lapTimeMs>0&&integer(lap.lapNumber),'invalid lap history');
+    for(const lap of data.history){
+        backupCheck(tracks.has(lap.trackId)&&typeof lap.sessionId==='string'&&finite(lap.timestamp)&&finite(lap.sessionStart)&&finite(lap.lapTimeMs)&&lap.lapTimeMs>0&&integer(lap.lapNumber),'invalid lap history');
+        const trace=lap.mapTrace;
+        if(trace!==undefined)backupCheck(trace&&trace.version===1&&integer(trace.boot)&&integer(trace.first)&&integer(trace.last)&&trace.last>=trace.first&&Array.isArray(trace.points)&&trace.points.length>=10&&trace.points.length<=6000&&trace.points.every((p,i)=>p&&coordinate(p.x)&&coordinate(p.y)&&(p.gap===undefined||p.gap===true)&&finite(p.course)&&finite(p.t)&&p.t>=0&&p.t<=lap.lapTimeMs&&(!i||p.t>=trace.points[i-1].t)),'invalid lap map trace');
+    }
     return{value,sampleCount,recordings:data.sessions.length,tracks:data.tracks.length,references:data.references.length,laps:data.history.length};
 }
 function normalizeBackup(value){
