@@ -296,6 +296,7 @@ impl SystemConfig {
         // Drive-test tuning for the receiver and rate represented in the recordings.
         // A smaller variance gives each accepted ENU velocity more weight.
         if config.gps.model == GpsModel::NeoM9n && config.gps.update_rate_hz == 25 {
+            config.ekf.r_vel_large_residual = Some(config.ekf.r_vel);
             config.ekf.r_vel = 0.02;
         }
 

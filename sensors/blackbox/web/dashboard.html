@@ -1279,8 +1279,10 @@ function projectRecordingSnapshot(value){
     if(mount!==null&&(!object(mount)||typeof mount.is_calibrated!=='boolean'||!Number.isFinite(mount.yaw_offset_rad)||Math.abs(mount.yaw_offset_rad)>3.4028234663852886e38))fail();
     const settings={};
     if(value.ekf!=null){
-        if(Object.hasOwn(value.ekf,'q_velocity_model')){
-            const q=value.ekf.q_velocity_model;if(!Number.isFinite(q)||q<0)fail();settings.q_velocity_model=q;
+        for(const key of ['q_velocity_model','r_vel_large_residual']){
+            if(Object.hasOwn(value.ekf,key)){
+                const v=value.ekf[key];if(!Number.isFinite(v)||v<0)fail();settings[key]=v;
+            }
         }
         for(const key of ['q_acc','q_gyro','q_bias','r_pos','r_vel','r_yaw']){
             if(!Number.isFinite(value.ekf[key])||value.ekf[key]<0)fail();

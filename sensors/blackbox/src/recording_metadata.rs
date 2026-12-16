@@ -40,6 +40,8 @@ struct EkfSettings {
     q_bias: f32,
     r_pos: f32,
     r_vel: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    r_vel_large_residual: Option<f32>,
     r_yaw: f32,
 }
 impl RecordingMetadata {
@@ -51,6 +53,7 @@ impl RecordingMetadata {
             q_bias: c.q_bias,
             r_pos: c.r_pos,
             r_vel: c.r_vel,
+            r_vel_large_residual: c.r_vel_large_residual,
             r_yaw: c.r_yaw,
         });
     }

@@ -40,6 +40,8 @@ pub struct EkfConfig {
     // Measurement noise parameters
     pub r_pos: f32, // (m)² - GPS position measurement noise
     pub r_vel: f32, // (m/s)² - GPS velocity measurement noise
+    /// Optional fallback variance for ENU velocity innovations above 3 m/s.
+    pub r_vel_large_residual: Option<f32>,
     pub r_yaw: f32, // (rad)² - Magnetometer yaw measurement noise
 }
 
@@ -52,6 +54,7 @@ impl Default for EkfConfig {
             q_bias: 1e-3,
             r_pos: 20.0,
             r_vel: 0.2,
+            r_vel_large_residual: None,
             r_yaw: 0.10,
         }
     }
@@ -650,16 +653,25 @@ impl Ekf {
             self.rejected_velocity += 1;
             return None;
         }
-        // VX update
-        let s_x = self.p[3] + self.config.r_vel;
+        let dx = z_vx - self.x[3];
+        let dy = z_vy - self.x[4];
+        // A single bad course can reverse a fast vehicle's ENU measurement
+        // while its reported speed barely changes. Give a large discrepancy
+        // the ordinary receiver weight. Repeated fixes can still recover.
+        let variance = if dx * dx + dy * dy > 3.0 * 3.0 {
+            self.config.r_vel_large_residual.unwrap_or(self.config.r_vel)
+        } else {
+            self.config.r_vel
+        };
+        let s_x = self.p[3] + variance;
         let k_x = self.p[3] / s_x;
-        self.x[3] += k_x * (z_vx - self.x[3]);
+        self.x[3] += k_x * dx;
         self.p[3] *= 1.0 - k_x;
 
         // VY update
-        let s_y = self.p[4] + self.config.r_vel;
+        let s_y = self.p[4] + variance;
         let k_y = self.p[4] / s_y;
-        self.x[4] += k_y * (z_vy - self.x[4]);
+        self.x[4] += k_y * dy;
         self.p[4] *= 1.0 - k_y;
 
         self.accepted_velocity += 1;
@@ -990,6 +1002,31 @@ mod tests {
             UpdateResult::Accepted,
             "Should accept when uncertainty is high"
         );
+    }
+
+    #[test]
+    fn large_course_residual_still_allows_velocity_recovery() {
+        let mut ekf = Ekf::with_config(EkfConfig {
+            r_vel: 0.02,
+            r_vel_large_residual: Some(0.2),
+            ..EkfConfig::default()
+        });
+        ekf.x[3] = 20.0;
+        ekf.p[3] = 0.02;
+        ekf.p[4] = 0.02;
+        let gain = ekf.update_velocity_with_gain(0.0, 20.0).unwrap().0;
+        assert!(gain < 0.1 && ekf.speed() > 18.0);
+        // A persistent new direction remains observable across a GPS outage.
+        for _ in 0..25 {
+            ekf.coast_position(0.04);
+        }
+        for _ in 0..25 {
+            ekf.coast_position(0.04);
+            ekf.update_velocity(0.0, 20.0);
+        }
+        assert!(ekf.velocity().0.abs() < 0.1 && ekf.velocity().1 > 19.9);
+        ekf.zupt();
+        assert_eq!(ekf.velocity(), (0.0, 0.0));
     }
 
     #[test]
