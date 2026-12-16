@@ -158,6 +158,14 @@ Compact landscape groups connection, recording and track notices in a bounded sc
 
 Observed completed laps are saved automatically, grouped by session. Multiple completions missed during a browser outage cannot all be reconstructed.
 
+### How clean laps refine a saved map
+
+Arm the saved circuit or stage and keep the dashboard connected. Complete laps at any pace. Stopping timing, selecting another track, or stopping **Record session** applies the available map updates. If the tab closes early, arming the same track retries the pending update.
+
+Each section needs at least three agreeing laps among the seven most recent qualifying passes. The dashboard compares accepted GPS fixes in the track's original coordinate frame and checks travel direction and continuity. A pit detour outside the matching corridor, an ambiguous branch, or a GPS gap can disqualify a lap. At each supported point the map uses the median sideways offset from the original capture. Sections with fewer than three observations or more than 2.5 m of disagreement keep their saved shape. These thresholds are heuristics.
+
+The timing lines stay where you set them. Lap history keeps each observed time, and the pace reference still follows the fastest usable trace. Track exports include the GPS samples used for refinement in lap history. Clearing lap history removes those observations and preserves the last saved map.
+
 ### Viewing
 1. Open **Tracks**
 2. Tap **History** next to a track with history

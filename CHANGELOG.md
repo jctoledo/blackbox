@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The web installer requests a board reset after a successful flash and before closing USB. If automatic reset fails, it preserves the completed installation and prompts for RESET or a power cycle instead of reporting a failed write.
 
 ### Added
+- Clean timed laps can refine a saved circuit or stage after a session. Sections update where at least three passes agree.
 - Homepage visitors can compare two recorded GPS laps with a keyboard- and touch-friendly elapsed-time slider. The preview opens at Lap 2’s finish, 5.223 seconds ahead of Lap 1.
 - Homepage introduces the real-drive replay beside the main calls to action and before dashboard screenshots, with plain-language playback guidance and a no-hardware FAQ link.
 - Public real-drive replay with synchronized lap positions, playback, lap selection and GPS speed traces from an rc.17 M9N recording. Published geometry uses relative metres; raw location exports stay private. This is an export analysis, not a dashboard feature or an independent timing-accuracy test.
