@@ -1885,10 +1885,11 @@ function lapMapOffsets(track,trace){
     const length=distance.at(-1);
     if(!(length>50))return null;
     const offsets=Array(base.length).fill(null);
-    let previous=null,next=1,lastS=0,runStart=0;
+    let previous=null,next=1,lastS=0,runStart=0,interrupted=false;
     // Leave a margin at either end of an interrupted run. This also excludes
     // the portion where a detour first diverges within the matching corridor.
     function breakRun(){
+        interrupted=true;
         if(previous){
             for(let i=next-1;i>0&&distance[i]>=previous.s-15;i--)offsets[i]=null;
         }
@@ -1916,9 +1917,9 @@ function lapMapOffsets(track,trace){
         });
         if(!best||ambiguous){breakRun();continue}
         if(previous&&best.s<=previous.s)continue;
-        if(!previous)runStart=best.s;
+        if(!previous)runStart=best.s+(interrupted?15:0);
         while(next<base.length-1&&distance[next]<=best.s){
-            if(previous&&distance[next]>=runStart+15&&distance[next]>=previous.s&&best.s-previous.s<=25){
+            if(previous&&distance[next]>=runStart&&distance[next]>=previous.s&&best.s-previous.s<=25){
                 const f=(distance[next]-previous.s)/(best.s-previous.s);
                 const x=previous.p.x+f*(p.x-previous.p.x)-base[next].x;
                 const y=previous.p.y+f*(p.y-previous.p.y)-base[next].y;
@@ -1931,7 +1932,6 @@ function lapMapOffsets(track,trace){
         previous={s:best.s,p};
         lastS=Math.max(lastS,best.s);
     }
-    breakRun();
     return offsets.some(Number.isFinite)?offsets:null;
 }
 
@@ -1977,8 +1977,8 @@ async function finishLapMap(track){
     }
 }
 
-// Track Manager IndexedDB (v4 indexes timing summaries independently of GPS traces).
-const TRACK_DB='blackbox-tracks',TRACK_DB_VER=4;
+// Track Manager IndexedDB (v3 adds lap_history for session history)
+const TRACK_DB='blackbox-tracks',TRACK_DB_VER=3;
 let trackDb=null,activeTrack=null,currentPos=null,suppressStartLineIndicator=false;
 let p2pNeedsWarmup=false,trackRecorder=null,routeCapture=null;
 let referenceLap=null,lapTracker=null,lastDeltaMs=0,deltaTrend=0;
@@ -2136,8 +2136,7 @@ function openTrackDB(){
     return new Promise((res,rej)=>{
         const r=indexedDB.open(TRACK_DB,TRACK_DB_VER);
         r.onerror=()=>rej(r.error);
-        r.onblocked=()=>notifyUser('Close other Blackbox tabs to update saved track storage.');
-        r.onsuccess=()=>{const database=r.result;trackDb=database;database.onversionchange=()=>{database.close();if(trackDb===database)trackDb=null};res(database)};
+        r.onsuccess=()=>{trackDb=r.result;res(trackDb)};
         r.onupgradeneeded=e=>{
             const d=e.target.result,oldVer=e.oldVersion;
             if(!d.objectStoreNames.contains('tracks')){
@@ -2154,8 +2153,6 @@ function openTrackDB(){
                 hs.createIndex('sessionId','sessionId',{unique:false});
                 hs.createIndex('timestamp','timestamp',{unique:false});
             }
-            if(oldVer<4)r.transaction.objectStore('lap_history').createIndex('summary',
-                ['trackId','timestamp','sessionId','sessionStart','lapNumber','lapTimeMs']);
         };
     });
 }
@@ -2214,27 +2211,34 @@ async function getLapHistory(trackId,limit=200){
     if(!trackDb)await openTrackDB();
     return new Promise((resolve,reject)=>{
         const tx=trackDb.transaction('lap_history'),history=tx.objectStore('lap_history');
-        const range=IDBKeyRange.bound([trackId],[trackId,[]]);
-        const total=history.index('trackId').count(trackId),sessions=new Map();
-        // Only exports need full rows. The History panel reads scalar index
-        // keys so its 200-lap view never materializes the stored GPS traces.
-        const index=history.index('summary'),full=limit===Infinity;
-        const request=full?index.openCursor(range,'prev'):index.openKeyCursor(range,'prev');
-        let count=0;
-        request.onsuccess=()=>{
-            const cursor=request.result;
-            if(!cursor||count>=limit)return;
-            const [,timestamp,sessionId,sessionStart,lapNumber,lapTimeMs]=cursor.key;
-            const lap=full?cursor.value:{id:cursor.primaryKey,trackId,timestamp,sessionId,sessionStart,lapNumber,lapTimeMs};
-            if(!sessions.has(sessionId))sessions.set(sessionId,{sessionId,sessionStart,laps:[],bestMs:Infinity});
-            const session=sessions.get(sessionId);
-            session.laps.push(lap);session.bestMs=Math.min(session.bestMs,lapTimeMs);
-            if(++count<limit)cursor.continue();
+        const ids=history.index('trackId').getAllKeys(trackId),sessions=new Map();
+        // The v3 timestamp index orders all tracks. Walk its inexpensive keys,
+        // reading one matching lap at a time, up to the requested display limit.
+        // Older firmware can still open this database after a rollback.
+        ids.onsuccess=()=>{
+            const remaining=new Set(ids.result);
+            if(!remaining.size)return;
+            const scan=history.index('timestamp').openKeyCursor(null,'prev');
+            let count=0;
+            scan.onsuccess=()=>{
+                const cursor=scan.result;
+                if(!cursor)return;
+                if(!remaining.delete(cursor.primaryKey)){cursor.continue();return}
+                const row=history.get(cursor.primaryKey);
+                row.onsuccess=()=>{
+                    const lap=row.result;
+                    if(limit!==Infinity)delete lap.mapTrace;
+                    if(!sessions.has(lap.sessionId))sessions.set(lap.sessionId,{sessionId:lap.sessionId,sessionStart:lap.sessionStart,laps:[],bestMs:Infinity});
+                    const session=sessions.get(lap.sessionId);
+                    session.laps.push(lap);session.bestMs=Math.min(session.bestMs,lap.lapTimeMs);
+                    if(++count<limit&&remaining.size)cursor.continue();
+                };
+            };
         };
         tx.oncomplete=()=>{
             const sorted=[...sessions.values()].sort((a,b)=>b.sessionStart-a.sessionStart);
             for(const session of sorted)session.laps.sort((a,b)=>a.lapNumber-b.lapNumber);
-            resolve({sessions:sorted,totalLaps:total.result});
+            resolve({sessions:sorted,totalLaps:ids.result.length});
         };
         tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Lap history unavailable'));
     });

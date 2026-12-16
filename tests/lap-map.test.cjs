@@ -118,7 +118,7 @@ test('sparse and disagreeing sections retain their last saved geometry',()=>{
     assert.equal(refined.centerline[0],track.centerline[0]);
 });
 
-test('upgrading a v3 track database reads old lap summaries and exports new source traces',async()=>{
+test('v3 history supports bounded display, full export and firmware rollback',async()=>{
     const c=fixture(),name='lap-map-upgrade';
     const old=await new Promise((resolve,reject)=>{
         const r=c.indexedDB.open(name,3);
@@ -126,12 +126,12 @@ test('upgrading a v3 track database reads old lap summaries and exports new sour
         r.onupgradeneeded=()=>{
             const db=r.result;db.createObjectStore('tracks',{keyPath:'id'});
             db.createObjectStore('reference_laps',{keyPath:'id'});
-            const h=db.createObjectStore('lap_history',{keyPath:'id'});h.createIndex('trackId','trackId');
+            const h=db.createObjectStore('lap_history',{keyPath:'id'});h.createIndex('trackId','trackId');h.createIndex('timestamp','timestamp');
         };
     });
     const legacy={id:'old',trackId:'c',sessionId:'first',sessionStart:1,timestamp:2,lapNumber:1,lapTimeMs:40000};
     await c.addBackupStores(old,{tracks:[circuit()],lap_history:[legacy]});old.close();
-    c.TRACK_DB=name;c.TRACK_DB_VER=4;
+    c.TRACK_DB=name;c.TRACK_DB_VER=Number(html.match(/TRACK_DB_VER=(\d+)/)[1]);
     vm.runInContext(slice('function openTrackDB()', '// Reference lap CRUD')+
         slice('async function getLapHistory(', 'async function clearLapHistory('),c);
     const db=await c.openTrackDB();
@@ -144,6 +144,11 @@ test('upgrading a v3 track database reads old lap summaries and exports new sour
     assert.deepEqual(exported.sessions[0].laps[0],legacy);
     assert.ok(exported.sessions[0].laps[1].mapTrace.points.length>100);
     db.close();
+    const rollback=await new Promise((resolve,reject)=>{
+        const r=c.indexedDB.open(name,3);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });
+    assert.equal((await c.readBackupStores(rollback,['tracks'])).tracks[0].id,'c');
+    rollback.close();
 });
 
 test('restore rejects duplicated pass identities and unbounded offsets',()=>{
