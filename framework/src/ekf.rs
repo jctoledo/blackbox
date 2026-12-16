@@ -659,7 +659,9 @@ impl Ekf {
         // while its reported speed barely changes. Give a large discrepancy
         // the ordinary receiver weight. Repeated fixes can still recover.
         let variance = if dx * dx + dy * dy > 3.0 * 3.0 {
-            self.config.r_vel_large_residual.unwrap_or(self.config.r_vel)
+            self.config
+                .r_vel_large_residual
+                .unwrap_or(self.config.r_vel)
         } else {
             self.config.r_vel
         };
