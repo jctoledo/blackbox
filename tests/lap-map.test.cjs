@@ -8,7 +8,8 @@ const origin={lat:37,lon:-122};
 
 function fixture(){
     const c=context();
-    vm.runInContext(slice('function validGpsCoordinates(', '// Track Manager IndexedDB')+
+    vm.runInContext(slice('function estimateObjectSize(', 'async function getTrackDataStats(')+
+        slice('function validGpsCoordinates(', '// Track Manager IndexedDB')+
         slice('function referencePosition(', 'function validSpatialReference(')+
         slice('async function updateTrackBestLap(', '// Start line indicator'),c);
     c.Capture=vm.runInContext('MapLapCapture',c);
@@ -30,7 +31,7 @@ function capture(c,id,radius=102,change=()=>{}){
             lat:origin.lat+p.y/111320,lon:origin.lon+p.x/(111320*Math.cos(origin.lat*Math.PI/180)),course_rad:p.course};
         const timing={gps_age_ms:0,gps_valid:true,gps_boot_id:12,gps_event:e};
         change(timing,i);
-        lap.add(timing,i*dt,origin);
+        lap.add(timing,i*dt,origin,timing.sigma??2);
     }
     return lap.finish(40000);
 }
@@ -49,11 +50,21 @@ test('independent clean laps refine an existing circuit at session end and reduc
     const third=capture(c,3,102);
     await Promise.all([c.updateTrackBestLap(42000,third),c.updateTrackBestLap(42000,third)]);
     assert.deepEqual((await saved()).centerline,original);
-    await c.finishLapMap(track);
+    // The normal end-of-recording action applies the pending update.
+    Object.assign(c,{recordingContext:null,recordingBusy:false,sessionId:null,rec:true,db:null,
+        updateRecUI(){},checkpointDrive(){},collectGpsLog:async()=>{},saveChunk:async()=>{}});
+    vm.runInContext(slice('async function stopRecording()', '// GPS evidence rows'),c);
+    await c.stopRecording();
     const refined=await saved(),heldOut=circle(102.1,2*Math.PI*60/125);
     const error=p=>Math.hypot(p.x-heldOut.x,p.y-heldOut.y);
     assert.ok(error(original[60])>2);
     assert.ok(error(refined.centerline[60])<.2);
+    // Score a fourth driving line around the full circuit, including the seam.
+    const residuals=line=>line.map((p,i)=>{
+        const truth=circle(102.1,2*Math.PI*i/125);return Math.hypot(p.x-truth.x,p.y-truth.y);
+    }).sort((a,b)=>a-b);
+    assert.ok(residuals(refined.centerline)[62]<.2);
+    assert.ok(residuals(refined.centerline)[62]<residuals(original)[62]);
     assert.equal(refined.mapPasses.length,3);
     assert.equal(refined.mapPending,false);
     assert.deepEqual(refined.startLine,track.startLine);
@@ -68,22 +79,28 @@ test('independent clean laps refine an existing circuit at session end and reduc
     db.close();
 });
 
-test('reception failures, boot changes and stale samples disqualify a pass',()=>{
-    const c=fixture();
+test('bad fixes leave a gap while other sections of the same lap can vote',()=>{
+    const c=fixture(),track=circuit();
     for(const mutate of [t=>t.gps_valid=false,t=>t.gps_event.accepted=false,t=>t.gps_age_ms=251,
-        t=>t.gps_boot_id++,t=>t.gps_event.host_us+=1500000,t=>t.gps_event.lat+=.001]){
-        assert.equal(capture(c,1,102,(t,i)=>{if(i===150)mutate(t)}),null);
+        t=>t.sigma=8,t=>t.gps_event.lat+=.001]){
+        const trace=capture(c,1,102,(t,i)=>{if(i===160)mutate(t)});
+        const offsets=c.lapMapOffsets(track,trace);
+        assert.equal(offsets[50],null);
+        assert.ok(Number.isFinite(offsets[25])&&Number.isFinite(offsets[80]));
     }
+    assert.equal(capture(c,1,102,(t,i)=>{if(i===150)t.gps_boot_id++}),null);
+    assert.equal(capture(c,1,102,t=>t.sigma=8),null);
 });
 
-test('wrong direction, pit detours, shortcuts and same-direction overlapping layouts cannot vote',()=>{
+test('wrong direction and overlapping layouts cannot vote; pit and shortcut sections are excluded',()=>{
     const c=fixture(),track=circuit();
-    const reverse=capture(c,1,102,(t)=>{t.gps_event.course_rad+=Math.PI});
+    const reverse=capture(c,1,102,t=>{t.gps_event.course_rad+=Math.PI});
     assert.equal(c.lapMapOffsets(track,reverse),null);
     for(const delta of [-20,20]){
         const detour=capture(c,1,i=>100+delta*Math.max(0,1-Math.abs(i-160)/40));
-        assert.ok(detour);
-        assert.equal(c.lapMapOffsets(track,detour),null);
+        const offsets=c.lapMapOffsets(track,detour);
+        assert.equal(offsets[50],null);
+        assert.ok(Number.isFinite(offsets[25])&&Number.isFinite(offsets[80]));
     }
     const overlapping={...track,centerline:[...track.centerline,...track.centerline]};
     assert.equal(c.lapMapOffsets(overlapping,capture(c,1)),null);
@@ -99,4 +116,73 @@ test('sparse and disagreeing sections retain their last saved geometry',()=>{
     assert.equal(refined.centerline[60],track.centerline[60]);
     assert.notEqual(refined.centerline[80],track.centerline[80]);
     assert.equal(refined.centerline[0],track.centerline[0]);
+});
+
+test('upgrading a v3 track database reads old lap summaries and exports new source traces',async()=>{
+    const c=fixture(),name='lap-map-upgrade';
+    const old=await new Promise((resolve,reject)=>{
+        const r=c.indexedDB.open(name,3);
+        r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);
+        r.onupgradeneeded=()=>{
+            const db=r.result;db.createObjectStore('tracks',{keyPath:'id'});
+            db.createObjectStore('reference_laps',{keyPath:'id'});
+            const h=db.createObjectStore('lap_history',{keyPath:'id'});h.createIndex('trackId','trackId');
+        };
+    });
+    const legacy={id:'old',trackId:'c',sessionId:'first',sessionStart:1,timestamp:2,lapNumber:1,lapTimeMs:40000};
+    await c.addBackupStores(old,{tracks:[circuit()],lap_history:[legacy]});old.close();
+    c.TRACK_DB=name;c.TRACK_DB_VER=4;
+    vm.runInContext(slice('function openTrackDB()', '// Reference lap CRUD')+
+        slice('async function getLapHistory(', 'async function clearLapHistory('),c);
+    const db=await c.openTrackDB();
+    const recent={...legacy,id:'new',timestamp:3,lapNumber:2,mapTrace:capture(c,1)};
+    await c.addBackupStores(db,{lap_history:[recent]});
+    const panel=await c.getLapHistory('c',1);
+    assert.equal(panel.totalLaps,2);assert.equal(panel.sessions[0].laps[0].id,'new');
+    assert.equal(panel.sessions[0].laps[0].mapTrace,undefined);
+    const exported=await c.getLapHistory('c',Infinity);
+    assert.deepEqual(exported.sessions[0].laps[0],legacy);
+    assert.ok(exported.sessions[0].laps[1].mapTrace.points.length>100);
+    db.close();
+});
+
+test('restore rejects duplicated pass identities and unbounded offsets',()=>{
+    const c=fixture(),track=circuit(),trace=capture(c,1);
+    const pass={boot:trace.boot,first:trace.first,last:trace.last,offsets:c.lapMapOffsets(track,trace)};
+    track.mapPasses=[pass];track.mapPending=true;
+    const data={tracks:[track],history:[],references:[],sessions:[],chunks:[]};
+    const validate=()=>c.validateBackup({format:'blackbox-backup',version:1,data,checksum:c.backupChecksum(data)});
+    validate();track.mapPasses.push(pass);
+    assert.throws(validate,/overlapping map observations/);
+    track.mapPasses.pop();pass.offsets[20]=1000;
+    assert.throws(validate,/invalid map observations/);
+});
+
+test('quota failure on the optional trace retries only the captured lap time',async()=>{
+    const c=fixture(),db=await database(true),track=c.activeTrack=circuit();
+    await c.addBackupStores(db,{tracks:[track]});
+    c.currentSessionId='original';c.currentSessionStart=1;c.genUUID=()=>'result';
+    const notices=[];c.notifyUser=msg=>notices.push(msg);
+    c.trackDb={transaction(...args){
+        const tx=db.transaction(...args),store=tx.objectStore.bind(tx);
+        tx.objectStore=name=>{
+            const result=store(name);
+            if(name==='lap_history'){
+                const add=result.add.bind(result);
+                result.add=lap=>{
+                    if(!lap.mapTrace)return add(lap);
+                    tx.abort();
+                    Object.defineProperty(tx,'error',{value:new DOMException('full','QuotaExceededError')});
+                    c.activeTrack=null;c.currentSessionId=null;
+                };
+            }
+            return result;
+        };
+        return tx;
+    }};
+    await c.updateTrackBestLap(40000,capture(c,1));
+    const rows=await c.readBackupStores(db,['tracks','lap_history']);
+    assert.equal(rows.tracks[0].lapCount,1);assert.equal(rows.tracks[0].mapPending,undefined);
+    assert.equal(rows.lap_history[0].sessionId,'original');assert.equal(rows.lap_history[0].mapTrace,undefined);
+    assert.equal(notices.length,1);db.close();
 });
