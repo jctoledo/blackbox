@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.4] - 2026-12-15
+
 - The NEO-M9N 25 Hz drive beta gives small GPS velocity corrections more weight in the EKF. Its per-axis measurement variance is 0.02 (m/s)² when the ENU velocity discrepancy is at most 3 m/s, and 0.2 (m/s)² above that threshold. This tuning targets speed agreement at the following fix. The NEO-6M uses 0.2 (m/s)².
 
 ## [0.0.9-beta.3] - 2026-12-13
