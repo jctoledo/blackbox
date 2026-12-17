@@ -529,6 +529,9 @@ fn main() {
     }
     let mut publisher = TelemetryPublisher::new(udp_stream, mqtt_opt, telemetry_state.clone());
     // Create lap timer (configured via HTTP API)
+    let mut braking_trial = (config.gps.model == config::GpsModel::NeoM9n
+        && config.gps.update_rate_hz == 25)
+        .then(|| speed_shadow::BrakingTrial::new(config.ekf));
     let mut speed_shadow = speed_shadow::SpeedShadow::new(config.gps.update_rate_hz);
     let mut prediction_window = gps_log::PredictionWindow::default();
     let mut lap_timer = LapTimer::new();
@@ -884,6 +887,22 @@ fn main() {
                         let before = estimator.ekf.velocity();
                         estimator.predict(ax_e, ay_e, heading_rate, dt);
                         let after = estimator.ekf.velocity();
+                        if let Some(trial) = &mut braking_trial {
+                            let pitch = trial.pitch.update(
+                                imu_at_us,
+                                imu.pitch,
+                                evidence.rates.pitch_rate * dt,
+                                dt,
+                            );
+                            let [x, y, z] = evidence.calibrated_body;
+                            let (forward, _) =
+                                body_to_earth(x, y, z, imu.roll, pitch, -mount_angle);
+                            let forward_dv = (forward - bx * c - by * s) * dt;
+                            speed_shadow.integrate_pair(
+                                [after.0 - before.0, after.1 - before.1],
+                                forward_dv,
+                            );
+                        }
                         prediction_window.dv_e += after.0 - before.0;
                         prediction_window.dv_n += after.1 - before.1;
                         prediction_window.predictions =
@@ -1052,6 +1071,7 @@ fn main() {
 
                 // Check stationary FIRST - if stopped, lock position to prevent GPS noise
                 let predicted = estimator.ekf.velocity();
+                let prior_variance = [estimator.ekf.p[3], estimator.ekf.p[4]];
                 let yaw_rad = estimator.ekf.yaw();
                 let bias = estimator.ekf.biases();
                 let gps = sensors.gps_parser.get_velocity_enu();
@@ -1109,6 +1129,7 @@ fn main() {
                 let timing = sensors.gps_parser.rmc_timing();
                 let (seq, parse_us) = sensors.last_rmc_log;
                 if let Some(epoch) = timing.utc_us.filter(|_| seq > 0 && shadow_at <= parse_us) {
+                    let trial_prior = speed_shadow.trial_prior();
                     let consecutive = speed_shadow.observe(
                         seq,
                         epoch,
@@ -1121,6 +1142,19 @@ fn main() {
                         prediction_window.shadow_at_us = Some(shadow_at);
                         prediction_window.shadow_next = next_forecast;
                         prediction_window.shadow_probe = probe_forecast.map(Box::new);
+                    }
+                    if let (Some(trial), Some(observation), Some(_)) =
+                        (&mut braking_trial, gps, gain)
+                    {
+                        let prior = trial_prior.filter(|_| speed_shadow.has_contiguous_history());
+                        let trial_velocity = trial.correct(
+                            prior,
+                            ([predicted.0, predicted.1], prior_variance),
+                            observation,
+                            &estimator.ekf,
+                        );
+                        let live = estimator.ekf.velocity();
+                        speed_shadow.start_pair([live.0, live.1], trial_velocity, observation);
                     }
                     if gain.is_none() {
                         speed_shadow.reset();

@@ -1,5 +1,61 @@
 //! Pre-ingest speed forecasts for drive validation. Only past fixes enter the fit.
+use sensor_fusion::ekf::{Ekf, EkfConfig};
 use std::collections::VecDeque;
+
+/// Correct the trial's velocity independently. Both forecasts share measured IMU
+/// intervals and the live filter's process-variance growth between fixes.
+pub struct BrakingTrial {
+    correction: Ekf,
+    live_post_variance: [f32; 2],
+    pub pitch: sensor_fusion::transforms::PredictionPitch,
+}
+
+impl BrakingTrial {
+    pub fn new(mut config: EkfConfig) -> Self {
+        config.anchor_moving_speed = true;
+        Self {
+            correction: Ekf::with_config(config),
+            live_post_variance: [0.; 2],
+            pitch: Default::default(),
+        }
+    }
+
+    pub fn correct(
+        &mut self,
+        prior: Option<[f32; 2]>,
+        live_prior: ([f32; 2], [f32; 2]),
+        gps: (f32, f32),
+        live: &Ekf,
+    ) -> [f32; 2] {
+        let (velocity, variance) = live_prior;
+        self.correction.x[3..5].copy_from_slice(&prior.unwrap_or(velocity));
+        for (axis, p) in variance.into_iter().enumerate() {
+            let state = axis + 3;
+            self.correction.p[state] = if prior.is_some() {
+                self.correction.p[state] + (p - self.live_post_variance[axis]).max(0.)
+            } else {
+                p
+            };
+        }
+        self.correction.update_velocity(gps.0, gps.1);
+        self.live_post_variance = [live.p[3], live.p[4]];
+        [self.correction.x[3], self.correction.x[4]]
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PairedVelocity {
+    live: [f32; 2],
+    trial: [f32; 2],
+    braking_course: Option<[f32; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct PairedSpeed {
+    pub ekf_mps: f32,
+    pub braking_trial_mps: f32,
+    pub braking_active: u8,
+}
 
 #[derive(Clone, Copy)]
 struct Anchor {
@@ -10,6 +66,7 @@ struct Anchor {
     ready: bool,
     impulse: f32,
     measured_s: f32,
+    pair: Option<PairedVelocity>,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -24,6 +81,8 @@ pub struct Forecast {
     pub imu: f32,
     pub blend: f32,
     pub measured_s: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paired: Option<PairedSpeed>,
 }
 
 impl Anchor {
@@ -48,6 +107,11 @@ impl Anchor {
             imu,
             blend: guard + weight * (imu - guard),
             measured_s: self.measured_s,
+            paired: self.pair.map(|v| PairedSpeed {
+                ekf_mps: v.live[0].hypot(v.live[1]),
+                braking_trial_mps: v.trial[0].hypot(v.trial[1]),
+                braking_active: u8::from(v.braking_course.is_some()),
+            }),
         })
     }
 }
@@ -67,6 +131,60 @@ impl SpeedShadow {
         Self {
             slow_receiver: rate_hz <= 5,
             ..Default::default()
+        }
+    }
+
+    fn braking_course(&self, velocity: (f32, f32)) -> Option<[f32; 2]> {
+        let &(now, speed) = self.history.back()?;
+        let &(then, earlier) = self
+            .history
+            .iter()
+            .rev()
+            .find(|(epoch, _)| now - epoch >= 400_000)?;
+        let dt = (now - then) as f32 * 1e-6;
+        let (east, north) = velocity;
+        let magnitude = east.hypot(north);
+        (speed > 2. && magnitude > 2. && speed - earlier < -0.5 * dt)
+            .then(|| [east / magnitude, north / magnitude])
+    }
+
+    pub fn trial_prior(&self) -> Option<[f32; 2]> {
+        Some(self.previous?.pair?.trial)
+    }
+
+    /// Call after observe and the current correction. An open probe keeps the
+    /// velocity, gate and direction from its own anchor across subsequent fixes.
+    pub fn start_pair(&mut self, live: [f32; 2], trial: [f32; 2], gps: (f32, f32)) {
+        let pair = Some(PairedVelocity {
+            live,
+            trial,
+            braking_course: self.braking_course(gps),
+        });
+        if let Some(previous) = &mut self.previous {
+            previous.pair = pair;
+            if let Some(probe) = self.probe.as_mut().filter(|p| p.seq == previous.seq) {
+                probe.pair = pair;
+            }
+        }
+    }
+
+    pub fn has_contiguous_history(&self) -> bool {
+        self.history.len() > 1
+    }
+
+    pub fn integrate_pair(&mut self, dv: [f32; 2], forward_dv: f32) {
+        for anchor in [&mut self.previous, &mut self.probe].into_iter().flatten() {
+            if let Some(pair) = &mut anchor.pair {
+                let adjusted = pair.braking_course.map_or(dv, |direction| {
+                    sensor_fusion::transforms::replace_along_course(
+                        dv, [0.; 2], direction, forward_dv,
+                    )
+                });
+                for axis in 0..2 {
+                    pair.live[axis] += dv[axis];
+                    pair.trial[axis] += adjusted[axis];
+                }
+            }
         }
     }
 
@@ -159,6 +277,7 @@ impl SpeedShadow {
             ready,
             impulse: 0.,
             measured_s: 0.,
+            pair: None,
         };
         self.previous = Some(a);
         let completed = probe_scored
@@ -194,6 +313,75 @@ impl SpeedShadow {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn probe_keeps_its_own_gate_and_receives_no_later_gps_corrections() {
+        let mut shadow = SpeedShadow::new(25);
+        for i in 0..=11_u64 {
+            let t = 1_000_000 + i * 40_000;
+            let (_, probe) = shadow.forecasts(t);
+            shadow.observe(i, t, None, t, 11. - i as f32 * 0.1, probe.is_some());
+            shadow.start_pair([10., 0.], [9., 0.], (10., 0.));
+        }
+        // The next anchor has evidence for braking. The probe was opened at
+        // the first fix, before any braking history existed.
+        shadow.integrate_pair([0., 0.2], -1.);
+        let (next, probe) = shadow.forecasts(1_520_000);
+        let n = next.unwrap().paired.unwrap();
+        let p = probe.unwrap().paired.unwrap();
+        assert_eq!((n.braking_active, p.braking_active), (1, 0));
+        assert!((n.ekf_mps - 10_f32.hypot(0.2)).abs() < 1e-5);
+        assert!((n.braking_trial_mps - 8_f32.hypot(0.2)).abs() < 1e-5);
+        assert!((p.braking_trial_mps - 9_f32.hypot(0.2)).abs() < 1e-5);
+        let frozen = n.braking_trial_mps;
+        shadow.observe(12, 1_520_000, None, 1_520_000, 24., true);
+        shadow.start_pair([20., 0.], [21., 0.], (24., 0.));
+        assert_eq!(n.braking_trial_mps, frozen);
+        assert!(!shadow.observe(14, 1_600_000, None, 1_600_000, 10., false));
+        assert!(!shadow.has_contiguous_history());
+        assert!(shadow.trial_prior().is_none());
+    }
+
+    #[test]
+    fn trial_corrects_its_own_prior_and_reseeds_at_a_break() {
+        let config = EkfConfig {
+            r_vel: 0.02,
+            r_vel_large_residual: Some(0.2),
+            ..Default::default()
+        };
+        let mut live = Ekf::with_config(config);
+        live.x[3] = 10.;
+        live.p[3] = 0.02;
+        let mut trial = BrakingTrial::new(config);
+        live.update_velocity(9., 0.);
+        let post = trial.correct(None, ([10., 0.], [0.02; 2]), (9., 0.), &live);
+        assert_eq!(post, [9., 0.]);
+        assert!((live.x[3] - 9.5).abs() < 1e-5);
+        let large = trial.correct(Some([14., 0.]), ([9.5, 0.], [0.02; 2]), (9., 0.), &live);
+        assert!(large[0] > 13.);
+        assert_eq!(
+            trial.correct(None, ([8., 0.], [0.03; 2]), (9., 0.), &live),
+            [9., 0.]
+        );
+    }
+
+    #[test]
+    fn confirmed_braking_uses_preceding_fixes_and_expires() {
+        let mut shadow = super::SpeedShadow::new(25);
+        for i in 0..=12u64 {
+            let time = 1_000_000 + i * 40_000;
+            shadow.observe(i, time, None, time, 10. - i as f32 * 0.08, false);
+            let course = shadow.braking_course((3., 4.));
+            if i < 10 {
+                assert!(course.is_none());
+            } else {
+                assert_eq!(course, Some([0.6, 0.8]));
+            }
+        }
+        assert!(shadow.forecasts(3_000_000).0.is_none());
+        shadow.reset();
+        assert!(shadow.trial_prior().is_none());
+    }
     use super::*;
     #[test]
     fn slow_receiver_learns_a_slope_and_emits_mid_gap_probe() {

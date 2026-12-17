@@ -119,6 +119,67 @@ pub fn remove_gravity(
     (ax_raw - g_bx, ay_raw - g_by, az_raw - g_bz)
 }
 
+/// Gyro-integrated prediction pitch, weakly referenced to the reported attitude.
+#[derive(Default)]
+pub struct PredictionPitch {
+    pitch_rad: f32,
+    at_us: Option<u64>,
+}
+
+impl PredictionPitch {
+    pub fn update(&mut self, now: u64, reported_deg: f32, delta_rad: f32, dt: f32) -> f32 {
+        let reported = reported_deg.to_radians();
+        if self
+            .at_us
+            .and_then(|t| now.checked_sub(t))
+            .is_some_and(|us| (1..=200_000).contains(&us))
+        {
+            self.pitch_rad += delta_rad;
+            self.pitch_rad += (reported - self.pitch_rad) * dt / (5.0 + dt);
+        } else {
+            self.pitch_rad = reported;
+        }
+        self.at_us = Some(now);
+        self.pitch_rad.to_degrees()
+    }
+}
+
+/// Replace the net acceleration along a unit receiver course. The EKF still
+/// subtracts its ENU bias on predict; the input below accounts for that once.
+pub fn replace_along_course(
+    earth: [f32; 2],
+    bias: [f32; 2],
+    direction: [f32; 2],
+    forward_net: f32,
+) -> [f32; 2] {
+    let old = (earth[0] - bias[0]) * direction[0] + (earth[1] - bias[1]) * direction[1];
+    let delta = forward_net - old;
+    [
+        earth[0] + direction[0] * delta,
+        earth[1] + direction[1] * delta,
+    ]
+}
+
+#[cfg(test)]
+mod prediction_pitch_tests {
+    use super::*;
+
+    #[test]
+    fn pitch_propagates_real_rotation_and_resets_after_a_gap() {
+        let mut p = PredictionPitch::default();
+        assert_eq!(p.update(10_000, 0., 0., 0.02), 0.);
+        let next = p.update(30_000, 7., 1_f32.to_radians(), 0.02);
+        assert!((1.0..1.1).contains(&next));
+        assert!((p.update(300_000, 7., 0., 0.02) - 7.).abs() < 1e-4);
+    }
+
+    #[test]
+    fn course_replacement_preserves_lateral_motion_and_subtracts_bias_once() {
+        let earth = replace_along_course([3., 4.], [1., 1.], [0., -1.], -2.);
+        assert_eq!(earth, [3., 3.]);
+    }
+}
+
 /// Convert car-frame acceleration to longitudinal/lateral
 ///
 /// # Arguments

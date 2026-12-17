@@ -42,6 +42,8 @@ pub struct EkfConfig {
     pub r_vel: f32, // (m/s)² - GPS velocity measurement noise
     /// Optional fallback variance for ENU velocity innovations above 3 m/s.
     pub r_vel_large_residual: Option<f32>,
+    /// Match the scalar speed of ordinary moving GPS observations.
+    pub anchor_moving_speed: bool,
     pub r_yaw: f32, // (rad)² - Magnetometer yaw measurement noise
 }
 
@@ -55,6 +57,7 @@ impl Default for EkfConfig {
             r_pos: 20.0,
             r_vel: 0.2,
             r_vel_large_residual: None,
+            anchor_moving_speed: false,
             r_yaw: 0.10,
         }
     }
@@ -676,6 +679,17 @@ impl Ekf {
         self.x[4] += k_y * dy;
         self.p[4] *= 1.0 - k_y;
 
+        // Preserve corrected course and nominal covariance during this experiment.
+        if self.config.anchor_moving_speed && dx * dx + dy * dy <= 9.0 {
+            let measured = (z_vx * z_vx + z_vy * z_vy).sqrt();
+            let filtered = self.speed();
+            if measured > 2.0 && filtered > 0.01 {
+                let scale = measured / filtered;
+                self.x[3] *= scale;
+                self.x[4] *= scale;
+            }
+        }
+
         self.accepted_velocity += 1;
         Some((k_x, k_y))
     }
@@ -1004,6 +1018,38 @@ mod tests {
             UpdateResult::Accepted,
             "Should accept when uncertainty is high"
         );
+    }
+
+    #[test]
+    fn radial_anchor_only_changes_magnitude_on_ordinary_moving_updates() {
+        for (prior_x, vx, vy, anchored) in [
+            (10.0, 9.0, 1.0, true),
+            (10.0, 7.0, 0.0, true),
+            (10.0, 6.99, 0.0, false),
+            (3.0, 2.0, 0.0, false),
+        ] {
+            let mut control = Ekf::with_config(EkfConfig {
+                r_vel: 0.02,
+                r_vel_large_residual: Some(0.2),
+                ..EkfConfig::default()
+            });
+            control.x[3] = prior_x;
+            control.p[3] = 0.02;
+            control.p[4] = 0.02;
+            let mut trial = Ekf::with_config(control.config);
+            trial.x = control.x;
+            trial.p = control.p;
+            trial.config.anchor_moving_speed = true;
+            control.update_velocity(vx, vy);
+            trial.update_velocity(vx, vy);
+            assert_eq!(trial.p, control.p);
+            if anchored {
+                assert!((trial.speed() - vx.hypot(vy)).abs() < 1e-5);
+                assert!((trial.x[3] * control.x[4] - trial.x[4] * control.x[3]).abs() < 1e-5);
+            } else {
+                assert_eq!(trial.velocity(), control.velocity());
+            }
+        }
     }
 
     #[test]

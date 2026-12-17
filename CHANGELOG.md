@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.6] - 2026-12-16
+
+- The M9N / 25 Hz beta records the current EKF and experimental braking speed together before GPS corrections. The ordinary EKF supplies live telemetry.
+- Enable **Record EKF and crossing diagnostics** and export the GPS CSV. Paired speeds are in m/s at the next fix and at 200, 500 and 1000 ms from the same probe anchor. The braking flag records whether the anchor engaged the gyro-supported forward projection. The trial also anchors speed to ordinary moving GPS velocity observations.
+
 ## [0.0.9-beta.5] - 2026-12-15
 
 - Completed laps refine a saved circuit or stage where at least three of the seven most recent qualifying passes agree within 2.5 m. The dashboard applies the update when you stop recording, stop timing, or switch tracks. Timing gates and pace references are independent of map updates.
