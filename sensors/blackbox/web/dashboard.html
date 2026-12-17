@@ -1586,7 +1586,7 @@ async function collectGpsLog(){
     })();
     try{await gpsRequest}finally{gpsRequest=null}
 }
-function gpsSamplesToCSV(samples,includeHeader=true){
+function gpsSamplesToCSV(samples,includeHeader=true,snapshot=null){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM','gpsAltitudeFixUtcUs','gpsVerticalAccuracyM'];
     const diagnosticKeys=['ekf_pred_east_mps','ekf_pred_north_mps','ekf_gps_east_mps','ekf_gps_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_gain_east','ekf_gain_north','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_update_us','ekf_outcome',...Object.values(predictionColumns()),...crossingColumns().map(k=>'crossing_'+k),'gps_snapshot_us',...imuStageSchema().map(x=>x[2]),'imu_horizontal_energy_m2_s3'];
     for(const prefix of ['yaw_','boot_yaw_'])for(const key of ['host_us','wt901_deg','accepted','prior_rad','post_rad'])diagnosticKeys.push(prefix+key);
@@ -1596,7 +1596,14 @@ function gpsSamplesToCSV(samples,includeHeader=true){
     diagnosticKeys.push('shadow_at_us');
     for(const scope of ['next','probe'])for(const key of shadowFields())diagnosticKeys.push('shadow_'+scope+'_'+key);
     keys.push(...diagnosticKeys);
-    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,gps_altitude_fix_utc_us_of_day,gps_vertical_accuracy_m,'+diagnosticKeys.join(',')+',firmware_version,firmware_sha,configured_gps_model,configured_gps_rate_hz\n':'')+samples.filter(r=>r.rowType===1).map(r=>{
+        const same=Number.isSafeInteger(r.gpsBootId)&&snapshot?.boot_id===r.gpsBootId;
+        const identity=same?[snapshot.build?.app_version,snapshot.build?.source_sha,snapshot.gps?.configured_model,snapshot.gps?.configured_rate_hz]:[];
+        // Restrict identity cells to build identifiers and configured device names.
+        return keys.map(k=>Number.isFinite(r[k])?r[k]:'').concat([0,1,2,3].map(i=>{
+            const v=identity[i];return /^(?:[a-z0-9][a-z0-9._+-]{0,63})$/i.test(String(v??''))?v:'';
+        })).join(',');
+    }).join('\n')+'\n';
 }
 
 function imuStageSchema(){
@@ -1834,7 +1841,7 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
                 const fix=row.gpsOk===1?altitudeByFix.get(fixKey(row)):null;
                 return fix&&fix.gpsAltitudeFixUtcUs===row.gpsUtcUs?{...row,...fix}:row;
             });
-            matching+=selected.length;if(selected.length)parts.push(serialize(selected,false));
+            matching+=selected.length;if(selected.length)parts.push(serialize(selected,false,gpsOnly?session?.recordingMetadata?.snapshot:null));
         }
     };
     if(altitudeByFix)indexAltitude(pending);
@@ -1878,7 +1885,7 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
             const boot=Number(key),remaining=history.slice(yawOffsets.get(boot)??0);
             if(!remaining.length)continue;
             const rows=remaining.map(sample=>({...sample,rowType:1,gpsBootId:boot,startup_yaw_only:1}));
-            parts.push(serialize(rows,false));matching+=rows.length;
+            parts.push(serialize(rows,false,session?.recordingMetadata?.snapshot));matching+=rows.length;
         }
     }
     if(!matching&&!chunkCount&&!pending.length)throw new Error('No data in recording');
