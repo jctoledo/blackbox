@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.8] - 2026-12-17
+
+- The GPS diagnostic CSV now records how much heading change came from gyro integration and how much came from WT901 angle corrections. This helps identify heading drift during straight driving and turns.
+- The live EKF, speed display, lap timing and beta.7 comparison forecasts are unchanged. Choose NEO-M9N / 25 Hz for this drive test. Enable **Record EKF and crossing diagnostics** before recording and export both CSVs once parked.
+
 ## [0.0.9-beta.7] - 2026-12-16
 
 - GPS diagnostic downloads now pause between chunks to give the ESP32-C3 time to read the IMU. The GPS CSV records the end of the longest poll gap and the total duration of rejected long accelerometer intervals.

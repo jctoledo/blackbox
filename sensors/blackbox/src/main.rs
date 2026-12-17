@@ -910,6 +910,7 @@ fn main() {
                             prediction_window.predictions.saturating_add(1);
                         prediction_window.integrated_s += dt;
                         prediction_window.gyro_pitch_delta_rad += evidence.rates.pitch_rate * dt;
+                        prediction_window.gyro_yaw_delta_rad += heading_rate * dt;
                         diagnostics.record_ekf_prediction();
                         last_measured_prediction_us = Some(imu_at_us);
 
@@ -927,14 +928,7 @@ fn main() {
                                 post_rad: Some(estimator.ekf.yaw()),
                                 accepted: Some(accepted),
                             };
-                            prediction_window.yaw = Some(obs);
-                            if accepted {
-                                prediction_window.yaw_accepted =
-                                    prediction_window.yaw_accepted.saturating_add(1);
-                            } else {
-                                prediction_window.yaw_rejected =
-                                    prediction_window.yaw_rejected.saturating_add(1);
-                            }
+                            prediction_window.record_yaw_update(obs);
                             if let Some(entry) = boot_yaw.observe(obs) {
                                 if let Some(server) = &telemetry_state {
                                     server.retain_boot_yaw(entry);

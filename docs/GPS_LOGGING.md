@@ -106,6 +106,8 @@ Saved data derives each recording’s speed and sustained-force summary from its
 
 ### EKF and lap-crossing evidence
 
+With diagnostics enabled, beta.8 records two signed yaw changes in radians per prediction window. `imu_gyro_yaw_delta_rad` sums Euler heading rate times measured prediction time. `ekf_yaw_correction_rad` sums wrapped changes applied by accepted WT901 angle updates. Positive rotation is counterclockwise. Both sums exclude skipped time. Compare their sum with the wrapped change in `ekf_yaw_rad` between consecutive moving updates from one boot. Compare the gyro contribution with the change in GPS course converted to mathematical yaw on well-covered intervals. Reject gaps and inspect `imu_integrated_s`, poll gaps and coasting before interpreting a disagreement. Older recordings leave both fields blank.
+
 For a browser recording, **Diagnostics → Recording → Record EKF and crossing diagnostics** defaults on. Use **Saved data → GPS CSV** for the numeric columns and **Details JSON** for the firmware identity and active EKF settings. The preference applies when starting a session. The standard telemetry and R6.2 microSD CSV are separate formats. Older firmware and older recordings leave the new columns blank.
 
 Each processed velocity update attaches to its receiver row (`boot_id`, `rmc_seq`, `host_parse_us`). If the UART delivered several fixes together the estimator processes only the latest. Intermediate fixes still appear in the GPS CSV. Blank EKF columns mean there is no recorded update for that fix. Check `missing_before` before interpreting gaps.

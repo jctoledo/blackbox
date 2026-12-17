@@ -137,6 +137,10 @@ pub struct PredictionWindow {
     pub coasted_s: f32,
     /// Gyro-derived pitch change across successful prediction steps only.
     pub gyro_pitch_delta_rad: f32,
+    /// Euler yaw integrated over the same successful predictions as pitch.
+    pub gyro_yaw_delta_rad: f32,
+    /// Sum of actual signed EKF yaw changes from accepted WT901 updates.
+    pub yaw_correction_rad: f32,
     /// Sum of squared horizontal acceleration (before EKF bias) times prediction dt.
     pub horizontal_energy: f32,
     pub dv_e: f32,
@@ -146,6 +150,32 @@ pub struct PredictionWindow {
     pub no_evidence: u32,
     pub no_heading: u32,
 }
+
+impl PredictionWindow {
+    pub fn record_yaw_update(&mut self, obs: YawObservation) {
+        self.yaw = Some(obs);
+        match obs.accepted {
+            Some(true) => {
+                self.yaw_accepted = self.yaw_accepted.saturating_add(1);
+                if let (Some(before), Some(after)) = (obs.prior_rad, obs.post_rad) {
+                    use std::f32::consts::{PI, TAU};
+                    // Both EKF angles are wrapped. Unwrap each update before adding.
+                    let delta = after - before;
+                    self.yaw_correction_rad += if delta > PI {
+                        delta - TAU
+                    } else if delta < -PI {
+                        delta + TAU
+                    } else {
+                        delta
+                    };
+                }
+            }
+            Some(false) => self.yaw_rejected = self.yaw_rejected.saturating_add(1),
+            None => {}
+        }
+    }
+}
+
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct VelocityUpdate {
     pub predicted: (f32, f32),
@@ -440,6 +470,26 @@ mod tests {
     }
 
     #[test]
+    fn yaw_window_sums_wrapped_corrections_and_resets_at_export() {
+        let mut window = PredictionWindow::default();
+        let update = |before: f32, after: f32, accepted| YawObservation {
+            prior_rad: Some(before.to_radians()),
+            post_rad: Some(after.to_radians()),
+            accepted: Some(accepted),
+            ..YawObservation::raw(1, 0.)
+        };
+        window.record_yaw_update(update(179., -178., true));
+        window.record_yaw_update(update(-179., 179., true));
+        window.record_yaw_update(update(10., 60., false));
+        let saved = std::mem::take(&mut window);
+        assert!((saved.yaw_correction_rad.to_degrees() - 1.).abs() < 0.0001);
+        assert_eq!((saved.yaw_accepted, saved.yaw_rejected), (2, 1));
+        assert_eq!(saved.yaw.unwrap().accepted, Some(false));
+        assert_eq!(window.yaw_correction_rad, 0.);
+        assert_eq!(window.gyro_yaw_delta_rad, 0.);
+    }
+
+    #[test]
     fn staged_evidence_is_atomic_and_cursor_respects_boot() {
         let mut log = GpsLog::new(7);
         let mut last = 0;
@@ -566,6 +616,8 @@ mod tests {
             window.shadow_at_us = Some(time);
             window.yaw = Some(yaw);
             window.max_poll_end_us = time;
+            window.gyro_yaw_delta_rad = -0.012345678;
+            window.yaw_correction_rad = 0.0000123456;
             shadow.observe(i as u64, time, None, time, 13.05123, probe.is_some());
             shadow.start_pair([13.05123, 0.], [13.05234, 0.], (13.05, 0.));
             shadow.integrate(0.013256, 0.04);
