@@ -333,11 +333,18 @@ mod tests {
         assert!((n.ekf_mps - 10_f32.hypot(0.2)).abs() < 1e-5);
         assert!((n.braking_trial_mps - 8_f32.hypot(0.2)).abs() < 1e-5);
         assert!((p.braking_trial_mps - 9_f32.hypot(0.2)).abs() < 1e-5);
-        let frozen = n.braking_trial_mps;
         shadow.observe(12, 1_520_000, None, 1_520_000, 24., true);
         shadow.start_pair([20., 0.], [21., 0.], (24., 0.));
-        assert_eq!(n.braking_trial_mps, frozen);
-        assert!(!shadow.observe(14, 1_600_000, None, 1_600_000, 10., false));
+        let (later_next, later_probe) = shadow.forecasts(2_000_000);
+        assert_eq!(later_next.unwrap().paired.unwrap().braking_trial_mps, 21.);
+        assert_eq!(
+            later_probe.unwrap().paired.unwrap().braking_trial_mps,
+            p.braking_trial_mps
+        );
+        // A sequential but late host/receiver target resets the history.
+        assert!(shadow.observe(13, 2_000_000, None, 2_000_000, 10., false));
+        assert!(!shadow.has_contiguous_history());
+        assert!(!shadow.observe(15, 2_040_000, None, 2_040_000, 10., false));
         assert!(!shadow.has_contiguous_history());
         assert!(shadow.trial_prior().is_none());
     }

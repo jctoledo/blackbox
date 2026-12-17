@@ -1813,7 +1813,7 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
     const serialize=gpsOnly?gpsSamplesToCSV:samplesToCSV;
     // Output bytes remain in memory, but no whole-recording raw row array is built.
     const parts=runsOnly?[]:[serialize([]).slice(0,-1)],detectors=runsOnly?createRunExportDetectors():null;
-    let session,sampleCount=0,matching=0,chunkCount=0;
+    let session,snapshot=null,sampleCount=0,matching=0,chunkCount=0;
     // Only Session CSV needs to join altitude that arrived after its telemetry
     // snapshot. Index sparse altitude fixes, keeping raw rows chunk-bounded.
     const yawOffsets=new Map();
@@ -1841,7 +1841,7 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
                 const fix=row.gpsOk===1?altitudeByFix.get(fixKey(row)):null;
                 return fix&&fix.gpsAltitudeFixUtcUs===row.gpsUtcUs?{...row,...fix}:row;
             });
-            matching+=selected.length;if(selected.length)parts.push(serialize(selected,false,gpsOnly?session?.recordingMetadata?.snapshot:null));
+            matching+=selected.length;if(selected.length)parts.push(serialize(selected,false,snapshot));
         }
     };
     if(altitudeByFix)indexAltitude(pending);
@@ -1875,6 +1875,10 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
         request.onsuccess=()=>{
             try{
                 session=request.result;if(!session){fail(Error('Session not found'));return}
+                if(gpsOnly){
+                    const metadata=failedRecordingMetadata.get(targetId)??(recordingContext?.sessionId===targetId?recordingContext.recordingMetadata:null)??session.recordingMetadata;
+                    snapshot=metadata?.snapshot;
+                }
                 scanChunks();
             }catch(error){fail(error)}
         };
@@ -1885,7 +1889,7 @@ async function exportSessionById(targetId,gpsOnly=false,runsOnly=false){
             const boot=Number(key),remaining=history.slice(yawOffsets.get(boot)??0);
             if(!remaining.length)continue;
             const rows=remaining.map(sample=>({...sample,rowType:1,gpsBootId:boot,startup_yaw_only:1}));
-            parts.push(serialize(rows,false,session?.recordingMetadata?.snapshot));matching+=rows.length;
+            parts.push(serialize(rows,false,snapshot));matching+=rows.length;
         }
     }
     if(!matching&&!chunkCount&&!pending.length)throw new Error('No data in recording');

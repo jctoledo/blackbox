@@ -1140,8 +1140,15 @@ fn main() {
                     );
                     if consecutive && next_forecast.is_some() {
                         prediction_window.shadow_at_us = Some(shadow_at);
-                        prediction_window.shadow_next = next_forecast;
-                        prediction_window.shadow_probe = probe_forecast.map(Box::new);
+                        let within_segment = |mut forecast: speed_shadow::Forecast| {
+                            if !speed_shadow.has_contiguous_history() {
+                                forecast.paired = None;
+                            }
+                            forecast
+                        };
+                        prediction_window.shadow_next = next_forecast.map(within_segment);
+                        prediction_window.shadow_probe =
+                            probe_forecast.map(within_segment).map(Box::new);
                     }
                     if let (Some(trial), Some(observation), Some(_)) =
                         (&mut braking_trial, gps, gain)
