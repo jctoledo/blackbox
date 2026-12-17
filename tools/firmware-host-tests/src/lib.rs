@@ -24,3 +24,5 @@ pub mod imu_bias_collection;
 
 #[path = "../../../sensors/blackbox/src/speed_shadow.rs"]
 pub mod speed_shadow;
+#[path = "../../../sensors/blackbox/src/yaw_reference.rs"]
+pub mod yaw_reference;

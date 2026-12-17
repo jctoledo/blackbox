@@ -141,6 +141,11 @@ pub struct PredictionWindow {
     pub gyro_yaw_delta_rad: f32,
     /// Sum of actual signed EKF yaw changes from accepted WT901 updates.
     pub yaw_correction_rad: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub yaw_offset_rad: Option<f32>,
+    pub yaw_withheld: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guidance_yaw_rad: Option<f32>,
     /// Sum of squared horizontal acceleration (before EKF bias) times prediction dt.
     pub horizontal_energy: f32,
     pub dv_e: f32,
@@ -618,6 +623,9 @@ mod tests {
             window.max_poll_end_us = time;
             window.gyro_yaw_delta_rad = -0.012345678;
             window.yaw_correction_rad = 0.0000123456;
+            window.yaw_offset_rad = Some(-1.2345678);
+            window.yaw_withheld = 12;
+            window.guidance_yaw_rad = Some(-1.2345678);
             window.forward_cal_dv = -0.001234567;
             window.forward_tilt_dv = -0.000012345;
             window.forward_net_dv = 0.000071234;

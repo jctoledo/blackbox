@@ -1019,6 +1019,37 @@ impl SensorFusion {
         dt: f32,
         is_stationary: bool,
     ) -> (f32, f32) {
+        self.process_imu_with_heading(
+            ax_raw,
+            ay_raw,
+            az_raw,
+            ahrs_roll_deg,
+            ahrs_pitch_deg,
+            yaw,
+            yaw,
+            speed,
+            yaw_rate,
+            dt,
+            is_stationary,
+        )
+    }
+
+    /// Keep the force transform independent of the heading used for guidance.
+    #[allow(clippy::too_many_arguments)]
+    pub fn process_imu_with_heading(
+        &mut self,
+        ax_raw: f32,
+        ay_raw: f32,
+        az_raw: f32,
+        ahrs_roll_deg: f32,
+        ahrs_pitch_deg: f32,
+        yaw: f32,
+        guidance_yaw: f32,
+        speed: f32,
+        yaw_rate: f32,
+        dt: f32,
+        is_stationary: bool,
+    ) -> (f32, f32) {
         // Track GPS staleness
         self.gps_accel.advance_time(dt);
         let gps_fresh = self.gps_accel.is_fresh(self.config.gps_max_age);
@@ -1145,8 +1176,8 @@ impl SensorFusion {
         self.lon_display = lon_blended;
 
         // Step 13: Update heading alignment (learn offset when moving)
-        self.heading_aligner.update(yaw, speed, dt);
-        self.aligned_heading = self.heading_aligner.get_aligned_heading(yaw);
+        self.heading_aligner.update(guidance_yaw, speed, dt);
+        self.aligned_heading = self.heading_aligner.get_aligned_heading(guidance_yaw);
 
         // Return blended longitudinal and centripetal lateral
         (lon_blended, self.lat_centripetal)
@@ -2462,6 +2493,17 @@ mod tests {
             "Confidence should be high after many updates: {}",
             aligner.get_confidence()
         );
+    }
+
+    #[test]
+    fn guidance_is_independent_of_the_force_transform() {
+        let mut baseline = SensorFusion::new(FusionConfig::default());
+        let mut guarded = SensorFusion::new(FusionConfig::default());
+        let reference = baseline.process_imu(1., 2., G, 0., 0., 0., 9., 0.1, 0.04, false);
+        let forces =
+            guarded.process_imu_with_heading(1., 2., G, 0., 0., 0., 1., 9., 0.1, 0.04, false);
+        assert_eq!(forces, reference);
+        assert!((baseline.get_aligned_heading() - guarded.get_aligned_heading() - 1.).abs() < 1e-5);
     }
 
     #[test]

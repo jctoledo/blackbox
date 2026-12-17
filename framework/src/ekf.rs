@@ -440,6 +440,15 @@ impl Ekf {
         }
     }
 
+    /// Propagate only the heading and its diagonal variance. This is also used
+    /// by a heading-only comparison without advancing position or velocity.
+    pub fn predict_yaw(&mut self, rate: f32, dt: f32) {
+        if dt.is_finite() && dt > 0.0 && rate.is_finite() {
+            self.x[2] = wrap_angle(self.x[2] + rate * dt);
+            self.p[2] += self.config.q_gyro * (dt * dt);
+        }
+    }
+
     /// Integrate earth-frame velocity and acceleration without applying yaw twice.
     pub fn predict(&mut self, ax_earth: f32, ay_earth: f32, wz: f32, dt: f32) {
         if !dt.is_finite()
@@ -454,7 +463,7 @@ impl Ekf {
         // Copy values to avoid borrowing issues
         let mut x = self.x[0];
         let mut y = self.x[1];
-        let mut psi = self.x[2];
+        let psi = self.x[2];
         let mut vx = self.x[3];
         let mut vy = self.x[4];
         let (sy, cy) = psi.sin_cos();
@@ -470,8 +479,7 @@ impl Ekf {
         y += vy * dt + 0.5 * (ay_earth - bay) * dt * dt;
 
         // Predict yaw
-        psi += wz * dt;
-        psi = wrap_angle(psi);
+        self.predict_yaw(wz, dt);
 
         // Predict velocity
         vx += (ax_earth - bax) * dt;
@@ -480,7 +488,6 @@ impl Ekf {
         // Write back to state
         self.x[0] = x;
         self.x[1] = y;
-        self.x[2] = psi;
         self.x[3] = vx;
         self.x[4] = vy;
         // Biases remain constant (self.x[5] and self.x[6] unchanged)
@@ -496,7 +503,6 @@ impl Ekf {
         let model_pos = model_v * dt2 / 3.0;
         self.p[0] += model_pos + self.p[3] * dt2 + 0.25 * (bias_var_e + self.config.q_acc) * dt4;
         self.p[1] += model_pos + self.p[4] * dt2 + 0.25 * (bias_var_n + self.config.q_acc) * dt4;
-        self.p[2] += self.config.q_gyro * dt2;
         self.p[3] += model_v + (bias_var_e + self.config.q_acc) * dt2;
         self.p[4] += model_v + (bias_var_n + self.config.q_acc) * dt2;
         self.p[5] += self.config.q_bias * dt;

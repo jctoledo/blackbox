@@ -24,6 +24,7 @@ mod telemetry_http;
 mod udp_stream;
 mod websocket_server;
 mod wifi;
+mod yaw_reference;
 
 use std::sync::Arc;
 
@@ -569,6 +570,10 @@ fn main() {
     let mut last_position_correction_us = None;
     let mut last_measured_prediction_us = None;
     let mut last_fused_attitude_us = 0;
+    let mut yaw_reference = yaw_reference::YawReference::default();
+    // Use only the yaw state of this comparison filter. Keep the velocity
+    // projection and its original angle diagnostics as the beta.8 control.
+    let mut guidance = sensor_fusion::ekf::Ekf::with_config(config.ekf);
     let mut last_telemetry_ms = 0u32;
     let mut last_gps_rate_ms = 0u32;
     let mut last_heap_check_ms = 0u32;
@@ -853,9 +858,11 @@ fn main() {
                             pitch_deg: imu.pitch,
                             yaw_rad: yaw,
                             mount_rad: mount.is_calibrated.then_some(mount.yaw_offset),
-                            aligned_course_rad: sensor_fusion
-                                .is_heading_aligned()
-                                .then(|| sensor_fusion.heading_aligner.get_aligned_heading(yaw)),
+                            aligned_course_rad: sensor_fusion.is_heading_aligned().then(|| {
+                                sensor_fusion
+                                    .heading_aligner
+                                    .get_aligned_heading(guidance.yaw())
+                            }),
                             tilt_correction_deg: [pc, rc],
                         });
                         // Same successful prediction and dt at all three stages.
@@ -887,6 +894,7 @@ fn main() {
                         prediction_window.horizontal_energy += (ax_e * ax_e + ay_e * ay_e) * dt;
                         let before = estimator.ekf.velocity();
                         estimator.predict(ax_e, ay_e, heading_rate, dt);
+                        guidance.predict_yaw(heading_rate, dt);
                         let after = estimator.ekf.velocity();
                         if let Some(trial) = &mut braking_trial {
                             let pitch = trial.pitch.update(
@@ -914,11 +922,23 @@ fn main() {
                         diagnostics.record_ekf_prediction();
                         last_measured_prediction_us = Some(imu_at_us);
 
-                        // Update yaw from magnetometer
+                        // The WT901 angle packet has its own heading reference.
                         let attitude_us = sensors.attitude_received_us();
                         if attitude_us != last_fused_attitude_us {
                             let raw_deg = sensors.imu_parser.data().yaw;
                             let prior = estimator.ekf.yaw();
+                            let measurement = yaw_reference.observe(
+                                attitude_us,
+                                raw_deg.to_radians(),
+                                heading_rate,
+                            );
+                            prediction_window.yaw_offset_rad = Some(yaw_reference.offset_rad());
+                            if let Some(yaw) = measurement {
+                                guidance.update_yaw(yaw);
+                            } else {
+                                prediction_window.yaw_withheld =
+                                    prediction_window.yaw_withheld.saturating_add(1);
+                            }
                             let accepted = estimator.update_yaw(raw_deg.to_radians())
                                 == sensor_fusion::ekf::UpdateResult::Accepted;
                             let obs = gps_log::YawObservation {
@@ -1068,6 +1088,7 @@ fn main() {
                 let predicted = estimator.ekf.velocity();
                 let prior_variance = [estimator.ekf.p[3], estimator.ekf.p[4]];
                 let yaw_rad = estimator.ekf.yaw();
+                prediction_window.guidance_yaw_rad = Some(guidance.yaw());
                 let bias = estimator.ekf.biases();
                 let gps = sensors.gps_parser.get_velocity_enu();
                 let mut gain = None;
@@ -1079,6 +1100,7 @@ fn main() {
                                                    // Issue 4: Lock yaw to prevent magnetometer noise from drifting heading
                                                    // Magnetometer updates still occur but with very low gain (~1%)
                     estimator.ekf.lock_yaw();
+                    guidance.lock_yaw();
                     diagnostics.record_zupt();
 
                     let (ax_b, ay_b, az_b) = remove_gravity(
@@ -1244,13 +1266,14 @@ fn main() {
             } as f32
                 / 1000.0;
             if let Some(evidence) = sensors.motion_evidence(now_ms) {
-                let (lon_blended, lat_filtered) = sensor_fusion.process_imu(
+                let (lon_blended, lat_filtered) = sensor_fusion.process_imu_with_heading(
                     ax_corr,                         // Raw body-frame X accel (bias-corrected)
                     ay_corr,                         // Raw body-frame Y accel (bias-corrected)
                     az_corr,                         // Raw body-frame Z accel (gravity)
                     sensors.imu_parser.data().roll,  // AHRS roll (degrees)
                     sensors.imu_parser.data().pitch, // AHRS pitch (degrees)
-                    estimator.ekf.yaw(),             // EKF yaw (radians)
+                    estimator.ekf.yaw(),             // Force transform basis
+                    guidance.yaw(),                  // Dashboard heading basis
                     speed,
                     evidence.rates.earth_vertical,
                     dt,
