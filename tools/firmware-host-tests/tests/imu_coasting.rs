@@ -62,3 +62,39 @@ fn earlier_fixes_are_not_replayed_and_repeated_skips_do_not_extend_the_horizon()
         None
     );
 }
+
+#[test]
+fn gyro_and_angle_changes_explain_yaw_across_a_skipped_interval() {
+    use blackbox_host_tests::gps_log::{PredictionWindow, YawObservation};
+    use sensor_fusion::ekf::UpdateResult;
+
+    let mut ekf = Ekf::new();
+    let start = 179.9_f32.to_radians();
+    ekf.x[2] = start;
+    let mut window = PredictionWindow::default();
+    for step in [
+        interval(100_000, 105_000),
+        interval(105_000, 165_000),
+        interval(165_000, 170_000),
+    ] {
+        if let Some(dt) = step.measured_dt() {
+            let rate = 0.5;
+            ekf.predict(0., 0., rate, dt);
+            window.gyro_yaw_delta_rad += rate * dt;
+            let prior = ekf.yaw();
+            let result = ekf.update_yaw(179.5_f32.to_radians());
+            window.record_yaw_update(YawObservation {
+                prior_rad: Some(prior),
+                post_rad: Some(ekf.yaw()),
+                accepted: Some(result == UpdateResult::Accepted),
+                ..YawObservation::raw(step.at_us, 179.5)
+            });
+        } else {
+            ekf.coast_position(step.coast_dt(Some(105_000), None).unwrap());
+        }
+    }
+    assert_eq!(window.yaw_accepted, 2);
+    assert!((window.gyro_yaw_delta_rad - 0.005).abs() < 1e-7);
+    let error = ekf.yaw() - start - window.gyro_yaw_delta_rad - window.yaw_correction_rad;
+    assert!(error.sin().atan2(error.cos()).abs() < 1e-6);
+}

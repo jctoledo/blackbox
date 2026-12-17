@@ -618,6 +618,23 @@ mod tests {
             window.max_poll_end_us = time;
             window.gyro_yaw_delta_rad = -0.012345678;
             window.yaw_correction_rad = 0.0000123456;
+            window.forward_cal_dv = -0.001234567;
+            window.forward_tilt_dv = -0.000012345;
+            window.forward_net_dv = 0.000071234;
+            window.gyro_pitch_delta_rad = -0.000012345;
+            window.horizontal_energy = 0.000012345;
+            window.dv_e = -0.000012345;
+            window.dv_n = -0.000012345;
+            if i == 0 {
+                window.drain = Some(Box::new(ImuDrainTrace {
+                    host_us: time,
+                    poll_gap_us: 102_345,
+                    elapsed_us: 742,
+                    total: 18,
+                    accel: 6,
+                    samples: [(83, 671, [-12345, -12345, -12345]); 6],
+                }));
+            }
             shadow.observe(i as u64, time, None, time, 13.05123, probe.is_some());
             shadow.start_pair([13.05123, 0.], [13.05234, 0.], (13.05, 0.));
             shadow.integrate(0.013256, 0.04);
