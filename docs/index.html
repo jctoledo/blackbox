@@ -10,11 +10,11 @@
     <meta property="og:title" content="Blackbox - Open Source Vehicle Telemetry">
     <meta property="og:description" content="Build an open-source GPS lap timer with Rust firmware. Compare laps and save telemetry in your browser.">
     <meta property="og:url" content="https://jctoledo.github.io/blackbox/">
-    <meta property="og:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v16.jpg">
+    <meta property="og:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v17.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Blackbox | GPS lap timing and open vehicle telemetry">
     <meta name="twitter:description" content="An ESP32-C3 lap timer with Rust firmware, GPS and IMU sensing, and a dashboard on local Wi-Fi.">
-    <meta name="twitter:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v16.jpg">
+    <meta name="twitter:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v17.jpg">
     <meta name="robots" content="index,follow,max-image-preview:large">
     <meta name="theme-color" content="#090d12">
     <link rel="sitemap" type="application/xml" href="sitemap.xml">
@@ -99,8 +99,8 @@
             </div>
             <figure class="cluster-stage">
                 <div class="screen-label"><span>Landscape dashboard</span><span>Simulated telemetry</span></div>
-                <a class="screen-link" href="dashboard-cluster-v16.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v16.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" fetchpriority="high"></a>
-                <figcaption><span>Tap or swipe to switch instruments in the demo.</span><a href="dashboard-cluster-v16.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
+                <a class="screen-link" href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v17.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" fetchpriority="high"></a>
+                <figcaption><span>Tap or swipe to switch instruments in the demo.</span><a href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
             </figure>
         </div>
         <div class="motion-preferences"><button class="motion-toggle" id="motion-toggle" type="button" aria-controls="hero-video" hidden>Pause background video</button></div>
@@ -175,8 +175,8 @@
                 <article><h3>Progress and status</h3><p>Check route progress, connection and recording status on the same screen.</p></article>
             </div>
             <div class="portrait-showcase">
-                <figure class="portrait-stage"><a class="screen-link" href="dashboard-portrait-v16.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot"><img src="dashboard-portrait-v16.jpg" alt="Portrait Blackbox dashboard showing track and recording controls above lap timing and speed" width="390" height="844" loading="lazy"></a><figcaption>Portrait dashboard</figcaption></figure>
-                <div class="portrait-copy"><h3>Set up and review in portrait</h3><p>In portrait, you can select a circuit or stage, start recording, or open a saved session while keeping the timing display in view.</p><ul><li>Export Session and GPS timestamp CSVs. New recordings keep their firmware and sensor settings, and you can back up recordings and tracks together.</li><li>Open a saved recording’s Summary for maximum speed, sustained forces and data gaps. Use Analysis to inspect live forces while parked.</li><li>Use Full screen if the browser supports it. Phone setup explains how to add Blackbox to the Home Screen on Android and iPhone.</li></ul><a class="btn btn-primary" href="demo.html?v=hallmark-1">Try the dashboard</a><p class="capture-note"><a href="assets/recording-details-v2.png" target="_blank" rel="noopener">See recording context</a> <a href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener">See a saved drive summary</a> Synthetic examples.</p><p class="capture-note">These screenshots use simulated telemetry in the actual dashboard. The device includes the same fonts for offline use. Rotate the phone to switch between setup and the landscape cluster.</p></div>
+                <figure class="portrait-stage"><a class="screen-link" href="dashboard-portrait-v17.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot"><img src="dashboard-portrait-v17.jpg" alt="Simulated beta.9 dashboard with lap time beside reference delta, speed and recording controls" width="390" height="844" loading="lazy"></a><figcaption>Beta.9 portrait dashboard</figcaption></figure>
+                <div class="portrait-copy"><h3>Set up and review in portrait</h3><p>Beta.9 puts lap time and delta side by side. Tracks, recording and saved data stay within reach at the bottom of the screen.</p><ul><li>Export Session and GPS timestamp CSVs. New recordings keep their firmware and sensor settings, and you can back up recordings and tracks together.</li><li>Open a saved recording’s Summary for maximum speed, sustained forces and data gaps. Use Analysis to inspect live forces while parked.</li><li>Use Full screen if the browser supports it. Phone setup explains how to add Blackbox to the Home Screen on Android and iPhone.</li></ul><a class="btn btn-primary" href="beta9/demo.html">Try the beta.9 dashboard</a><p class="capture-note"><a href="assets/recording-details-v2.png" target="_blank" rel="noopener">See recording context</a> <a href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener">See a saved drive summary</a> Synthetic examples.</p><p class="capture-note">These screenshots use simulated telemetry in the actual dashboard. The device includes the same fonts for offline use. Rotate the phone to switch between setup and the landscape cluster.</p></div>
             </div>
         </div>
     </section>
@@ -306,7 +306,7 @@
 
             <div class="flasher-grid">
                 <div class="flasher-panel">
-                    <h3>Install a release</h3><p class="release-note">For the heading and IMU timing test, choose <strong>NEO-M9N / 25 Hz</strong> and <strong>v0.0.9-beta.8</strong>. Enable <strong>Record EKF and crossing diagnostics</strong> before recording. Once parked, export both the GPS and session CSVs.</p>
+                    <h3>Install a release</h3><p class="release-note">For the portrait dashboard and heading test, choose <strong>NEO-M9N / 25 Hz</strong> and <strong>v0.0.9-beta.9</strong>. Enable <strong>Record EKF and crossing diagnostics</strong> before recording. Once parked, export both the GPS and session CSVs.</p>
                     <p class="release-note">Choose the NEO-6M build if your board has a 6M receiver. Stable firmware is <strong>v0.0.8</strong>. <a href="https://github.com/jctoledo/blackbox/releases">Release notes and older downloads</a></p>
                     <p class="release-note">Android: connect the ESP32-C3 directly with a data-capable USB cable (or USB OTG adapter), allow USB access, and keep Chrome open with the screen awake until installation finishes. Your phone must support USB host/OTG and power the board. Use mobile data or another internet connection to load the installer and firmware before joining Blackbox Wi-Fi. iPhone USB flashing is not supported.</p>
                     <div class="form-group">
