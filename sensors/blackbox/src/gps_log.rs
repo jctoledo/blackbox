@@ -121,6 +121,7 @@ pub struct PredictionWindow {
     pub drain: Option<Box<ImuDrainTrace>>,
     pub max_batch: u32,
     pub max_poll_gap_us: u32,
+    pub max_poll_end_us: u64,
     pub gps_checksum_rejects_total: u32,
     pub gps_gga_total: u32,
     pub gps_gst_total: u32,
@@ -141,6 +142,7 @@ pub struct PredictionWindow {
     pub dv_e: f32,
     pub dv_n: f32,
     pub bad_dt: u32,
+    pub rejected_long_us: u32,
     pub no_evidence: u32,
     pub no_heading: u32,
 }
@@ -533,6 +535,53 @@ mod tests {
             wire.len(),
             std::mem::size_of::<GpsEvent>()
         );
+        // First request after reconnect can return the full ring and startup
+        // yaw history. Exercise the same chunk writer and 128 KiB browser cap.
+        let mut full = all.clone();
+        let template = full.events[0].clone();
+        full.events.resize(GPS_LOG_CAPACITY, template);
+        let yaw = YawObservation {
+            host_us: 4_290_000_001,
+            raw_deg: -113.26543,
+            prior_rad: Some(-1.97683),
+            post_rad: Some(-1.97651),
+            accepted: Some(true),
+        };
+        full.boot_yaw = vec![
+            BootYaw {
+                sample: yaw,
+                accepted_total: 123_456,
+                rejected_total: 345,
+            };
+            BOOT_YAW_CAPACITY
+        ];
+        full.startup_after = Some(0);
+        let mut shadow = crate::speed_shadow::SpeedShadow::new(25);
+        for (i, event) in full.events.iter_mut().enumerate() {
+            let time = 4_290_000_000 + i as u64 * 40_000;
+            let window = &mut event.ekf.as_mut().unwrap().window;
+            let (next, probe) = shadow.forecasts(time);
+            window.shadow_next = next;
+            window.shadow_probe = probe.map(Box::new);
+            window.shadow_at_us = Some(time);
+            window.yaw = Some(yaw);
+            window.max_poll_end_us = time;
+            shadow.observe(i as u64, time, None, time, 13.05123, probe.is_some());
+            shadow.start_pair([13.05123, 0.], [13.05234, 0.], (13.05, 0.));
+            shadow.integrate(0.013256, 0.04);
+        }
+        let mut size = 0;
+        full.write_chunks(|part| {
+            size += part.len();
+            Ok::<_, ()>(())
+        })
+        .unwrap();
+        assert!(
+            size <= 128 * 1024,
+            "full diagnostic response is {size} bytes"
+        );
+        println!("Full ring with paired forecasts and boot yaw: {size} bytes");
+
         let mut earlier = log.snapshot_since(u64::MAX, None, true);
         for event in &mut earlier.events {
             if let Some(update) = &mut event.ekf {

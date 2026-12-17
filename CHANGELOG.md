@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.7] - 2026-12-16
+
+- GPS diagnostic downloads now pause between chunks to give the ESP32-C3 time to read the IMU. The GPS CSV records the end of the longest poll gap and the total duration of rejected long accelerometer intervals.
+- The NEO-M9N / 25 Hz build compares a new gravity estimate with the live EKF and beta.6 braking forecast. It learns the forward gravity contribution during steady driving and holds it during a prediction. This is an experimental recording feature.
+- Enable **Record EKF and crossing diagnostics** before recording. Export both the GPS and session CSVs while parked. A fresh drive will show how much integration time the controller recovers.
+
 ## [0.0.9-beta.6] - 2026-12-16
 
 - The M9N / 25 Hz beta records the current EKF and experimental braking speed together before GPS corrections. The ordinary EKF supplies live telemetry.

@@ -8,6 +8,10 @@ fn interval(previous_us: u64, at_us: u64) -> AccelInterval {
 #[test]
 fn measured_clock_keeps_open_boundaries_and_requires_two_drains() {
     assert_eq!(interval(0, 5_000).measured_dt(), None);
+    assert_eq!(interval(0, 100_000).rejected_long_us(), 0);
+    assert_eq!(interval(100_000, 99_999).rejected_long_us(), 0);
+    assert_eq!(interval(100_000, 149_999).rejected_long_us(), 0);
+    assert_eq!(interval(100_000, 150_000).rejected_long_us(), 50_000);
     for (elapsed, valid) in [
         (0, false),
         (500, false),

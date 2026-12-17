@@ -207,7 +207,10 @@ impl SensorManager {
         let poll_gap_us = self.last_poll_us.replace(now_us).map_or(0, |previous| {
             u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX)
         });
-        window.max_poll_gap_us = window.max_poll_gap_us.max(poll_gap_us);
+        if poll_gap_us > window.max_poll_gap_us {
+            window.max_poll_gap_us = poll_gap_us;
+            window.max_poll_end_us = now_us;
+        }
         let capture =
             window.drain.is_none() && now_us.saturating_sub(self.last_trace_us) >= 2_000_000;
         let mut trace = crate::gps_log::ImuDrainTrace {
@@ -287,6 +290,9 @@ impl SensorManager {
             window.max_batch = window.max_batch.max(accel_count);
             if interval.measured_dt().is_none() {
                 window.bad_dt = window.bad_dt.saturating_add(1);
+                window.rejected_long_us = window
+                    .rejected_long_us
+                    .saturating_add(interval.rejected_long_us());
             }
             diagnostics.record_imu_packets(accel_count);
             let difference = (accel_count > 1).then(|| {

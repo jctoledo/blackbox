@@ -13,9 +13,19 @@ pub struct AccelInterval {
 }
 
 impl AccelInterval {
+    const LONG_US: u64 = 50_000;
+
+    pub fn rejected_long_us(self) -> u32 {
+        let elapsed = self.at_us.saturating_sub(self.previous_us);
+        if self.previous_us == 0 || elapsed < Self::LONG_US {
+            return 0;
+        }
+        u32::try_from(elapsed).unwrap_or(u32::MAX)
+    }
+
     pub fn measured_dt(self) -> Option<f32> {
         let us = self.at_us.checked_sub(self.previous_us)?;
-        (self.previous_us != 0 && (501..50_000).contains(&us)).then_some(us as f32 * 1e-6)
+        (self.previous_us != 0 && (501..Self::LONG_US).contains(&us)).then_some(us as f32 * 1e-6)
     }
 
     /// Coast only inside the existing 200 ms evidence horizon. Successive skips

@@ -490,7 +490,7 @@ impl TelemetryServer {
             },
         )?;
 
-        // A small RAM window, fetched once per second while recording. Clone under
+        // A small RAM window, fetched twice per second while recording. Clone under
         // the lock, serialize outside it so UART acquisition is not blocked by JSON.
         let gps_state = state.clone();
         server.fn_handler(
@@ -566,7 +566,21 @@ impl TelemetryServer {
                 )?;
                 // Stream bounded chunks instead of allocating a second full history as JSON.
                 if let Some(snapshot) = snapshot {
-                    snapshot.write_chunks(|chunk| response.write_all(chunk))?;
+                    // The single-core HTTP task can otherwise serialize an entire
+                    // diagnostic batch while the sensor loop waits. Two ticks leave
+                    // one full tick even when called just before a tick boundary.
+                    // Pause between chunks after 8 ms of work, with the
+                    // GPS log lock already released. A yield alone can immediately
+                    // reschedule this higher-priority task.
+                    let mut slice_start = std::time::Instant::now();
+                    snapshot.write_chunks(|chunk| {
+                        response.write_all(chunk)?;
+                        if diagnostics && slice_start.elapsed() >= std::time::Duration::from_millis(8) {
+                            unsafe { esp_idf_svc::sys::vTaskDelay(2) };
+                            slice_start = std::time::Instant::now();
+                        }
+                        Ok::<_, esp_idf_svc::io::EspIOError>(())
+                    })?;
                 } else {
                     response.write_all(b"null")?;
                 }

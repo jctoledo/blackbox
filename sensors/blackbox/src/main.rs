@@ -603,6 +603,7 @@ fn main() {
                         mount_storage.as_mut().ok_or(())?.save(bytes)
                     });
                     if changed {
+                        speed_shadow.reset();
                         sensor_fusion.set_mount_yaw(mount_calibrator.status.saved.yaw_offset);
                         if let Some(ref mut snapshot) = recording_metadata {
                             let saved = mount_calibrator.status.saved;
@@ -1161,6 +1162,10 @@ fn main() {
                             &estimator.ekf,
                         );
                         let live = estimator.ekf.velocity();
+                        speed_shadow.learn_gravity(
+                            prediction_window.forward_cal_dv - prediction_window.forward_tilt_dv,
+                            prediction_window.integrated_s,
+                        );
                         speed_shadow.start_pair([live.0, live.1], trial_velocity, observation);
                     }
                     if gain.is_none() {
@@ -1194,6 +1199,7 @@ fn main() {
 
         if let Some(bias) = sensors.poll_parked_bias(now_ms, &mut parked_bias) {
             sensors.imu_parser.set_bias(bias);
+            speed_shadow.reset();
             estimator.ekf.clear_acceleration_bias();
             sensor_fusion.reset_after_acceleration_calibration();
             if let Some(ref mut snapshot) = recording_metadata {

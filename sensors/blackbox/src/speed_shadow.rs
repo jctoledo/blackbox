@@ -48,6 +48,7 @@ struct PairedVelocity {
     live: [f32; 2],
     trial: [f32; 2],
     braking_course: Option<[f32; 2]>,
+    gravity_mps2: f32,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -55,6 +56,8 @@ pub struct PairedSpeed {
     pub ekf_mps: f32,
     pub braking_trial_mps: f32,
     pub braking_active: u8,
+    pub gravity_mps2: f32,
+    pub gravity_speed_mps: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -107,10 +110,22 @@ impl Anchor {
             imu,
             blend: guard + weight * (imu - guard),
             measured_s: self.measured_s,
-            paired: self.pair.map(|v| PairedSpeed {
-                ekf_mps: v.live[0].hypot(v.live[1]),
-                braking_trial_mps: v.trial[0].hypot(v.trial[1]),
-                braking_active: u8::from(v.braking_course.is_some()),
+            paired: self.pair.map(|v| {
+                // Keep the original gravity estimate throughout a probe. Only
+                // measured IMU intervals contribute, even across a long pause.
+                let dv = self.impulse - v.gravity_mps2 * self.measured_s;
+                let dynamic = v.braking_course.is_some() || dv.abs() > 0.5 * self.measured_s;
+                PairedSpeed {
+                    ekf_mps: v.live[0].hypot(v.live[1]),
+                    braking_trial_mps: v.trial[0].hypot(v.trial[1]),
+                    braking_active: u8::from(v.braking_course.is_some()),
+                    gravity_mps2: v.gravity_mps2,
+                    gravity_speed_mps: if dynamic {
+                        (self.speed + dv).max(0.)
+                    } else {
+                        guard
+                    },
+                }
             }),
         })
     }
@@ -124,6 +139,7 @@ pub struct SpeedShadow {
     probe_stage: usize,
     date: Option<u32>,
     slow_receiver: bool,
+    gravity_mps2: f32,
 }
 
 impl SpeedShadow {
@@ -152,6 +168,31 @@ impl SpeedShadow {
         Some(self.previous?.pair?.trial)
     }
 
+    /// Learn the forward component removed by leveling only during quiet
+    /// speed history. Pitch reported during a maneuver can follow vehicle force.
+    /// Start neutral on each segment and bound the estimate to about 10 degrees.
+    pub fn learn_gravity(&mut self, removed_dv: f32, dt: f32) {
+        if !removed_dv.is_finite() || !(0.0..=0.25).contains(&dt) || dt == 0.0 {
+            return;
+        }
+        let Some(&(now, speed)) = self.history.back() else {
+            return;
+        };
+        let (mut low, mut high) = (speed, speed);
+        for &(epoch, sample) in self.history.iter().rev() {
+            low = low.min(sample);
+            high = high.max(sample);
+            if high - low > 0.15 {
+                return;
+            }
+            if now - epoch >= 400_000 {
+                let observed = (removed_dv / dt).clamp(-1.7, 1.7);
+                self.gravity_mps2 += (observed - self.gravity_mps2) * dt / (2.0 + dt);
+                return;
+            }
+        }
+    }
+
     /// Call after observe and the current correction. An open probe keeps the
     /// velocity, gate and direction from its own anchor across subsequent fixes.
     pub fn start_pair(&mut self, live: [f32; 2], trial: [f32; 2], gps: (f32, f32)) {
@@ -159,6 +200,7 @@ impl SpeedShadow {
             live,
             trial,
             braking_course: self.braking_course(gps),
+            gravity_mps2: self.gravity_mps2,
         });
         if let Some(previous) = &mut self.previous {
             previous.pair = pair;
@@ -206,6 +248,7 @@ impl SpeedShadow {
     }
 
     pub fn reset(&mut self) {
+        self.gravity_mps2 = 0.;
         self.history.clear();
         self.previous = None;
         self.probe = None;
@@ -313,6 +356,30 @@ impl SpeedShadow {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn learn_only_from_quiet_motion_and_freeze_each_anchor() {
+        let mut shadow = SpeedShadow::new(25);
+        for i in 0..=25 {
+            let t = 1_000_000 + i * 40_000;
+            shadow.observe(i, t, None, t, 12., false);
+            shadow.learn_gravity(0.04, 0.04);
+            shadow.start_pair([12., 0.], [12., 0.], (12., 0.));
+        }
+        let gravity = shadow.gravity_mps2;
+        assert!((0.25..0.30).contains(&gravity));
+        shadow.integrate(-0.12, 0.04);
+        let (next, probe) = shadow.forecasts(2_040_000);
+        let f = next.unwrap().paired.unwrap();
+        assert!((f.gravity_speed_mps - (11.88 - gravity * 0.04)).abs() < 1e-5);
+        assert_eq!(probe.unwrap().paired.unwrap().gravity_mps2, 0.);
+        shadow.observe(26, 2_040_000, None, 2_040_000, 11.6, true);
+        shadow.learn_gravity(-0.12, 0.04);
+        assert_eq!(shadow.gravity_mps2, gravity);
+        shadow.observe(28, 2_120_000, None, 2_120_000, 11.5, false);
+        assert_eq!(shadow.gravity_mps2, 0.);
+        assert!(shadow.trial_prior().is_none());
+    }
 
     #[test]
     fn probe_keeps_its_own_gate_and_receives_no_later_gps_corrections() {

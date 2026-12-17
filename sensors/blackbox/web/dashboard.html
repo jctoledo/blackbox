@@ -1623,9 +1623,9 @@ function imuStageSchema(){
     }
     return imuStageSchema.columns;
 }
-function shadowFields(){return ['anchor_seq','age_us','checkpoint_ms','ready','hold','trend','guard','imu','blend','measured_s','ekf_mps','braking_trial_mps','braking_active']}
+function shadowFields(){return ['anchor_seq','age_us','checkpoint_ms','ready','hold','trend','guard','imu','blend','measured_s','ekf_mps','braking_trial_mps','braking_active','gravity_mps2','gravity_speed_mps']}
 function predictionColumns(){
-    return {yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading',forward_cal_dv:'imu_forward_cal_dv_mps',forward_tilt_dv:'imu_forward_tilt_dv_mps',forward_net_dv:'imu_forward_net_dv_mps',batch_forward_delta:'imu_batch_mean_minus_last_dv_mps',batch_integrated_s:'imu_batch_integrated_s'};
+    return {yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',max_poll_end_us:'imu_max_poll_end_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',rejected_long_us:'imu_rejected_long_us',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading',forward_cal_dv:'imu_forward_cal_dv_mps',forward_tilt_dv:'imu_forward_tilt_dv_mps',forward_net_dv:'imu_forward_net_dv_mps',batch_forward_delta:'imu_batch_mean_minus_last_dv_mps',batch_integrated_s:'imu_batch_integrated_s'};
 }
 function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){
