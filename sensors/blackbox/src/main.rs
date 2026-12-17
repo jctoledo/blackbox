@@ -931,6 +931,7 @@ fn main() {
                                 attitude_us,
                                 raw_deg.to_radians(),
                                 heading_rate,
+                                guidance.yaw(),
                             );
                             prediction_window.yaw_offset_rad = Some(yaw_reference.offset_rad());
                             if let Some(yaw) = measurement {

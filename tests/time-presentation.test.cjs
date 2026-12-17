@@ -19,3 +19,10 @@ test('delta trends cannot change the displayed numeric string or hide unavailabl
  d.updateDeltaBar({deltaMs:null,hasRef:false});assert.equal(d.$('delta-text').textContent,'—');assert.equal(d.$('delta-reason').textContent,'No reference');
  d.updateDeltaBar({deltaMs:null,hasRef:true,reason:'Off reference route'});assert.equal(d.$('delta-reason').textContent,'Off reference');assert.equal(d.$('delta-reason').title,'Off reference route');
 });
+
+test('portrait timing class follows elapsed digits and resets on a new lap',()=>{
+ const c=display(),field=c.$('lap-time');field.dataset={};
+ for(const [ms,width] of [[59000,'seconds'],[60000,'minutes'],[600000,'long'],[0,'seconds']]){
+  c.renderLapClock(ms);assert.equal(field.dataset.width,width);
+ }
+});

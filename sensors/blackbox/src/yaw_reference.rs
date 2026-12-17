@@ -19,10 +19,16 @@ pub struct YawReference {
     residual: f32,
     offset: f32,
     settling: bool,
-    quiet_windows: u8,
+    peak_rate: f32,
 }
 
 impl YawReference {
+    pub fn reset_window(&mut self) {
+        self.elapsed_us = 0;
+        self.residual = 0.;
+        self.peak_rate = 0.;
+    }
+
     pub fn offset_rad(&self) -> f32 {
         self.offset
     }
@@ -30,8 +36,8 @@ impl YawReference {
     /// Return a yaw observation in the original device frame, or withhold it
     /// while the raw reference is moving. The rate integral is only a check on
     /// the angle sensor. It never supplies additional EKF prediction time.
-    pub fn observe(&mut self, at_us: u64, raw: f32, rate: f32) -> Option<f32> {
-        if !raw.is_finite() || !rate.is_finite() || at_us == 0 {
+    pub fn observe(&mut self, at_us: u64, raw: f32, rate: f32, predicted: f32) -> Option<f32> {
+        if !predicted.is_finite() || !raw.is_finite() || !rate.is_finite() || at_us == 0 {
             return None;
         }
         let Some((then, angle, last_rate)) = self.previous else {
@@ -43,37 +49,32 @@ impl YawReference {
         }
         self.previous = Some((at_us, raw, rate));
         let dt = at_us - then;
-        // Do not infer a change of reference across stale observations or in
-        // fast turns, where UART batching and phase error can dominate.
-        if dt > 200_000 || rate.abs().max(last_rate.abs()) > 5_f32.to_radians() {
-            self.elapsed_us = 0;
-            self.residual = 0.;
-            self.quiet_windows = 0;
+        // Do not infer a reference shift through an unobserved turn. A
+        // previously detected fault still needs a fresh settling interval.
+        if dt >= 50_000 {
+            self.reset_window();
             return (!self.settling).then(|| wrap(raw - self.offset));
         }
         self.elapsed_us += dt;
+        self.peak_rate = self.peak_rate.max(last_rate.abs()).max(rate.abs());
         self.residual += wrap(raw - angle) - (last_rate + rate) * 0.5e-6 * dt as f32;
-        // A 2 degree disagreement in at most a quarter second is well
-        // above one packet's angular quantization. Require two stable
-        // quarter seconds before admitting the new reference.
-        if self.residual.abs() > 2_f32.to_radians() || self.elapsed_us >= 250_000 {
-            if self.residual.abs() > 2_f32.to_radians() {
-                self.settling = true;
+        // Allow two degrees of discrepancy plus one maximum accepted
+        // interval of phase uncertainty at the fastest observed turn rate.
+        let limit = 2_f32.to_radians() + 0.05 * self.peak_rate;
+        if self.residual.abs() > limit {
+            self.settling = true;
+            self.reset_window();
+        } else if self.settling && self.elapsed_us >= 150_000 {
+            // Re-establish the sensor zero against gyro-propagated guidance
+            // only after continuous agreement. Never add missed gyro time.
+            if self.residual.abs() <= 0.15_f32.to_radians() && self.peak_rate <= 5_f32.to_radians()
+            {
+                self.offset = wrap(raw - predicted);
+                self.settling = false;
             }
-            if self.settling {
-                self.offset = wrap(self.offset + self.residual);
-                if self.residual.abs() <= 0.25_f32.to_radians() {
-                    self.quiet_windows += 1;
-                } else {
-                    self.quiet_windows = 0;
-                }
-                if self.quiet_windows >= 2 {
-                    self.settling = false;
-                    self.quiet_windows = 0;
-                }
-            }
-            self.elapsed_us = 0;
-            self.residual = 0.;
+            self.reset_window();
+        } else if self.elapsed_us >= 1_000_000 {
+            self.reset_window();
         }
         (!self.settling).then(|| wrap(raw - self.offset))
     }
@@ -94,7 +95,9 @@ mod tests {
             let turn = t.to_radians();
             let error = ((t - 1.).max(0.) * 25.).min(70_f32).to_radians();
             ekf.predict_yaw(1_f32.to_radians(), 0.005);
-            if let Some(yaw) = reference.observe(1 + i * 5000, turn + error, 1_f32.to_radians()) {
+            if let Some(yaw) =
+                reference.observe(1 + i * 5000, turn + error, 1_f32.to_radians(), ekf.yaw())
+            {
                 ekf.update_yaw(yaw);
             } else {
                 skipped += 1;
@@ -112,7 +115,7 @@ mod tests {
             for i in 0..1000 {
                 let yaw = wrap((179. + speed * 0.005 * i as f32).to_radians());
                 assert_eq!(
-                    reference.observe(1 + i * 5000, yaw, speed.to_radians()),
+                    reference.observe(1 + i * 5000, yaw, speed.to_radians(), yaw),
                     Some(yaw)
                 );
             }
@@ -121,12 +124,45 @@ mod tests {
     }
 
     #[test]
+    fn a_stall_is_not_a_reference_change_and_interrupts_settling() {
+        let mut r = YawReference::default();
+        r.observe(1, 0., 0., 0.);
+        let turn = 3_f32.to_radians();
+        assert_eq!(r.observe(100_001, turn, 0., 0.), Some(turn));
+        assert_eq!(r.offset_rad(), 0.);
+        assert_eq!(r.observe(105_001, 1., 0., turn), None);
+        for i in 1..30 {
+            assert_eq!(r.observe(105_001 + 5000 * i, 1., 0., turn), None);
+        }
+        assert_eq!(r.observe(350_001, 1., 0., turn), None);
+        assert_eq!(r.observe(355_001, 1., 0., turn), None);
+        assert_eq!(r.offset_rad(), 0.);
+    }
+
+    #[test]
+    fn detects_slow_drift_and_a_reference_change_during_a_turn() {
+        for speed in [0_f32, 20.] {
+            let mut r = YawReference::default();
+            let mut withheld = false;
+            for i in 0..200 {
+                let seconds = i as f32 * 0.005;
+                let yaw = (seconds * speed).to_radians();
+                let raw = yaw + (seconds * 5.).to_radians();
+                withheld |= r
+                    .observe(1 + 5000 * i, raw, speed.to_radians(), yaw)
+                    .is_none();
+            }
+            assert!(withheld);
+        }
+    }
+
+    #[test]
     fn missing_time_and_duplicate_samples_cannot_teach_a_reference() {
         let mut reference = YawReference::default();
-        assert_eq!(reference.observe(10, 0., 0.), Some(0.));
-        assert_eq!(reference.observe(10, 1., 0.), None);
-        assert_eq!(reference.observe(11, 1., f32::NAN), None);
-        assert_eq!(reference.observe(500_010, 1., 0.), Some(1.));
+        assert_eq!(reference.observe(10, 0., 0., 0.), Some(0.));
+        assert_eq!(reference.observe(10, 1., 0., 0.), None);
+        assert_eq!(reference.observe(11, 1., f32::NAN, 0.), None);
+        assert_eq!(reference.observe(500_010, 1., 0., 0.), Some(1.));
         assert_eq!(reference.offset_rad(), 0.);
     }
 }

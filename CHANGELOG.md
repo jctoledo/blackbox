@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.9] - 2026-12-17
+
+- The dashboard checks WT901 heading changes against the gyro. During a reference shift the guidance filter follows measured rotation and waits for stable angle readings. The velocity EKF and its prediction logs remain the comparison baseline.
+- Portrait mode puts lap time and delta side by side, keeps recording controls within reach and gives speed and maximum speed separate readouts. Saved data opens with recording exports closer to the top. The force plot and run chooser fit narrow screens.
+- For the M9N drive test, enable **Record EKF and crossing diagnostics**. Export both CSVs once parked. Physical validation is pending.
+
 ## [0.0.9-beta.8] - 2026-12-17
 
 - The GPS diagnostic CSV now records how much heading change came from gyro integration and how much came from WT901 angle corrections. This helps identify heading drift during straight driving and turns.
