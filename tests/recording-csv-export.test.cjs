@@ -160,15 +160,16 @@ test('startup yaw commits without receiver fixes and exports offline after retri
  db.close();
 });
 
-test('GPS CSV identifies only the boot that supplied the recording metadata',async()=>{
+for(const stored of [true,false])test('GPS CSV identifies the matching metadata boot, durable='+stored,async()=>{
  const db=await database([chunk(0,[gps(0),gps(0,10,{gpsBootId:8})])]);
- await new Promise((resolve,reject)=>{
+ const {c,blobs}=context(db);
+ const recordingMetadata={status:'captured',snapshot:{boot_id:7,build:{app_version:'v0.0.9-beta.6',source_sha:'abc123'},gps:{configured_model:'NEO-M9N',configured_rate_hz:25}}};
+ if(stored)await new Promise((resolve,reject)=>{
   const tx=db.transaction('sessions','readwrite');
-  tx.objectStore('sessions').put({sessionId:1,recordingMetadata:{status:'captured',snapshot:{
-   boot_id:7,build:{app_version:'v0.0.9-beta.6',source_sha:'abc123'},gps:{configured_model:'NEO-M9N',configured_rate_hz:25}
-  }}});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  tx.objectStore('sessions').put({sessionId:1,recordingMetadata});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
  });
- const {c,blobs}=context(db);await c.exportSessionById(1,true);
+ else c.failedRecordingMetadata.set(1,recordingMetadata);
+ await c.exportSessionById(1,true);
  const [header,matched,other]=(await blobs[0].text()).trimEnd().split('\n').map(r=>r.split(',').slice(-4));
  assert.deepEqual(header,['firmware_version','firmware_sha','configured_gps_model','configured_gps_rate_hz']);
  assert.deepEqual(matched,['v0.0.9-beta.6','abc123','NEO-M9N','25']);
