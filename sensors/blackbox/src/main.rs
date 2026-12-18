@@ -600,7 +600,6 @@ fn main() {
         esp_idf_hal::delay::TICK_RATE_HZ,
     );
     let acquisition = Acquisition::start(imu_uart, gps_uart, schedule.is_some());
-    let mut rx_dropped = 0u32;
     info!(
         "Entering main loop, split UARTs {}",
         matches!(acquisition, Acquisition::Split(_))
@@ -679,6 +678,7 @@ fn main() {
 
             // Check for lap timer config changes from web UI
             if let Some((revision, config)) = state.take_lap_timer_config() {
+                sensors.arm_gps_timing(uart_tasks::now_us());
                 lap_revision = revision;
                 pending_lap_flags = 0;
                 match config {
@@ -843,7 +843,12 @@ fn main() {
             let (imu_read, gps_read) = match &input {
                 Input::Direct(imu, gps) => (Some(Read::Direct(imu)), Some(Read::Direct(gps))),
                 Input::Queued(Event::Gap(lost)) => {
-                    rx_dropped = rx_dropped.saturating_add(*lost);
+                    if let Some(state) = &telemetry_state {
+                        state.record_rx_loss(*lost);
+                    }
+                    if let Some(trial) = &mut braking_trial {
+                        trial.pitch = Default::default();
+                    }
                     sensors.interrupt();
                     lap_timer.invalidate_fix();
                     mount_calibrator.invalidate();
@@ -856,7 +861,6 @@ fn main() {
                 }
                 Input::Queued(Event::Data(data)) => {
                     prediction_window.rx_split = 1;
-                    prediction_window.rx_dropped = rx_dropped;
                     prediction_window.rx_depth = prediction_window.rx_depth.max(data.depth);
                     prediction_window.rx_delay_us =
                         prediction_window.rx_delay_us.max(data.delay_us);

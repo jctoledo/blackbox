@@ -21,7 +21,7 @@ test('stationary jitter and slow creep cannot produce an accepted launch',()=>{
  assert.equal(creep.results.some(r=>r.status==='accepted'),false);assert.ok(creep.results.some(r=>/creeping/.test(r.reason)));
 });
 test('GPS failures, turns, boot/date/sequence changes and implausible acceleration reject launches',()=>{
- for(const bad of [{gpsSeq:900},{gpsBootId:8},{gpsDate:261126},{gpsAccepted:0},{gpsCourse:2},{gpsUtcUs:null},{gpsMissing:1},{sp:100}]){
+ for(const bad of [{gpsBoundary:3},{gpsSeq:900},{gpsBootId:8},{gpsDate:261126},{gpsAccepted:0},{gpsCourse:2},{gpsUtcUs:null},{gpsMissing:1},{sp:100}]){
   const c=context(),d=new c.Standing({label:'1/4 mile',distanceM:402.336});launch(d,.04,i=>i===160?bad:{});assert.equal(d.results.some(r=>r.status==='accepted'),false);assert.ok(d.results.some(r=>r.status==='rejected'));
  }
 });

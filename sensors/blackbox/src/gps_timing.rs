@@ -23,6 +23,7 @@ pub struct GpsTimingQueue {
     len: usize,
     discontinuity: bool,
     previous: Option<Evidence>,
+    armed_us: u64,
 }
 
 impl GpsTimingQueue {
@@ -32,15 +33,30 @@ impl GpsTimingQueue {
             len: 0,
             discontinuity: false,
             previous: None,
+            armed_us: 0,
         }
     }
 
     /// Preserve invalid RMC evidence too: it must break consecutive-fix timing.
+    pub fn arm(&mut self, at_us: u64) {
+        self.armed_us = at_us;
+        self.interrupt();
+    }
+
+    pub fn interrupt(&mut self) {
+        self.len = 0;
+        self.previous = None;
+        self.discontinuity = true;
+    }
+
     #[cfg(test)]
     pub fn push(&mut self, fix: GpsFix, host_us: u64) {
         self.push_fix(fix, host_us, 0);
     }
     pub fn push_fix(&mut self, fix: GpsFix, host_us: u64, seq: u64) {
+        if host_us < self.armed_us {
+            return;
+        }
         if self.len == CAPACITY {
             // Lost evidence must never join the old trajectory to the retained tail.
             self.samples.fill(None);
@@ -152,6 +168,20 @@ mod tests {
             valid: true,
             ..GpsFix::default()
         }
+    }
+
+    #[test]
+    fn arming_filters_queued_pre_command_fixes_even_after_a_gap() {
+        let mut queue = GpsTimingQueue::new();
+        let mut timer = timer();
+        queue.arm(1_060_000);
+        queue.interrupt();
+        queue.push(fix(-0.00001), 1_000_000);
+        queue.push(fix(0.00001), 1_040_000);
+        assert_eq!(queue.replay(&mut timer, 1_080_000), 0);
+        queue.push(fix(-0.00001), 1_080_000);
+        queue.push(fix(0.00001), 1_120_000);
+        assert_ne!(queue.replay(&mut timer, 1_120_000) & CROSSED_START, 0);
     }
 
     #[test]

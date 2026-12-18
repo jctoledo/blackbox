@@ -191,7 +191,7 @@ impl SensorManager {
         self.imu_parser.set_bias(bias);
         self.gps_parser.interrupt_input();
         self.gps_altitude = GpsAltitude::default();
-        self.gps_timing = GpsTimingQueue::new();
+        self.gps_timing.interrupt();
         self.stationary = Default::default();
         self.bias_interrupted = true;
         self.last_imu_us = 0;
@@ -370,6 +370,10 @@ impl SensorManager {
 
     pub fn flush_gps_altitude(&mut self, now_us: u64, ekf: &mut Ekf) {
         self.gps_altitude.flush_due(now_us, ekf);
+    }
+
+    pub fn arm_gps_timing(&mut self, at_us: u64) {
+        self.gps_timing.arm(at_us);
     }
 
     pub fn replay_gps_timing(

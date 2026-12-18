@@ -1405,7 +1405,7 @@ class DriveSession{
             const p=this.previous;
             if(!p){this.previous=driveAnchor(r);continue}
             const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
-            const reason=r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsBoundary===2?'boundary':r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0?'sequence':r.gpsHostUs<=p.gpsHostUs||dt<.02||dt>.3?'clock':Math.abs(r.sp-p.sp)/dt>15?'implausible':null;
+            const reason=r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsBoundary===2?'boundary':r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3?'sequence':r.gpsHostUs<=p.gpsHostUs||dt<.02||dt>.3?'clock':Math.abs(r.sp-p.sp)/dt>15?'implausible':null;
             if(reason){s.rejected[reason]++;this.previous=null;continue}
             s.distanceM=(s.distanceM??0)+(p.sp+r.sp)*.5*dt;s.knownGpsSeconds+=dt;s.intervalCount++;this.previous=driveAnchor(r);
         }
@@ -1614,6 +1614,7 @@ function gpsRows(batch,cursor,receivedAt){
     for(const e of batch.events){
         if(!e||!integer(e.seq)||e.seq===0||e.seq<=previous||e.seq>batch.latest_seq||!integer(e.host_us)||typeof e.active!=='boolean'||typeof e.accepted!=='boolean')throw Error('Invalid GPS event');
         for(const k of ['utc_us','date_ddmmyy','fractional_digits'])if(e[k]!==null&&!integer(e[k]))throw Error('Invalid GPS clock');
+        if(e.rx_dropped!=null&&!integer(e.rx_dropped))throw Error('Invalid acquisition loss count');
         if(e.utc_us!==null&&e.utc_us>=86401000000)throw Error('Invalid UTC');
         for(const k of ['lat','lon','speed_mps','course_rad'])if(e[k]!==null&&!Number.isFinite(e[k]))throw Error('Invalid GPS measurement');
         if(e.altitude_msl_m!=null&&!Number.isFinite(e.altitude_msl_m))throw Error('Invalid GPS elevation');
@@ -1626,8 +1627,9 @@ function gpsRows(batch,cursor,receivedAt){
     for(const e of batch.events){
         const same=next&&next.boot===batch.boot_id;
         if(same&&e.seq<=next.seq)continue;
-        rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),...gpsDiagnosticFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
-        next={boot:batch.boot_id,seq:e.seq};
+        const gap=same&&e.rx_dropped!=null&&next.dropped!=null&&e.rx_dropped!==next.dropped;
+        rows.push({t:receivedAt,rowType:1,rx_dropped:e.rx_dropped,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,...gpsAltitudeFields(e),...gpsDiagnosticFields(e),gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:gap?3:same?0:next?2:1});
+        next={boot:batch.boot_id,seq:e.seq,dropped:e.rx_dropped};
     }
     if(batch.startup_after==null&&batch.boot_yaw!=null){
         if(!Array.isArray(batch.boot_yaw)||batch.boot_yaw.length>rows.length)throw Error('Invalid startup yaw count');
@@ -3563,7 +3565,7 @@ class RollingRuns{
         const previousSpeed=p?sign*p.sp:null;
         if(!p){this.belowSince=speed<lo-.44704?r.gpsUtcUs:null;this.leadSynthetic=this.belowSince!==null&&r.gpsSynthetic?1:0;this.status='Waiting for speed';return}
         const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
-        if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
+        if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
         if(Math.abs(speed-previousSpeed)/dt>15){this.abort('Implausible speed change');this.belowSince=null;return}
         if(speed<lo-.44704){
             if(this.attempt)this.abort(sign<0?'Above start speed':'Below start speed');
@@ -3611,7 +3613,7 @@ class StandingRuns extends RollingRuns{
         if(p&&r.gpsBootId===p.gpsBootId&&r.gpsSeq===p.gpsSeq)return;
         this.previous=r;
         const dt=p?(r.gpsUtcUs-p.gpsUtcUs)/1e6:0;
-        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3)){this.abort('GPS gap or clock boundary');return}
+        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<.02||dt>.3)){this.abort('GPS gap or clock boundary');return}
         if(p&&Math.abs(r.sp-p.sp)/dt>15){this.abort('Implausible speed change');return}
         if(r.sp<=.3){
             if(this.attempt)this.abort('Returned to rest');

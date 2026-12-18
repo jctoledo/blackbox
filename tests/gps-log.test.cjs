@@ -98,3 +98,13 @@ test('recording staggers diagnostic reads, skips overlapping and late ticks, and
  now=2125;tick();assert.equal(requests,5);await finish();
  vm.runInContext('rec=false',c);now=2625;tick();assert.equal(requests,5);
 });
+
+test('an ordinary GPS log fences queue loss within and between responses without inventing missing RMC counts',()=>{
+ const c=context(),b=batch([1,2,3]);
+ b.events.forEach((e,i)=>e.rx_dropped=i===0?0:128);
+ const first=c.gpsRows(b,null,1000);
+ assert.deepEqual(Array.from(first.rows,r=>r.gpsBoundary),[1,3,0]);
+ const next=batch([4]);next.events[0].rx_dropped=256;
+ const r=c.gpsRows(next,first.cursor,1500).rows[0];
+ assert.equal(r.gpsBoundary,3);assert.equal(r.gpsMissing,0);assert.equal(r.rx_dropped,256);
+});

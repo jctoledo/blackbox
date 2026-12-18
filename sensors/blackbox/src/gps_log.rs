@@ -123,7 +123,6 @@ pub struct PredictionWindow {
     pub rx_split: u8,
     pub rx_depth: u8,
     pub rx_delay_us: u32,
-    pub rx_dropped: u32,
     pub max_poll_gap_us: u32,
     pub max_poll_end_us: u64,
     pub gps_checksum_rejects_total: u32,
@@ -214,6 +213,7 @@ pub struct GpsEvent {
     pub ekf: Option<VelocityUpdate>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crossing: Option<LapEvent>,
+    pub rx_dropped: u32,
     pub seq: u64,
     pub host_us: u64,
     pub utc_us: Option<u64>,
@@ -300,6 +300,7 @@ impl GpsLogSnapshot {
 pub struct GpsLog {
     pub boot_yaw: Vec<BootYaw>,
     boot_id: u32,
+    dropped: u32,
     sequence: u64,
     events: VecDeque<GpsEvent>,
     published_seq: u64,
@@ -310,17 +311,22 @@ impl GpsLog {
         Self {
             boot_id,
             boot_yaw: Vec::new(),
+            dropped: 0,
             sequence: 0,
             events: VecDeque::with_capacity(GPS_LOG_CAPACITY),
             published_seq: 0,
             staged_from: None,
         }
     }
+    pub fn note_loss(&mut self, lost: u32) {
+        self.dropped = self.dropped.saturating_add(lost);
+    }
     pub fn push(&mut self, timing: RmcTiming, fix: &GpsFix, host_us: u64) {
         self.sequence += 1;
         let event = GpsEvent {
             ekf: None,
             crossing: None,
+            rx_dropped: self.dropped,
             seq: self.sequence,
             host_us,
             utc_us: timing.utc_us,
@@ -442,6 +448,18 @@ impl GpsLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn loss_is_visible_even_with_both_diagnostics_off() {
+        let mut log = GpsLog::new(5);
+        log.push(Default::default(), &GpsFix::default(), 100);
+        log.note_loss(128);
+        log.push(Default::default(), &GpsFix::default(), 200);
+        let rows = log.snapshot_since(300, None, false, false).events;
+        assert_eq!(rows[0].rx_dropped, 0);
+        assert_eq!(rows[1].rx_dropped, 128);
+        assert_eq!(rows[1].seq, rows[0].seq + 1);
+    }
+
     #[test]
     fn boot_observations_keep_first_decisions_and_late_rejection() {
         let mut sampler = BootYawSampler::default();
@@ -631,7 +649,7 @@ mod tests {
             window.rx_split = 1;
             window.rx_depth = 128;
             window.rx_delay_us = 200_000;
-            window.rx_dropped = u32::MAX;
+            event.rx_dropped = u32::MAX;
             window.max_poll_end_us = time;
             window.gyro_yaw_delta_rad = -0.012345678;
             window.yaw_correction_rad = 0.0000123456;

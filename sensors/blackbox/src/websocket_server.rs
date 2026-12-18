@@ -231,6 +231,12 @@ impl TelemetryServerState {
             .lock()
             .map_or(0, |mut log| log.stage(timing, fix, host_us))
     }
+    pub fn record_rx_loss(&self, lost: u32) {
+        if let Ok(mut log) = self.gps_log.lock() {
+            log.note_loss(lost);
+        }
+    }
+
     pub fn record_crossing(&self, seq: u64, crossing: crate::gps_log::LapEvent) {
         if let Ok(mut log) = self.gps_log.lock() {
             log.attach_crossing(seq, crossing);
