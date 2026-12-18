@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.0.9-beta.11] - 2026-12-17
 
 - The phone dashboard puts Speed, G-meter, Peaks and Runs within reach in portrait. In landscape, the G-meter takes the wider pane. Switch between the load map and a three-second trace, with a fixed ±0.5, ±1 or ±2 g scale per axis.
+- Timing zeros and separators now have the same contrast as the other digits. Live and replay speeds have no leading zeros.
 - M9N at 25 Hz uses separate IMU and GPS reader tasks on the web dashboard. The main branch's verified receiver setup, transport recovery, covariance-based estimator and 512-fix history stay in place. The 6M keeps direct reads.
 - Both optional diagnostic switches default off. For a timing test, enable **Record EKF diagnostics** only. Detailed M9N requests target 250 ms spacing. Export GPS and session CSVs while parked.
 - This build uses the main branch's prediction clock. Its diagnostic columns differ from beta.10.1. Detailed records cover the most recent 64 fixes. Verify queue delay, losses, display response and GPS continuity on hardware before judging accuracy.

@@ -45,7 +45,6 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbGCard{flex:1;display:flex;flex-direction:column;margin-bottom:4px}
 .bbGTop{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 18px 6px;flex-shrink:0}
 .bbSpeedLine{display:flex;align-items:baseline;gap:4px}
-.bbSpeedPadding,.bbTimePadding{opacity:.2}
 .bbSpeed{display:inline-block;min-inline-size:3ch;flex-shrink:0;text-align:right}
 .bbSpeed{font-size:26px;font-weight:700;opacity:.85;transition:color 0.3s,opacity 0.3s;letter-spacing:-0.02em}
 .bbSpeed.peak{color:var(--amber);opacity:1;text-shadow:0 0 20px rgba(255,149,0,0.4)}
@@ -604,7 +603,6 @@ body.analysis-view .bbGPlotFrame{display:flex;align-items:center;justify-content
  body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{flex-basis:46px;height:46px;padding:4px 10px}
  body.cluster-view.cluster-forces .bbGReadoutVal{font-size:18px}
 }
-.bbTimeSeparator{opacity:.35}
 .bbForceFigure .bbForceWide{font-size:.72em}
 
 .bbClusterSpeed{display:none;margin-left:auto;align-items:baseline;gap:4px;white-space:nowrap;font:600 22px/1 var(--mono);letter-spacing:-.04em}
@@ -881,7 +879,7 @@ body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{
 .bbBrand{display:inline-flex;align-items:center;gap:5px}
 .bbBrand::before{content:"";width:15px;height:14px;background:linear-gradient(90deg,var(--ok) 38%,transparent 38% 58%,var(--ok) 58%);transform:skew(-19deg);margin-right:3px}
 .bbApp .bbLapCard,.bbApp .bbGCard{background-image:none}
-.bbApp .bbLapTime small{color:var(--text-secondary);font-size:.61em}
+.bbApp .bbLapTime small{color:inherit;font-size:.61em}
 .bbApp .bbLapTime{font-weight:700}
 
 .bbApp .bbLapProgress{letter-spacing:0;font-family:Inter,sans-serif}
@@ -1056,7 +1054,7 @@ body.cluster-view.cluster-forces .bbApp .bbDriveNumber.long{font-size:6cqw!impor
  body.cluster-view.cluster-forces .bbApp .bbGReadoutRow .bbGReadoutLbl{font-size:clamp(10px,2.5cqw,13px)}
 }
 /* Keep the live GPS status and reference labels from the production dashboard. */
-.bbSpeedPadding,.bbSpeedStatus:empty,#view-dashboard .bbSpeedScale[hidden]{display:none}
+.bbSpeedStatus:empty,#view-dashboard .bbSpeedScale[hidden]{display:none}
 .bbLapHeading{display:contents}
 .bbLapActive{position:relative}
 .bbLapHeading .bbLapStop{position:absolute;right:12px;top:8px;z-index:1}
@@ -1124,7 +1122,7 @@ label.bbRow:has(input[type=checkbox]){min-height:52px;gap:12px;cursor:pointer}
                     <button class="bbLapStop" id="btn-lap-stop" type="button" onclick="event.stopPropagation();confirmStopTiming();" aria-label="Stop timing">Stop</button>
                 </div>
                 <div class="bbLapTime bbNum" id="lap-time">0:00.000</div>
-                <div class="bbReferenceLabel" id="reference-label"></div><div class="bbDeltaBar no-ref" id="delta-bar" role="group" aria-labelledby="delta-label"><span class="bbDeltaLabel" id="delta-label">Delta</span><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack" aria-hidden="true"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
+                <div class="bbReferenceLabel"><span id="reference-label"></span><span class="bbNum" id="reference-time"></span></div><div class="bbDeltaBar no-ref" id="delta-bar" role="group" aria-labelledby="delta-label"><span class="bbDeltaLabel" id="delta-label">Delta</span><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack" aria-hidden="true"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
                 <div class="bbLapTrackName" id="lap-track-name"></div>
                 <div class="bbLapMeta">
                     <span class="bbLapCount" id="lap-count">Lap 1</span>
@@ -3958,7 +3956,7 @@ function renderRecordingReplay(){
     const frame=replayModel.frame(replayPosition),prefix='replay-';
     $('replay-time').textContent=driveDuration(frame.time);$('replay-end').textContent=driveDuration(replayModel.duration);$('replay-seek').value=String(frame.time);$('replay-seek').setAttribute('aria-valuetext',driveDuration(frame.time)+' of '+driveDuration(replayModel.duration));
     const speed=frame.speed===null?'—':String(speedForDisplay(frame.speed));
-    $('replay-speed').innerHTML=frame.speed===null?'—':(speed.length<3?'<span class="bbSpeedPadding">'+'0'.repeat(3-speed.length)+'</span>':'')+speed;
+    $('replay-speed').textContent=speed;
     $('replay-speed-unit').textContent=speedUnit;renderForceReadouts(prefix,frame.valid?frame.sample.x:null,frame.valid?frame.sample.y:null);
     $('replay-health').textContent=recordingError?'Unsaved data · keep this tab open':frame.status;
     drawForceMap($('replay-canvas'),frame.trail,Number($('replay-scale').value),frame.time);
@@ -4119,9 +4117,8 @@ function renderSpeedValue(value){
         scale.style.setProperty('--reading',fraction*100+'%');
         scale.hidden=value===null;
     }
-    const digits=value===null?'—':String(value),padding=value===null?'':'0'.repeat(Math.max(0,3-digits.length));
-    const html=(padding?'<span class="bbSpeedPadding" aria-hidden="true">'+padding+'</span>':'')+digits;
-    for(const id of ['speed','cluster-speed-value'])if($(id).innerHTML!==html)$(id).innerHTML=html;
+    const digits=value===null?'—':String(value);
+    for(const id of ['speed','cluster-speed-value'])if($(id).textContent!==digits)$(id).textContent=digits;
 }
 function renderLiveSpeed(){
     if(liveSpeed!==null&&performance.now()-liveSpeedAt>300){
@@ -4217,7 +4214,10 @@ function clearUnconfirmedTiming(label){
 }
 function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
     updateLapProgress(false);
-    $('reference-label').textContent=referenceLap?.spatial?'Reference '+fmtLapTime(referenceLap.lapTimeMs):referenceLap?'Older reference · complete a clean lap/run to upgrade':'';
+    const label=referenceLap?.spatial?'Reference ':referenceLap?'Older reference · complete a clean lap/run to upgrade':'';
+    const referenceTime=referenceLap?.spatial?fmtLapTime(referenceLap.lapTimeMs):'';
+    if($('reference-label').textContent!==label)$('reference-label').textContent=label;
+    if($('reference-time').textContent!==referenceTime)$('reference-time').textContent=referenceTime;
     const sec=$('lap-section');
     // Don't deactivate if we have an active track - firmware zeros just means "armed"
     // Only deactivate via explicit deactivateTrack() call
@@ -5500,53 +5500,6 @@ const timingDigitObserver=new MutationObserver(records=>{
 for(const id of ['lap-time','best-lap','last-lap','lap-delta','delta-text']){
     const element=$(id);sizeTimingDigits(element);timingDigitObserver.observe(element,{childList:true,characterData:true,subtree:true});
 }
-
-// Time presentation only: exports and stored numeric values stay unchanged.
-function timeTextParts(text){
-    const ranges=[];
-    // Match durations/timing values, not dates, counts or decimal sensor values.
-    for(const match of text.matchAll(/(?<![\d.:])(?:[+−\-±]?\d+(?::\d+)+(?:\.\d+)?|[+−\-±]?\d+(?:\.\d+)?\s?(?:ms|s|m|h)\b)/g)){
-        // Signed deltas use the same emphasis for the sign, zero and decimal point.
-        if(/^[+−\-±]/.test(match[0]))continue;
-        const integer=match[0].split('.')[0];
-        for(const zero of integer.matchAll(/(^|:)0+/g)){
-            const start=match.index+zero.index+zero[1].length;
-            ranges.push([start,start+zero[0].length-zero[1].length,false]);
-        }
-        for(const separator of match[0].matchAll(/[:.]/g)){const at=match.index+separator.index;ranges.push([at,at+1,true])}
-    }
-    ranges.sort((a,b)=>a[0]-b[0]);
-    const parts=[];let at=0;
-    for(const [start,end,separator] of ranges){if(start>at)parts.push({text:text.slice(at,start),dim:false});parts.push({text:text.slice(start,end),dim:!separator,separator});at=end}
-    if(at<text.length)parts.push({text:text.slice(at),dim:false});return parts;
-}
-function decorateTimeElement(element){
-    const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT),nodes=[];
-    while(walker.nextNode())if(!walker.currentNode.parentElement.closest('.bbTimePadding,.bbTimeSeparator'))nodes.push(walker.currentNode);
-    for(const node of nodes){
-        if(node.previousSibling?.nodeType===1&&node.previousSibling.classList.contains('bbTimeSeparator')&&node.previousSibling.textContent==='.')continue;
-        const parts=timeTextParts(node.data);if(!parts.some(p=>p.dim||p.separator))continue;
-        const fragment=document.createDocumentFragment();
-        for(const part of parts){
-            if(part.dim||part.separator){const span=document.createElement('span');span.className=part.dim?'bbTimePadding':'bbTimeSeparator';span.textContent=part.text;fragment.append(span)}
-            else fragment.append(document.createTextNode(part.text));
-        }
-        node.replaceWith(fragment);
-    }
-}
-const timeSelector='.bbTime,.bbLapTime,.bbLapHistValue,.bbHistoryLap,.bbHistoryDate,.bbHistorySessionStats,.bbSessionDate,.bbSessionHealth,#delta-text,#lap-result,#reference-label,#active-track-meta,#drive-duration,#run-last,#run-best,#rec-duration,#rec-elapsed,#rec-lastsave,#recording-notice,#session-time,#uptime';
-for(const element of document.querySelectorAll(timeSelector))decorateTimeElement(element);
-const timePresentationObserver=new MutationObserver(records=>{
-    const elements=new Set();
-    for(const record of records){
-        const parent=record.target.nodeType===3?record.target.parentElement:record.target;
-        const element=parent?.closest?.(timeSelector);if(element)elements.add(element);
-        for(const node of record.addedNodes){if(node.nodeType!==1)continue;if(node.matches(timeSelector))elements.add(node);for(const child of node.querySelectorAll(timeSelector))elements.add(child)}
-    }
-    for(const element of elements)if(element.isConnected)decorateTimeElement(element);
-});
-timePresentationObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
-// End time presentation.
 
 $('start-hold-cancel').onclick=cancelStartHold;
 $('track-start-hold').addEventListener('cancel',event=>{event.preventDefault();cancelStartHold()});

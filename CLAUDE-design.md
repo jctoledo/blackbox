@@ -25,7 +25,7 @@ Use the existing CSS variables for light/dark themes. Lime marks active timing, 
 - Keep full saved-track names visible in management lists. The compact driving header may truncate a name; setup must retain the full name.
 - Preserve stale-data warnings, recording state, save failures and pending-data recovery.
 - Present standing-start and quarter-mile results as experimental GPS estimates using the evidence gates and launch conventions in `docs/RUNS.md`; physical timing accuracy remains unvalidated. Turn callouts, apex precision and slope correction remain proposals.
-- Prefer tabular digits and stable bounds. Test long elapsed values and three-digit speed without overlap.
+- Use tabular figures and stable bounds. Keep zeros and separators at full contrast. Display speed without leading zeros. Test long elapsed values and three-digit speed without overlap.
 
 ## Review and assets
 
