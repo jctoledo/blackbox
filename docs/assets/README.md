@@ -23,3 +23,7 @@ The `dashboard-*-v9.png` images are actual browser captures of the combined prod
 ## Current dashboard captures
 
 The homepage uses `dashboard-*-v16.jpg` images captured on lat from the generated dashboard demo with simulated telemetry. Landscape captures are 844 × 390 and the portrait capture is 390 × 844.
+
+`dashboard-portrait-beta10.jpg` is a 390 × 844 Chromium capture from the
+published `beta10/demo.html` on lat. It shows the demo's synthetic circuit
+with lap timing active.

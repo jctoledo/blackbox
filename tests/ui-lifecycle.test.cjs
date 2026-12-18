@@ -33,22 +33,22 @@ test('invalid IMU evidence hides maneuver while fresh GPS speed and timing still
  const original=c.$;c.$=id=>{const el=original(id);el.style??={};return el};
  vm.runInContext(slice('// Speed display preferences.', '// End speed display preferences.')+slice('function forcePoint(', 'function clearForces(')+slice('function process(buf', '// Read the complete bounded body'),c);vm.runInContext(slice('function clearForces(', 'function hexToRgba(')+slice('// Receipt freshness watchdog.', '// End receipt freshness watchdog.')+slice('function markTelemetryUnavailable(', 'async function poll()'),c);
  const bytes=Uint8Array.from(fs.readFileSync('tests/fixtures/telemetry-v4.hex','utf8').replace(/\s/g,'').match(/../g),x=>parseInt(x,16)),d=new DataView(bytes.buffer);d.setUint8(59,6);d.setFloat32(51,80,true);d.setUint16(80,bytes.slice(0,80).reduce((sum,b)=>(sum+b)&65535,0),true);
- for(const imuAge of [null,undefined,201]){c.process(bytes.buffer,{gps_valid:true,gps_age_ms:0,imu_age_ms:imuAge,lat:37,lon:-122});assert.equal(c.$('maneuver').textContent,'—');assert.equal(c.$('maneuver').style.color,'gray');assert.ok(Number(c.$('speed').innerHTML.replace(/<[^>]*>/g,''))>0);assert.equal(c.currentPos.valid,true)}
+ for(const imuAge of [null,undefined,201]){c.process(bytes.buffer,{gps_valid:true,gps_age_ms:0,imu_age_ms:imuAge,lat:37,lon:-122});assert.equal(c.$('maneuver').textContent,'—');assert.equal(c.$('maneuver').style.color,'gray');assert.ok(Number(c.$('speed').textContent.replace(/<[^>]*>/g,''))>0);assert.equal(c.currentPos.valid,true)}
  assert.equal(timingUpdates,3);c.process(bytes.buffer,{gps_valid:true,gps_age_ms:0,imu_age_ms:0,lat:37,lon:-122});assert.equal(c.$('maneuver').textContent,'BRAKING + CORNERING');assert.equal(timingUpdates,4);
- vm.runInContext('lastTelemetryAt=0',c);now=301;c.checkTelemetryFreshness();assert.equal(c.$('speed').innerHTML,'—');assert.equal(c.$('maneuver').textContent,'—');assert.equal(c.$('maneuver').style.color,'gray');
+ vm.runInContext('lastTelemetryAt=0',c);now=301;c.checkTelemetryFreshness();assert.equal(c.$('speed').textContent,'—');assert.equal(c.$('maneuver').textContent,'—');assert.equal(c.$('maneuver').style.color,'gray');
  c.$('maneuver').textContent='BRAKING + CORNERING';c.$('maneuver').style.color='red';now=1501;c.checkTelemetryFreshness();assert.equal(c.$('maneuver').textContent,'—');assert.equal(c.$('maneuver').style.color,'gray');
  c.process(bytes.buffer,{gps_valid:true,gps_age_ms:0,imu_age_ms:0,lat:37,lon:-122});assert.equal(c.$('maneuver').textContent,'BRAKING + CORNERING');assert.equal(c.$('maneuver').style.color,'red');assert.equal(timingUpdates,5);
  for(const gpsAge of [undefined,null,-1,301]){
   d.setFloat32(51,150,true);d.setUint16(80,bytes.slice(0,80).reduce((sum,b)=>(sum+b)&65535,0),true);
   c.process(bytes.buffer,{gps_valid:true,gps_age_ms:gpsAge,imu_age_ms:0,lat:37,lon:-122});
-  assert.equal(c.$('speed').innerHTML,'—');assert.equal(c.$('cluster-speed-value').innerHTML,'—');
+  assert.equal(c.$('speed').textContent,'—');assert.equal(c.$('cluster-speed-value').textContent,'—');
   assert.equal(c.$('speed-status').textContent,'GPS stale');assert.equal(c.maximumFreshSpeed,80);
  }
  c.process(bytes.buffer,{gps_valid:false,gps_age_ms:0,imu_age_ms:0,lat:37,lon:-122});
  assert.equal(c.$('speed-status').textContent,'Waiting for GPS');
  d.setFloat32(51,0,true);d.setUint16(80,bytes.slice(0,80).reduce((sum,b)=>(sum+b)&65535,0),true);
  c.process(bytes.buffer,{gps_valid:true,gps_age_ms:300,imu_age_ms:0,lat:37,lon:-122});
- assert.equal(c.$('speed').innerHTML,'<span class="bbSpeedPadding" aria-hidden="true">00</span>0');
+ assert.equal(c.$('speed').textContent,'0');
  assert.equal(c.$('speed-status').textContent,'');assert.equal(c.maximumFreshSpeed,80);
  // Packet byte 51 is km/h: 2.8–3.3 m/s physical speed is encoded as 10.08–11.88 km/h.
  vm.runInContext(slice('class EffortPeaks{', 'const effortPeaks=')+';this.Peaks=EffortPeaks;',c);

@@ -37,3 +37,16 @@ test('Drive exposes the same GPS-log health while ordinary sensor readiness rema
  assert.match(c.$('drive-health').textContent,/GPS log unavailable/);assert.match(c.$('drive-health').title,/Connected.*GPS ready.*GPS log unavailable/);assert.equal(c.$('drive-health').attrs['data-unavailable'],'true');
  c.rec=false;c.renderDrive();assert.doesNotMatch(c.$('drive-health').textContent,/GPS log unavailable/);assert.equal(c.$('drive-health').attrs['data-unavailable'],'false');
 });
+
+test('EKF and crossing details are separately opt-in without disabling GPS recording',async()=>{
+ const {c}=setup(),urls=[];
+ c.requestDevice=async url=>{urls.push(url);return response(batch(urls.length))};
+ for(const [diagnostics,crossings] of [[false,false],[true,false],[false,true],[true,true]]){
+  c.recordingContext={sessionId:7,diagnostics,crossings};
+  await c.collectGpsLog();
+  const query=new URL(urls.at(-1),'http://device/').searchParams;
+  assert.equal(query.get('diag'),String(+diagnostics));
+  assert.equal(query.get('crossings'),String(+crossings));
+ }
+ assert.deepEqual(Array.from(c.chunkBuffer,r=>r.gpsSeq),[1,2,3,4]);
+});

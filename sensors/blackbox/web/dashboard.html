@@ -29,9 +29,9 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbTopRight{display:flex;align-items:center;gap:10px}
 .bbStatusCluster{display:flex;align-items:center;gap:12px;opacity:.55;font-size:10px;letter-spacing:.03em}
 .bbStatusItem{display:flex;align-items:center;gap:4px}
-.bbDot{width:6px;height:6px;border-radius:50%;background:var(--text-tertiary);display:inline-block;opacity:.9;margin-right:2px;transition:all 0.3s}
+.bbDot{width:6px;height:6px;border-radius:50%;background:var(--text-tertiary);display:inline-block;opacity:.9;margin-right:2px}
 .bbDot.on{background:var(--ok)}
-.bbDot.rec{background:var(--red);animation:pulse 1s infinite}
+.bbDot.rec{background:var(--red);animation:none}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
 .bbHigh{color:var(--ok);font-weight:600}
 .bbDiag{color:var(--text-tertiary);text-decoration:none;font-size:10px;opacity:.7;cursor:pointer}
@@ -45,7 +45,6 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbGCard{flex:1;display:flex;flex-direction:column;margin-bottom:4px}
 .bbGTop{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 18px 6px;flex-shrink:0}
 .bbSpeedLine{display:flex;align-items:baseline;gap:4px}
-.bbSpeedPadding,.bbTimePadding{opacity:.2}
 .bbSpeed{display:inline-block;min-inline-size:3ch;flex-shrink:0;text-align:right}
 .bbSpeed{font-size:26px;font-weight:700;opacity:.85;transition:color 0.3s,opacity 0.3s;letter-spacing:-0.02em}
 .bbSpeed.peak{color:var(--amber);opacity:1;text-shadow:0 0 20px rgba(255,149,0,0.4)}
@@ -604,7 +603,6 @@ body.analysis-view .bbGPlotFrame{display:flex;align-items:center;justify-content
  body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{flex-basis:46px;height:46px;padding:4px 10px}
  body.cluster-view.cluster-forces .bbGReadoutVal{font-size:18px}
 }
-.bbTimeSeparator{opacity:.35}
 .bbForceFigure .bbForceWide{font-size:.72em}
 
 .bbClusterSpeed{display:none;margin-left:auto;align-items:baseline;gap:4px;white-space:nowrap;font:600 22px/1 var(--mono);letter-spacing:-.04em}
@@ -665,6 +663,417 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
 .bbStartHold{max-height:calc(100dvh - 24px);overflow:auto;width:min(360px,calc(100vw - 24px));margin:auto;padding:26px;background:var(--surface);color:var(--text);border:1px solid var(--divider);border-radius:14px;text-align:center;font-family:Inter,sans-serif}
 .bbStartHold::backdrop{background:#000b;backdrop-filter:blur(8px)}.bbStartHold h2{font-size:26px;font-weight:600;letter-spacing:-.03em;margin-top:14px}.bbStartHold .bbNum{font:600 80px/1.3 var(--mono);color:var(--ok)}.bbStartHold progress{width:100%;height:5px;accent-color:var(--ok)}.bbStartHold p{font-size:13px;line-height:1.5;min-height:40px;margin-top:14px;color:var(--text-secondary)}.bbStartHold button{min-height:44px;width:100%;margin-top:12px;background:var(--bg);border:1px solid var(--divider);border-radius:6px;color:var(--text);font:600 14px Inter,sans-serif}
 @media(max-height:450px){.bbStartHold{padding:14px 20px}.bbStartHold h2{font-size:20px;margin-top:6px}.bbStartHold .bbNum{font-size:52px;line-height:1.1}.bbStartHold p{min-height:20px;margin-top:8px}.bbStartHold button{margin-top:8px}}
+.bbDriveBody #drive-coverage:empty{display:none}
+.bbDriveState{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--text)}
+.bbDrivePanel:has(button.recording) .bbDriveState:before{content:"";width:8px;height:8px;background:var(--red);border-radius:50%}
+.bbDriveActions button:first-child{border-color:var(--text-secondary)}
+body.cluster-view .bbDriveBody{overflow:auto}
+body.cluster-view:has(.bbLapCard.inactive) .bbApp{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+body.cluster-view .bbDriveMetrics{flex:0 0 auto}
+body.cluster-view .bbDrivePanel{gap:6px}
+body:not(.analysis-view):not(.cluster-peaks):not(.cluster-runs):not(.cluster-forces):is(.cluster-view,:not(.drive-view)) .bbApp .bbGReadoutRow{display:flex!important;flex:none;width:100%;margin:0;padding:10px 8px;border-top:1px solid var(--divider)}
+body:not(.analysis-view) .bbGReadoutVal{font:500 22px/1.2 var(--mono)}
+.bbGReadoutVal .bbVal{font:inherit}
+body:not(.analysis-view) .bbGReadoutLbl{font:11px/1.2 Inter,sans-serif;color:var(--text-secondary)}
+body:not(.drive-view):not(.analysis-view) .bbClusterTabs{display:flex;min-height:44px;border-block:1px solid var(--divider);background:var(--surface)}
+body:not(.drive-view):not(.analysis-view) .bbClusterTabs button{font-size:13px;color:var(--text-secondary)}
+body:not(.drive-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{color:var(--text);border-bottom:3px solid currentColor}
+body:not(.drive-view):not(.analysis-view).cluster-runs .bbClusterRuns,
+body:not(.drive-view):not(.analysis-view).cluster-peaks .bbClusterPeaks{display:flex;flex-direction:column}
+body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotWrap,
+body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGReadoutRow{display:flex!important}
+body:not(.drive-view):not(.analysis-view) .bbForceSummary{width:100%;max-width:360px}
+body:not(.drive-view):not(.analysis-view) .bbGExpand{display:none}
+body:not(.drive-view):not(.analysis-view) .bbLapCard.inactive{padding:0}
+body:not(.drive-view):not(.analysis-view) .bbDriveActions{display:none}
+body.drive-view:not(.cluster-view) .bbDriveActions{display:flex}
+body:not(.drive-view):not(.analysis-view) .bbGCard{display:flex!important;flex-direction:column}
+body:not(.drive-view):not(.analysis-view) .bbGTop{order:-1}
+body:not(.drive-view):not(.analysis-view) .bbRunOptions{position:relative;top:auto;max-height:222px;padding-block:0;margin-top:6px}
+body:not(.drive-view):not(.analysis-view) .bbPeakGrid dd{font:500 26px var(--mono);margin:4px 0 0}
+body:not(.drive-view):not(.analysis-view) .bbPeakScope,body:not(.drive-view):not(.analysis-view) .bbPeakNote{padding:10px 18px;font:12px Inter,sans-serif;color:var(--text-secondary)}
+body:not(.drive-view):not(.analysis-view) .bbNoticeStack{order:-4}
+body:not(.drive-view):not(.analysis-view) .bbLapCard.active{order:-3}
+body:not(.drive-view):not(.analysis-view) .bbGCard{order:-2}
+body:not(.drive-view):not(.analysis-view) .bbLapCard.inactive{order:-1}
+body:not(.drive-view):not(.analysis-view) .bbClusterRuns .bbRunAction{display:none}
+body.drive-view:not(.cluster-view).cluster-runs .bbClusterRuns .bbRunAction{display:block}
+body:not(.analysis-view) .bbSpeed.peak{color:var(--text);text-shadow:none}
+body:not(.analysis-view):not(.cluster-view) .bbApp .bbSpeed{font-size:clamp(64px,18vw,94px)}
+
+body:not(.analysis-view) #drive-health{margin-top:auto;padding-top:8px;border-top:1px solid var(--divider);font:500 12px/1.35 Inter,sans-serif}
+body:not(.analysis-view) #drive-health[data-unavailable=true]{color:var(--amber);font-weight:700}
+body:not(.analysis-view) .bbGReadoutCol{position:relative;padding-bottom:8px}
+.bbLoadRail{display:none}
+body:not(.analysis-view):not(.cluster-forces) .bbLoadRail{display:block;position:absolute;inset:auto 12% 0;height:4px;background:linear-gradient(to right,transparent 49.5%,var(--text-secondary) 49.5% 50.5%,transparent 50.5%),var(--divider)}
+.bbLoadRail::after{content:"";position:absolute;left:var(--start);width:var(--fill);height:100%;background:var(--text-secondary)}
+@media(max-width:600px){body:not(.cluster-view) .bbTopbar{flex-direction:row;align-items:center;justify-content:space-between}body:not(.cluster-view) .bbTopRight{flex:0 1 auto}}
+body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{width:min(52vw,210px);height:min(52vw,210px);margin:8px auto}
+/* Phone instruments. The app scrolls independently beneath the status bar. */
+:root{--action:#d7ff45;--action-ink:#131b07}
+.bbBrandToggle,.bbDiag,.bbMenuItem,.bbRecBtn,.bbModalClose,.bbModalHeader button,.bbActiveTrackClear,.bbNoticeDismiss,.bbToastBtn,#range-val,.bbGExpand{min-height:44px;min-width:44px}
+.bbBrandToggle,.bbDiag{align-items:center}
+.bbDiag{display:inline-flex;justify-content:center}
+.bbPulseIcon{display:none}
+.bbMenuItem{font-size:15px;line-height:1.35;text-align:left}
+.bbModalContent{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.bbModalBody,.bbMenuPanel,.bbDiagApp{overscroll-behavior:contain}
+.bbApp :is(button,[role=button]):active:not(:disabled),.bbModal button:active:not(:disabled){filter:brightness(.84)}
+:where(button,[role=button],summary,a){touch-action:manipulation}
+:where(summary,select):focus-visible{outline:3px solid var(--amber);outline-offset:-3px}
+@media (max-width:600px){
+ body:not(.cluster-view){--pad:clamp(12px,4vw,20px);--stack:clamp(8px,1.35dvh,14px)}
+ body:not(.cluster-view) .bbTopbar{padding:max(4px,env(safe-area-inset-top)) 8px 4px 14px;min-height:56px;flex-wrap:nowrap;gap:4px}
+ body:not(.cluster-view) .bbTopRight{flex:1;min-width:0;justify-content:flex-end;gap:0}
+ .bbBrand{letter-spacing:.065em;font-size:13px;white-space:nowrap}
+ .bbBrandMark{font-size:19px}
+ .bbKebab{color:var(--text);opacity:1;font-size:26px}
+ body:not(.cluster-view) .bbStatusCluster{flex:0 1 auto;gap:8px;min-width:0;justify-content:flex-end;flex-wrap:wrap;row-gap:2px;letter-spacing:0;font:600 12px/1.2 var(--mono)}
+ .bbStatusItem{gap:4px}
+ .bbDot{margin:0}
+ .bbRecordingStatus:has(#recTxt:empty){display:none}
+ #link-diag{order:2;display:flex;padding:0;flex:none;color:var(--text);margin-right:-6px}
+ .bbDiagText{display:none}
+ .bbPulseIcon{display:block}
+ body:not(.cluster-view) .bbApp{padding:var(--stack) 12px max(8px,env(safe-area-inset-bottom));gap:var(--stack);scroll-padding-bottom:86px;overscroll-behavior-y:contain}
+ body:not(.drive-view) .bbApp .bbQuickActions{order:8;display:grid;grid-template-columns:1fr 1.65fr 1.12fr;gap:7px;position:sticky;bottom:0;z-index:12;margin-top:auto;background:var(--bg);box-shadow:0 0 0 7px var(--bg);padding:4px 0}
+ body:not(.drive-view) .bbApp .bbQuickActions button{grid-column:auto;min-width:0;min-height:52px;padding:7px 3px;margin:0;color:var(--text);font-size:clamp(13px,3.55vw,16px);line-height:1.2;border-radius:11px}
+ body:not(.drive-view) .bbApp #quick-record{background:var(--action);color:var(--action-ink);border-color:transparent;font-weight:750;display:flex;align-items:center;justify-content:center;gap:7px}
+ body:not(.drive-view) .bbApp #quick-record::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+ body:not(.drive-view) .bbApp #quick-record.recording{color:var(--red);border-color:currentColor;background:var(--surface)}
+ body:not(.drive-view) .bbApp #quick-record.recording::before{border-radius:2px}
+ .bbSaveStatus{order:7;font-size:13px;text-align:center}
+ .bbCard{border-radius:16px}
+ .bbLapCard{border-left-width:1px;background:var(--surface)}
+ .bbLapMain,body:not(.drive-view) .bbLapMain{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);padding:12px var(--pad) 14px;gap:6px 8px;text-align:left;align-items:center}
+ .bbLapTrackName{grid-area:1/1/2/3;max-width:none;min-width:0;white-space:nowrap;text-overflow:ellipsis;margin:0 36px 0 0;font:650 16px/1.35 Inter,sans-serif;color:var(--text);letter-spacing:0}
+ .bbLapMain .bbLapMeta{grid-area:2/1/3/3;margin:0 36px 4px 0;gap:10px;flex-wrap:wrap;justify-content:flex-start}
+ .bbLapCount{opacity:1;font:550 14px/1.3 Inter,sans-serif;color:var(--text-secondary)}
+ .bbLapState{font-size:13px}
+ .bbLapStop{top:6px;right:6px;font-size:24px;color:var(--text-secondary)}
+ .bbLapMain .bbElapsedLabel{display:block;grid-area:3/1;font:550 13px Inter,sans-serif;color:var(--text-secondary)}
+ .bbLapMain .bbLapTime{grid-area:4/1;justify-self:start;min-width:0;font-size:clamp(42px,14.4vw,72px);font-weight:650;letter-spacing:-.065em;white-space:nowrap}
+ .bbLapMain .bbLapTime[data-width="minutes"]{font-size:clamp(30px,10.35vw,55px)}
+ .bbLapMain .bbLapTime[data-width="long"]{font-size:clamp(22px,7.2vw,38px)}
+ .bbLapMain .bbReferenceLabel{grid-area:5/1/6/3;margin:0;font:500 13px/1.3 Inter,sans-serif}
+ .bbLapMain .bbDeltaBar{grid-area:3/2/5/3;min-width:0;margin:0;padding-left:8px;border-left:1px solid var(--divider);gap:5px}
+ .bbLapMain .bbDeltaText{font-size:clamp(20px,6.2vw,34px);min-inline-size:0;text-align:center;align-self:center;line-height:1.1}
+ .bbLapMain .bbDeltaReason{font-size:12px;white-space:normal;text-align:center}
+ .bbLapMain .bbDeltaBar.no-ref .bbDeltaText{display:none}
+ .bbLapMain .bbDeltaTrack{max-width:100%;height:6px}
+ .bbLapHistory{padding:12px 6px;justify-content:space-evenly}
+ .bbLapHistItem{min-width:0;padding:0 2px}
+ .bbLapHistLabel{font:550 12px/1.3 Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--text-secondary)}
+ .bbLapHistValue,.bbLapHistValue.delta{font-size:clamp(15px,4.6vw,24px);letter-spacing:-.045em}
+ .bbLapProgress{padding:9px var(--pad);font-size:13px}
+ .bbLapResult{padding:9px 12px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:var(--pad);gap:8px}
+ .bbGTopLeft{min-width:0}
+ .bbSpeedLine{gap:8px;justify-content:flex-start}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeed{font-size:clamp(72px,23vw,124px);line-height:1;font-weight:650;letter-spacing:-.075em}
+ .bbUnit{font:600 16px/1 Inter,sans-serif;margin:0;color:var(--text-secondary)}
+ .bbInstrumentLabel,.bbDriveLabel,.bbPeakGrid dt,.bbRunMetrics dt{font:550 13px/1.25 Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--text-secondary)}
+ body:not(.cluster-view) .bbApp .bbSpeedMaximum{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-end;align-self:stretch;padding:0;opacity:1;font-size:12px;gap:9px}
+ .bbSpeedMaximum #speed-maximum{font:600 clamp(26px,7.5vw,40px)/1.2 var(--mono);color:var(--text)}
+ #speed-maximum-unit{display:block;text-align:right;font:500 13px Inter,sans-serif}
+ body:not(.drive-view):not(.analysis-view) .bbClusterTabs{min-height:50px;background:var(--bg);padding:4px;gap:2px}
+ body:not(.drive-view):not(.analysis-view) .bbClusterTabs button{border:none;min-height:44px;font:600 clamp(13px,3.6vw,16px) Inter,sans-serif;letter-spacing:0;padding:0 2px;border-radius:9px}
+ body:not(.drive-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{background:var(--surface);border:1px solid var(--divider);color:var(--ok)}
+ body:not(.analysis-view) .bbApp .bbGReadoutRow{padding:14px 6px}
+ body:not(.analysis-view) .bbApp .bbGReadoutLbl{font:550 13px/1.2 Inter,sans-serif;text-transform:none;letter-spacing:0}
+ body:not(.analysis-view) .bbApp .bbGReadoutVal{font:600 clamp(24px,7vw,34px)/1.25 var(--mono)}
+ body:not(.analysis-view) .bbLoadRail{height:5px;border-radius:3px}
+ .bbApp .bbPeakScope{position:static;white-space:normal}
+ .bbPeakGrid{padding:12px var(--pad);gap:16px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGPlotFrame{width:min(64vw,290px);height:min(64vw,290px)}
+ .bbApp .bbDrivePanel{padding:var(--pad);gap:14px}
+ .bbLapCard.inactive .bbDrivePanel{padding-block:clamp(12px,2dvh,22px)}
+ .bbDriveState{font-size:16px;font-weight:650}
+ .bbDriveMetrics{margin:0}
+ .bbDriveNumber{margin-top:4px}
+ .bbDriveBody{gap:10px}
+ .bbModal{padding:8px}
+ .bbModalContent{max-width:520px;border-radius:18px}
+ .bbModalHeader{padding:9px 12px 9px 18px;gap:8px}
+ .bbModalBody{padding:16px}
+ .bbTrackName,.bbSessionDate,.bbActiveTrackName{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+ .bbTrackName,.bbSessionDate{font-size:16px}
+ .bbSetupText,.bbModalBody p,.bbSectionTitle,.bbSessionStatus,.bbCreateTrackHint,.bbTrackMeta,.bbSessionMeta,.bbSessionHealth,.bbDetailsGroup h4,.bbRecordingSummary,.bbRecordingDetails{font-size:14px;line-height:1.45}
+ .bbTrackActions,.bbSessionActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .bbSessionActions .bbSessionBtn,.bbModalHeader #btn-export-all,.bbRecBtn,.bbSessionBtn:not(.danger){background:var(--surface);border:1px solid var(--divider);border-radius:9px;color:var(--text)}
+ .bbSessionActions .bbSessionBtn.danger{color:var(--red)}
+ .bbModalHeader #btn-export-all{padding:6px 12px;font-size:14px}
+ .bbModal :is(input:not([type=checkbox]),select,textarea){font-size:16px!important}
+ .bbDiagApp{padding:12px}
+ .bbDiagCard{padding:14px}
+ .bbDiagCard .bbRow{min-height:39px;gap:12px}
+ .bbDiagCard label.bbRow{min-height:52px}
+ .bbDiagCard .bbRow .bbLbl,.bbDiagCard .bbRow .bbVal{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+ #capture-fusion,#capture-crossings{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+ .bbRecBtn{flex:1;text-align:center;display:flex;align-items:center;justify-content:center}
+}
+@media(max-width:380px){
+ body:not(.cluster-view) .bbStatusCluster{font-size:11px;gap:5px}
+ .bbBrand{font-size:12px}
+ .bbBrandMark{display:none}
+ body:not(.drive-view) .bbApp #quick-record::before{display:none}
+ .bbModalBody{padding:12px}
+ .bbSessionActions .bbSessionBtn{white-space:normal}
+}
+@media(max-width:600px) and (max-height:780px){
+ body:not(.cluster-view) .bbApp{gap:8px;padding-top:8px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-block:10px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeed{font-size:clamp(62px,19vw,95px)}
+ .bbApp .bbDrivePanel,.bbDriveBody{gap:7px}
+ .bbLapHistory{padding-block:8px}
+}
+@media(max-width:600px){
+ .bbSpeedLine .bbSpeed{min-inline-size:0;text-align:left}
+ .bbApp .bbLapCard.inactive{background:var(--surface);border-left-color:var(--divider)}
+ .bbApp .bbLapCard.active{border-left-width:3px}
+ .bbApp .bbGReadoutRow .bbGReadoutCol{padding-bottom:12px}
+ body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGCard:not(.expanded-g) .bbGPlotFrame{width:min(65vw,290px);height:min(65vw,290px)}
+ .bbModalHeader,.bbModalTitle{min-width:0}
+}
+.bbRunOptions .bbRunTabs button{min-width:0;flex:1;padding-inline:3px;font:600 13px/1.2 Inter,sans-serif}
+.bbRunOptions{scroll-padding-top:46px}
+@media(max-width:600px){
+ body.analysis-view .bbApp .bbGCard{display:flex;flex-direction:column;order:-1;min-height:0}
+ body.analysis-view .bbApp .bbGTop{display:flex;justify-content:space-between;width:100%;padding:14px var(--pad)}
+ body.analysis-view .bbApp .bbGPlotWrap{width:100%;flex-wrap:nowrap;padding:0 var(--pad)}
+ body.analysis-view .bbApp .bbGCard:not(.expanded-g) .bbGPlotFrame{width:min(70vw,300px);height:auto;margin:auto}
+ body.analysis-view .bbApp .bbDriveActions{display:none}
+ body.analysis-view .bbLapCard.inactive{padding:0}
+ body.analysis-view .bbNoticeStack{order:-4}
+ .bbLapCard .bbDriveMetrics>div{container-type:inline-size}
+ body:not(.cluster-view) .bbDriveNumber{font-size:min(9vw,21cqw);letter-spacing:-.055em}
+ .bbDriveNumber.long{font-size:min(6vw,14cqw)!important}
+ .bbDriveNumber small{font-size:13px}
+ .bbLapHistValue.long,.bbLapHistValue.delta.long{font-size:3.85vw;overflow-wrap:anywhere}
+ .bbApp .bbSaveStatus:not([hidden]){padding-block:3px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGCard{flex:0 0 auto}
+
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTopLeft{align-self:center}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeedMaximum{align-self:center}
+}
+@media(max-width:600px) and (max-height:840px){
+}
+/* Phone instrument face. One neutral field for timing and motion. */
+:root{--signal:#144ec0;--bg:#f6f7f9;--surface:#fff;--divider:#c8cfd9;--text:#101723;--text-secondary:#39495e;--text-tertiary:#506076}
+.dark{--signal:#82c1ff;--bg:#080b10;--surface:#141920;--divider:#303944;--text:#f6f8fb;--text-secondary:#bdc8d6;--text-tertiary:#a0afc0}
+.bbLapState.finished{animation:none}
+#view-dashboard :is(.bbBrand,.bbLapCount,.bbLapState,.bbDriveLabel,.bbInstrumentLabel,.bbElapsedLabel,.bbLapHistLabel,.bbGReadoutLbl,.bbForceCaption,.bbClusterHealth,.bbUnit,.bbGUnit,.bbDriveState,.bbReferenceLabel,#range-val,button){font-family:Inter,system-ui,sans-serif;letter-spacing:0}
+#view-dashboard :is(.bbNum,.bbLapHistValue,.bbSpeed,.bbForceFigure,.bbDriveNumber,.bbGReadoutVal,.bbSpeedScaleLabels,.bbDeltaText){font-family:var(--mono);font-variant-numeric:tabular-nums;font-variant-ligatures:none}
+#view-dashboard .bbGReadoutLbl{font-weight:550}
+#view-dashboard .bbLapStop{min-width:54px;width:auto;border-radius:8px;font:600 14px Inter,sans-serif}
+#view-dashboard .bbClusterHealth{font-weight:600}
+#view-dashboard .bbGReadoutVal .bbGUnit{color:var(--text-secondary);font-size:13px}
+#view-dashboard .bbForceUnit{font-family:Inter,sans-serif;color:var(--text-secondary)}
+#view-dashboard .bbSpeedMaximum>span:last-child{font-family:var(--mono)}
+#view-dashboard .bbLapMain .bbElapsedLabel{text-transform:none}
+#view-dashboard .bbSpeedScaleTrack{background-color:var(--divider)}
+#view-dashboard .bbSpeedScaleTrack::before{background:var(--text-secondary)}
+#view-dashboard .bbLapCard .bbLapMain .bbLapState{font-weight:650}
+#view-dashboard .bbDriveLabel{text-transform:none}
+.bbBrandMark{display:none}
+.bbBrand{display:inline-flex;align-items:center;gap:5px}
+.bbBrand::before{content:"";width:15px;height:14px;background:linear-gradient(90deg,var(--ok) 38%,transparent 38% 58%,var(--ok) 58%);transform:skew(-19deg);margin-right:3px}
+.bbApp .bbLapCard,.bbApp .bbGCard{background-image:none}
+.bbApp .bbLapTime small{color:inherit;font-size:.61em}
+.bbApp .bbLapTime{font-weight:700}
+
+.bbApp .bbLapProgress{letter-spacing:0;font-family:Inter,sans-serif}
+.bbApp .bbLapProgress progress::-webkit-progress-value{background:color-mix(in srgb,var(--ok) 18%,transparent);border-right-color:var(--ok)}
+.bbApp .bbLapProgress progress::-moz-progress-bar{background:color-mix(in srgb,var(--ok) 18%,transparent);border-right-color:var(--ok)}
+.bbApp .bbLapHistLabel,.bbApp .bbDeltaLabel,.bbApp .bbElapsedLabel,.bbApp .bbInstrumentLabel,.bbApp .bbGReadoutLbl{font-family:Inter,sans-serif;letter-spacing:0;text-transform:none;font-weight:550}
+body:not(.analysis-view) .bbApp .bbGCard{background:var(--bg);border:0}
+body:not(.analysis-view) .bbApp .bbSpeed{font-weight:700;letter-spacing:-.075em}
+body:not(.analysis-view) .bbApp .bbUnit,.bbApp #speed-maximum-unit{color:var(--text-secondary);opacity:1}
+body:not(.analysis-view) .bbApp .bbLoadRail{
+ inset:auto 7% 0;height:9px;border-radius:0;background-color:color-mix(in srgb,var(--signal) 20%,transparent);
+ mask:repeating-linear-gradient(90deg,#000 0 calc(5% - 2px),transparent calc(5% - 2px) 5%)
+}
+.bbApp .bbLoadRail::after{background:var(--signal)}
+.bbApp .bbLoadRail::before{content:"";position:absolute;left:50%;width:2px;height:100%;background:var(--text)}
+body:not(.analysis-view) .bbApp .bbGReadoutRow .bbGReadoutCol:has(.bbLoadRail){padding-bottom:15px}
+.bbApp #instrument-options button{font-family:Inter,sans-serif;color:var(--text-secondary);font-weight:550;letter-spacing:0}
+.bbApp #instrument-options button[aria-pressed=true]{background:none;border:0;border-radius:0;box-shadow:inset 0 -3px var(--ok);color:var(--text);font-weight:750}
+.bbApp #instrument-options button:active{background:var(--surface)}
+.bbApp #instrument-options button:focus-visible{outline-offset:-4px}
+@media(max-width:600px){
+ body:not(.cluster-view) #view-dashboard .bbTopbar{border:0;padding-left:var(--pad)}
+ body:not(.cluster-view) .bbApp{padding-inline:0;gap:0;padding-top:0}
+ .bbApp .bbCard,.bbApp .bbLapCard.active{border:0;border-radius:0}
+ .bbApp .bbLapCard.active,.bbApp .bbLapProgress,.bbApp .bbLapHistory,.bbApp .bbLapResult{background:var(--bg)}
+ .bbApp .bbLapMain{padding-inline:var(--pad);grid-template-columns:minmax(0,1.92fr) minmax(0,1fr)}
+ .bbLapMain .bbLapTrackName{font-size:18px;letter-spacing:-.025em;margin-right:64px}
+ .bbLapMain .bbLapMeta{margin-right:64px}
+ .bbLapActive #btn-lap-stop{right:var(--pad);top:9px;width:auto;padding:0 12px;border-radius:8px;font:600 14px Inter,sans-serif}
+ .bbLapMain .bbLapTime[data-width=seconds]{font-size:min(17.6vw,84px)}
+ .bbLapMain .bbLapTime[data-width=minutes]{font-size:min(11.6vw,60px)}
+ .bbLapMain .bbDeltaBar{border:0;padding:0}
+ .bbLapMain .bbDeltaBar.no-ref::before{color:var(--text-tertiary)}
+ .bbApp .bbLapProgress:not([hidden]){padding:10px var(--pad);font:550 13px Inter,sans-serif}
+ .bbApp .bbLapHistory{padding-inline:6px}
+ .bbApp .bbLapHistDivider{display:none}
+ .bbApp .bbLapHistLabel{font-size:13px}
+ .bbApp .bbLapHistValue:not(.long){font-size:min(4.55vw,22px)}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGCard{border-top:1px solid var(--divider)}
+ body:not(.drive-view):not(.analysis-view) .bbApp #instrument-options{order:-2;background:transparent;border-top:0;padding:0 8px;min-height:48px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-inline:var(--pad)}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeedMaximum{gap:4px}
+ body:not(.drive-view) .bbApp .bbQuickActions{padding:10px 12px 4px;box-shadow:none;border-top:1px solid var(--divider)}
+ body:not(.drive-view) .bbApp .bbQuickActions button{border:0;background:transparent;border-radius:9px}
+ .bbApp .bbLapCard.inactive,.bbApp .bbDrivePanel{background:var(--bg)}
+ .bbModal{align-items:flex-end;padding:0}
+ .bbModal .bbModalContent{border:0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ .bbModal .bbModalHeader{padding-block:10px}
+ .bbModal .bbModalBody{overscroll-behavior:contain}
+ .bbDiagApp .bbDiagCard{border:0;border-radius:0;background:transparent;border-top:1px solid var(--divider)}
+}
+@media(min-height:790px) and (max-width:600px){
+ body:not(.drive-view) .bbApp .bbLapMain{row-gap:8px;padding-block:16px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-block:18px}
+}
+body.cluster-view .bbApp{column-gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.cluster-view .bbApp .bbCard{border:0;border-radius:0}
+body.cluster-view .bbApp .bbLapCard,body.cluster-view .bbApp .bbLapProgress,body.cluster-view .bbApp .bbLapHistory{background:var(--bg)}
+
+body.cluster-view .bbApp .bbClusterHealth{font:600 clamp(10px,1.4vw,13px) var(--mono)}
+body.cluster-view .bbApp #cluster-controls,body.cluster-view .bbApp #instrument-reveal{font:650 14px Inter,sans-serif}
+body.cluster-view .bbApp #instrument-reveal{color:var(--text)}
+body.cluster-view .bbApp #instrument-options{height:auto;grid-template-columns:1fr 1fr;padding:4px;inset:44px 6px auto;background:var(--surface)}
+body.cluster-view.instrument-picker .bbApp #instrument-options{display:grid}
+body.cluster-view .bbApp #instrument-options button{min-height:46px;font-size:14px}
+body.cluster-view .bbApp .bbDeltaBar{border:0;padding:0}
+body.cluster-view .bbApp .bbLapMain{background:var(--bg)}
+body.cluster-view .bbApp .bbLapHistDivider{display:none}
+@container cluster-card (min-height:300px){
+ body.cluster-view .bbApp .bbLapTime[data-width=seconds]{font-size:min(15cqw,19cqh)}
+ body.cluster-view .bbApp .bbLapTime[data-width=minutes]{font-size:min(11cqw,17cqh)}
+ body.cluster-view .bbApp .bbReferenceLabel,body.cluster-view .bbApp .bbLapHistLabel,body.cluster-view .bbApp .bbElapsedLabel,body.cluster-view .bbApp .bbDeltaLabel{font:550 13px Inter,sans-serif}
+}
+.bbKebab svg{vertical-align:middle;fill:currentColor}
+/* Keep the announcement in the accessibility tree and highlight Last in place. */
+.bbApp .bbLapActive .bbLapResult:not(.new-best):not([hidden]){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+.bbApp .bbLapActive:has(.bbLapResult:not([hidden])) #last-lap{color:var(--signal)}
+.bbSpeedScale{display:none}
+body:not(.analysis-view):not(.cluster-forces):not(.cluster-peaks):not(.cluster-runs) .bbSpeedScale{
+ display:block;position:absolute;bottom:12px;left:6%;right:6%;color:var(--signal);pointer-events:none
+}
+.bbSpeedScaleTrack{height:16px;transform:skew(-16deg);background:color-mix(in srgb,var(--signal) 19%,transparent);mask:repeating-linear-gradient(to right,#000 0 calc(2.5% - 2px),transparent calc(2.5% - 2px) 2.5%)}
+.bbSpeedScaleTrack::before{content:"";display:block;height:100%;width:var(--reading,0%);background:currentColor}
+.bbSpeedScaleLabels{display:flex;justify-content:space-between;margin-top:4px;font:500 11px var(--mono);color:var(--text-secondary)}
+.bbSpeedScaleLabels span{width:0;display:flex;justify-content:center}
+.telemetry-stale .bbApp .bbSpeedScale{visibility:hidden}
+.bbApp .bbGTop{position:relative}
+body.cluster-view .bbApp .bbGTopLeft{position:relative;padding-bottom:46px}
+body.cluster-view .bbSpeedScaleTrack{height:11px}
+body.cluster-view .bbApp .bbGTopRight{flex-direction:row;gap:6px}
+@container cluster-card (max-height:345px){
+ body.cluster-view .bbApp .bbGTopLeft{padding-bottom:4px}
+ body.cluster-view .bbApp .bbGTop .bbSpeedScale{display:none}
+}
+.bbApp #force-history{color:var(--text);font:650 13px Inter,sans-serif;min-width:48px;padding:0 6px;border:0;background:none}
+.bbApp #force-history[aria-pressed=true]{box-shadow:inset 0 -3px var(--ok)}
+.bbApp .bbForceTools{gap:2px}
+.bbApp #range-val{padding-inline:5px;min-width:60px}
+.bbApp .bbForceCaption>span:first-child{text-transform:none;letter-spacing:0;font-size:13px}
+@media(max-width:600px){
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-bottom:56px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTopLeft>.bbInstrumentLabel{display:none}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp .bbGTop{padding:7px var(--pad);border-bottom:1px solid var(--divider)}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp #g-card #speed{font-size:29px}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp .bbSpeedMaximum{flex-direction:row;align-items:baseline;gap:8px}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) #speed-maximum-unit{display:inline}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) #speed-maximum{font-size:18px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbGPlotWrap{display:grid!important;grid-template-columns:58% 42%;grid-template-rows:1fr auto;padding:0;width:100%;gap:0}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp #g-card .bbGPlotFrame{grid-area:1/1/3/2;width:100%;height:auto;aspect-ratio:1;margin:0}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceSummary{flex-direction:column-reverse;grid-area:1/2;align-self:end;gap:6px;padding:0}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceCaption{text-align:center}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceFigure{font-size:clamp(30px,9vw,44px)}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceTools{grid-area:2/2;justify-content:center;flex-wrap:wrap;margin:8px 0 12px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbGReadoutRow{padding-block:6px}
+ body:not(.drive-view):not(.analysis-view):not(.cluster-peaks):not(.cluster-runs) .bbApp .bbGCard{flex-grow:1;justify-content:space-between}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{flex:0 0 auto}
+}
+/* Keep the speed digits subordinate to time when mounted sideways. */
+body.cluster-view .bbApp #speed{font-size:min(27cqw,24cqh,86px)}
+@media(max-width:350px){body:not(.cluster-view) .bbBrand::before{display:none}body:not(.cluster-view) .bbStatusCluster{gap:3px;font-size:10px}}
+
+
+
+body.cluster-view .bbApp .bbClusterSpeed{font-size:18px}
+body.cluster-view .bbApp .bbClusterHealth{gap:6px}
+body.cluster-view .bbApp .bbClusterHeader{padding-inline:10px 4px;gap:6px}
+body.cluster-view .bbApp .bbClusterHeader button{padding-inline:6px}
+body.cluster-view.cluster-forces .bbApp .bbForceTools{padding-right:6px}
+body.cluster-view.cluster-forces .bbApp #force-history{font-size:12px}
+body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{padding:4px;height:60px;flex-basis:60px}
+body.cluster-view.cluster-forces .bbApp .bbGReadoutCol{padding:0;gap:3px}
+body.cluster-view.cluster-forces .bbApp .bbGReadoutVal{font-size:21px;line-height:1.12}
+@media(max-width:600px){
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbLapMain{row-gap:3px;padding-block:6px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbLapTime[data-width=seconds]{font-size:13vw}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbLapHistory{padding-block:6px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbGPlotWrap{grid-template-columns:62% 38%;flex:1;align-content:center}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbForceSummary{align-self:center}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbForceTools{align-self:start;margin:0 0 16px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbForceFigure{font-size:8.5vw}
+}
+body.cluster-view .bbApp .bbGCard{border-right:1px solid var(--divider)}
+
+body.cluster-view:not(.cluster-forces) .bbApp .bbGReadoutRow{padding:7px 8px 12px}
+body.cluster-view .bbApp .bbSpeedLine{gap:8px}
+/* Keep timing, connection and Drive controls together beside the wide G-meter. */
+body.cluster-view.cluster-forces #view-dashboard .bbApp{grid-template-columns:minmax(235px,35fr) minmax(0,65fr)}
+body.cluster-view.cluster-forces .bbApp .bbLapCard{grid-column:1}
+body.cluster-view.cluster-forces .bbApp .bbGCard{grid-column:2;border-right:0;border-left:1px solid var(--divider)}
+body.cluster-view.cluster-forces .bbApp .bbClusterHeader{flex-wrap:wrap;flex-basis:auto;min-height:44px;gap:0 4px}
+body.cluster-view.cluster-forces .bbApp .bbClusterHealth{flex-wrap:wrap;font-size:10px;gap:3px 5px;flex:1;min-width:70px}
+body.cluster-view.cluster-forces .bbApp .bbClusterHeader button{font-size:12px;padding-inline:4px}
+body.cluster-view.cluster-forces .bbApp .bbLapMain{padding-inline:10px;column-gap:6px}
+body.cluster-view.cluster-forces .bbApp .bbLapTime{font-size:min(16cqh,calc(81cqw / var(--timing-chars,8)))}
+body.cluster-view.cluster-forces .bbApp .bbLapTime[data-width=seconds]{font-size:min(15cqw,16cqh)}
+body.cluster-view.cluster-forces .bbApp .bbLapHistLabel{font-size:11px}
+body.cluster-view.cluster-forces .bbApp .bbLapHistory{padding-inline:2px}
+body.cluster-view.cluster-forces .bbApp .bbLapHistValue{font-size:min(17px,calc(47cqw / var(--timing-chars,8)))}
+body.cluster-view.cluster-forces .bbApp .bbDrivePanel{padding-inline:9px}
+body.cluster-view.cluster-forces .bbApp .bbDriveNumber{font-size:min(9cqw,26px)}
+body.cluster-view.cluster-forces .bbApp .bbDriveNumber.long{font-size:6cqw!important}
+@container cluster-card (min-width:330px) and (min-height:235px){
+ body.cluster-view.cluster-forces .bbApp .bbGPlotWrap{grid-template-columns:minmax(0,1fr) 32%;grid-template-rows:44px minmax(0,1fr);padding:0}
+ body.cluster-view.cluster-forces .bbApp .bbForceTools{grid-area:1/1/2/3;justify-content:flex-end;border-bottom:1px solid var(--divider);gap:10px;padding-inline:12px}
+ body.cluster-view.cluster-forces .bbApp .bbGPlotFrame{grid-area:2/1;min-height:0}
+ body.cluster-view.cluster-forces .bbApp .bbForceSummary{grid-area:2/2;align-self:start;height:39%;flex-direction:column-reverse;justify-content:center;padding:0;gap:4px}
+ body.cluster-view.cluster-forces .bbApp .bbForceFigure{font-size:min(9.5cqw,13cqh);gap:2px}
+ body.cluster-view.cluster-forces .bbApp .bbForceCaption{text-align:center}
+ body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{position:absolute;right:0;bottom:0;width:32%;height:calc((100% - 44px)*.61);grid-template-columns:1fr;grid-template-rows:1fr 1fr;align-items:stretch;padding:0;border:0}
+ body.cluster-view.cluster-forces .bbApp .bbGReadoutRow .bbGReadoutCol{border:0;border-top:1px solid var(--divider);justify-content:center;gap:3px}
+ body.cluster-view.cluster-forces .bbApp .bbGReadoutRow .bbGReadoutVal{font-size:min(7cqw,9cqh)}
+ body.cluster-view.cluster-forces .bbApp .bbGReadoutRow .bbGReadoutLbl{font-size:clamp(10px,2.5cqw,13px)}
+}
+/* Keep the live GPS status and reference labels from the production dashboard. */
+.bbSpeedStatus:empty,#view-dashboard .bbSpeedScale[hidden]{display:none}
+.bbLapHeading{display:contents}
+.bbLapActive{position:relative}
+.bbLapHeading .bbLapStop{position:absolute;right:12px;top:8px;z-index:1}
+.bbLapMain .bbDeltaLabel{font:550 13px Inter,sans-serif;letter-spacing:0;text-transform:none}
+.bbLapMain .bbLapTime small{font-size:.61em;letter-spacing:-.04em}
+@media(max-width:600px){
+ .bbLapMain .bbLapHeading .bbElapsedLabel{grid-column:1}
+ .bbApp .bbLapProgress:not([hidden]){display:flex;align-items:center;gap:8px}
+ .bbLapProgress progress{min-width:0;flex:1}
+ .bbLapCard .bbLapTime:not([data-width]){font-size:9vw}
+ .bbApp .bbLapHistory .bbLapHistValue{font-size:min(4.4vw,calc(39vw / var(--timing-chars,8)))}
+}
+@media(min-width:601px){
+ body:not(.cluster-view) .bbLapHeading{display:grid}
+ body:not(.cluster-view) .bbLapHeading .bbLapStop{position:static}
+}
+
+#capture-fusion,#capture-crossings{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+label.bbRow:has(input[type=checkbox]){min-height:52px;gap:12px;cursor:pointer}
 </style></head>
 <body>
 
@@ -678,12 +1087,12 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
     </button>
     <div class="bbTopRight">
         <div class="bbStatusCluster">
-            <span class="bbDiag" id="link-diag" role="button" tabindex="0">Diagnostics</span>
+            <span class="bbDiag" id="link-diag" role="button" tabindex="0" aria-label="Diagnostics" title="Diagnostics"><span class="bbDiagText">Diagnostics</span><svg class="bbPulseIcon" viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M1 12h5l3-8 5 16 3-8h6"/></svg></span>
             <span class="bbStatusItem bbRecordingStatus"><span class="bbDot" id="recDot"></span><span id="recTxt"></span></span>
             <span class="bbClusterRecording" id="cluster-recording">REC OFF</span><span class="bbStatusItem"><span class="bbDot" id="gpsDot"></span><span id="gpsHz">GPS --</span></span>
             <span class="bbStatusItem"><span class="bbDot" id="liveDot"></span><span id="stxt" role="status">Connecting</span></span>
         </div>
-        <button class="bbKebab" id="menu-btn" aria-label="Menu">⋮</button>
+        <button class="bbKebab" id="menu-btn" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg></button>
     </div>
 </header>
 <main class="bbApp">
@@ -710,10 +1119,10 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
             <div class="bbLapMain">
                 <div class="bbLapHeading">
                     <div class="bbElapsedLabel">Elapsed</div>
-                    <button class="bbLapStop" id="btn-lap-stop" type="button" onclick="event.stopPropagation();confirmStopTiming();">Stop timing</button>
+                    <button class="bbLapStop" id="btn-lap-stop" type="button" onclick="event.stopPropagation();confirmStopTiming();" aria-label="Stop timing">Stop</button>
                 </div>
                 <div class="bbLapTime bbNum" id="lap-time">0:00.000</div>
-                <div class="bbReferenceLabel" id="reference-label"></div><div class="bbDeltaBar no-ref" id="delta-bar" role="group" aria-labelledby="delta-label"><span class="bbDeltaLabel" id="delta-label">Reference delta</span><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack" aria-hidden="true"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
+                <div class="bbReferenceLabel"><span id="reference-label"></span><span class="bbNum" id="reference-time"></span></div><div class="bbDeltaBar no-ref" id="delta-bar" role="group" aria-labelledby="delta-label"><span class="bbDeltaLabel" id="delta-label">Delta</span><div class="bbDeltaText bbNum" id="delta-text">—</div><span class="bbDeltaReason" id="delta-reason">No reference</span><div class="bbDeltaTrack" aria-hidden="true"><div class="bbDeltaCenter"></div><div class="bbDeltaFill" id="delta-fill"></div></div></div>
                 <div class="bbLapTrackName" id="lap-track-name"></div>
                 <div class="bbLapMeta">
                     <span class="bbLapCount" id="lap-count">Lap 1</span>
@@ -753,12 +1162,13 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
             <div class="bbGTopLeft">
                 <div class="bbInstrumentLabel">Speed</div><div class="bbSpeedLine" role="group" aria-label="Speed" aria-describedby="speed-status"><span class="bbSpeed bbNum" id="speed">—</span><span class="bbUnit" id="speed-unit">km/h</span></div>
                 <div class="bbSpeedStatus" id="speed-status" role="status">Waiting for GPS</div>
+                <div class="bbSpeedScale" id="speed-scale" aria-hidden="true"><div class="bbSpeedScaleTrack"></div><div class="bbSpeedScaleLabels"><span>0</span><span>60</span><span>120</span><span>180</span><span>240</span></div></div>
                 <div class="bbManeuver" id="maneuver">—</div>
             </div>
             <div class="bbGTopRight bbSpeedMaximum" title="Maximum speed with fresh GPS since opening this page"><span class="bbInstrumentLabel">Max</span><span><span class="bbNum" id="speed-maximum">—</span> <span id="speed-maximum-unit">km/h</span></span></div>
         </div>
         <div class="bbGPlotWrap">
-            <div class="bbForceTools"><span class="bbForceLabel">Force map</span><button id="range-val" title="Force map scale per axis; activate to change">±1.0 g</button></div>
+            <div class="bbForceTools"><button id="force-history" aria-pressed="false" aria-label="Show three-second load history" aria-controls="gcanvas">3s trace</button><button id="range-val" title="Force map scale per axis; activate to change">±0.5 g</button></div>
             <div class="bbForceSummary" aria-label="Combined horizontal acceleration, excluding vertical gravity">
                 <div class="bbForceFigure"><span class="bbNum" id="force-combined">—</span><span class="bbForceUnit">g</span></div>
                 <div class="bbForceCaption"><span>Combined</span><span id="force-status" role="status">Waiting for force data</span></div>
@@ -800,12 +1210,14 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
         <span class="bbModeLabel" id="modeLabel2">Bright</span>
         <span class="bbModeIcon" aria-hidden="true">◐</span>
     </button>
-    <button class="bbBack" id="link-dashboard" type="button">← Dashboard</button>
+    <button class="bbBack" id="link-dashboard" type="button">Dashboard</button>
 </header>
 <main class="bbDiagApp">
     <div class="bbGrid">
     <section class="bbDiagCard">
         <div class="bbCardHead">Recording</div>
+        <label class="bbRow"><span class="bbLbl">Record EKF diagnostics</span><input type="checkbox" id="capture-fusion"></label>
+        <label class="bbRow"><span class="bbLbl">Record crossing diagnostics</span><input type="checkbox" id="capture-crossings"></label>
         <div class="bbRow"><span class="bbLbl">Status</span><span class="bbVal" id="rec-status">Inactive</span></div>
         <div class="bbRow"><span class="bbLbl">Duration</span><span class="bbVal bbNum" id="rec-duration">--</span></div>
         <div class="bbRow"><span class="bbLbl">Chunks Saved</span><span class="bbVal bbNum" id="rec-chunks">0</span></div>
@@ -1234,7 +1646,7 @@ class DriveSession{
             const p=this.previous;
             if(!p){this.previous=driveAnchor(r);continue}
             const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
-            const reason=r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsBoundary===2?'boundary':r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0?'sequence':r.gpsHostUs<=p.gpsHostUs||dt<.02||dt>.3?'clock':Math.abs(r.sp-p.sp)/dt>15?'implausible':null;
+            const reason=r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsBoundary===2?'boundary':r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3?'sequence':r.gpsHostUs<=p.gpsHostUs||dt<.02||dt>.3?'clock':Math.abs(r.sp-p.sp)/dt>15?'implausible':null;
             if(reason){s.rejected[reason]++;this.previous=null;continue}
             s.distanceM=(s.distanceM??0)+(p.sp+r.sp)*.5*dt;s.knownGpsSeconds+=dt;s.intervalCount++;this.previous=driveAnchor(r);
         }
@@ -1324,6 +1736,7 @@ let rec=false,sessionId=null,chunkBuffer=[],chunkIndex=0,lastSaveMono=null,sessi
 let recordingContext=null,latestDriveRecording=null;
 let driveReadiness={at:null,gps:false,imu:false};
 let recoveredSessionCount=0;
+let recordFusionDiagnostics=false,recordCrossingDiagnostics=false,captureRates=null;
 let gpsCursor=null,gpsRequest=null,gpsLogStatus='GPS evidence is collected while recording.';
 let chunkWrite=null,recordingBusy=false,recordingError='';
 function commitStore(store,value){
@@ -1374,7 +1787,7 @@ async function startRecording(){
         if(!db)await openDB();
         await saveChunk();
         const started=Date.now(),metadata={status:'pending',requestedAt:started},id=await createRecordingSession(started,metadata);
-        const owner={sessionId:id,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
+        const owner={sessionId:id,diagnostics:recordFusionDiagnostics,crossings:recordCrossingDiagnostics,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
         owner.driveSession.apply({owner:id,type:'start',...recordingClock()});latestDriveRecording=null;
         resetGpsLogHealth(id);if(typeof resetPerformanceRuns==='function')resetPerformanceRuns();gpsCursor=null;gpsLogStatus='Waiting for GPS timestamp log…';sessionId=id;sessionStart=started;chunkIndex=0;lastSaveMono=null;rec=true;recordingError='';
         void captureRecordingMetadata(db,owner);
@@ -1428,18 +1841,37 @@ function gpsRows(batch,cursor,receivedAt){
     for(const e of batch.events){
         if(!e||!integer(e.seq)||e.seq===0||e.seq<=previous||e.seq>batch.latest_seq||!integer(e.host_us)||typeof e.active!=='boolean'||typeof e.accepted!=='boolean')throw Error('Invalid GPS event');
         for(const k of ['utc_us','date_ddmmyy','fractional_digits'])if(e[k]!==null&&!integer(e[k]))throw Error('Invalid GPS clock');
+        if(e.rx_dropped!=null&&!integer(e.rx_dropped))throw Error('Invalid acquisition loss count');
         if(e.utc_us!==null&&e.utc_us>=86401000000)throw Error('Invalid UTC');
         for(const k of ['lat','lon','speed_mps','course_rad'])if(e[k]!==null&&!Number.isFinite(e[k]))throw Error('Invalid GPS measurement');
         if(e.altitude_msl_m!=null&&!Number.isFinite(e.altitude_msl_m))throw Error('Invalid GPS elevation');
         previous=e.seq;
     }
     if(batch.events.length&&previous!==batch.latest_seq)throw Error('Incomplete GPS snapshot');
+    const details=new Map();
+    if(batch.details!=null){
+        if(!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid GPS details');
+        for(const detail of batch.details){
+            if(!integer(detail?.seq)||details.has(detail.seq)||!batch.events.some(e=>e.seq===detail.seq))throw Error('Invalid GPS detail sequence');
+            const values={};
+            for(const [scope,columns] of Object.entries(gpsDetailColumns())){
+                for(const key of columns){
+                    const value=detail[scope]?.[key];
+                    if(value==null)continue;
+                    if(!Number.isFinite(value))throw Error('Invalid GPS detail');
+                    values[(scope==='crossing'?'crossing_':'')+key]=value;
+                }
+            }
+            details.set(detail.seq,values);
+        }
+    }
     let next=cursor&&{...cursor},rows=[];
     for(const e of batch.events){
         const same=next&&next.boot===batch.boot_id;
         if(same&&e.seq<=next.seq)continue;
-        rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,gpsElevationM:e.altitude_msl_m??null,gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
-        next={boot:batch.boot_id,seq:e.seq};
+        const gap=same&&e.rx_dropped!=null&&next.dropped!=null&&e.rx_dropped!==next.dropped;
+        rows.push({t:receivedAt,rowType:1,...details.get(e.seq),rx_dropped:e.rx_dropped,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,gpsElevationM:e.altitude_msl_m??null,gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:gap?3:same?0:next?2:1});
+        next={boot:batch.boot_id,seq:e.seq,dropped:e.rx_dropped};
     }
     return{rows,cursor:next};
 }
@@ -1467,10 +1899,13 @@ async function collectGpsLog(){
     const recording=sessionId;
     gpsRequest=(async()=>{
         try{
+          const owner=recordingContext;
+          if(owner)owner.gpsStartedAt=performance.now();
           let missed=0;
           for(let page=0;page<8;page++){
             const suffix=gpsCursor?'?boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const response=await requestDevice('/api/gps-log'+suffix);
+            const flags=owner?(suffix?'&':'?')+'diag='+(owner.diagnostics?1:0)+'&crossings='+(owner.crossings?1:0):'';
+            const response=await requestDevice('/api/gps-log'+suffix+flags,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
@@ -1483,13 +1918,24 @@ async function collectGpsLog(){
             if(!batch.has_more||!result.rows.length)break;
           }
         }catch(error){if(recording===sessionId&&(rec||recordingBusy)){noteGpsLogHealth(recording,'unavailable',false);gpsLogStatus='GPS timestamp log unavailable. Dashboard recording continues; check connection and firmware.'}console.warn(error)}
-        finally{updateRecUI()}
+        finally{
+            if(recording===sessionId&&recordingContext)recordingContext.gpsFinishedAt=performance.now();
+            updateRecUI();
+        }
     })();
     try{await gpsRequest}finally{gpsRequest=null}
 }
 function gpsSamplesToCSV(samples,includeHeader=true){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM'];
-    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+    const {ekf,crossing}=gpsDetailColumns();
+    const extra=['rx_dropped',...ekf,...crossing.map(k=>'crossing_'+k)];
+    keys.push(...extra);
+    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,'+extra.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+}
+
+function gpsDetailColumns(){
+    return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us'],
+        crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']};
 }
 
 function driveDuration(ms){
@@ -1543,6 +1989,8 @@ function updateRecUI(){
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
     $('gps-log-status').textContent=gpsLogStatus;
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
+    $('capture-fusion').disabled=rec||recordingBusy;
+    $('capture-crossings').disabled=rec||recordingBusy;
     const dot=$('recDot'),txt=$('recTxt'),btn=$('menu-rec'),dbtn=$('diag-rec'),stat=$('rec-status');
     if(rec){
         dot.classList.add('rec');txt.textContent='REC';btn.textContent='Stop recording';dbtn.textContent='Stop recording';dbtn.classList.add('recording');
@@ -2806,7 +3254,7 @@ class StationaryStartCapture{
         const p=this.previous;if(p&&r.gpsBootId===p.gpsBootId&&r.gpsSeq===p.gpsSeq)return;
         this.previous=r;
         const dt=p?(r.gpsUtcUs-p.gpsUtcUs)/1000:0;
-        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<20||dt>300))this.reset('GPS interrupted · restarting');
+        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<20||dt>300))this.reset('GPS interrupted · restarting');
         if(r.sp>.3){this.reset('Stop at the start');return}
         if(this.count){const north=(r.lat-this.lat)*111320,east=(r.lon-this.lon)*111320*Math.cos(this.lat*Math.PI/180),distance=Math.hypot(east,north);if(distance>10){this.reset('GPS position wandering · restarting')}else this.spreadM=Math.max(this.spreadM,distance)}
         if(this.firstUs===null)this.firstUs=r.gpsUtcUs;
@@ -3168,7 +3616,7 @@ function updateFinishLineIndicator(){
 // G-meter
 const cv=$('gcanvas'),ctx=cv.getContext('2d');
 const SCALE_STEPS=[0.5,1,2];
-let currentScale=1;
+let currentScale=0.5;
 const TRAIL_DURATION_MS=3000,TRAIL_MAX_POINTS=120;
 
 function resize(){
@@ -3200,48 +3648,87 @@ function downsampleTrail(points,maxPoints){
 }
 
 let trail=[];
-function drawG(){drawForceMap(cv,trail,currentScale,performance.now())}
-function drawForceMap(canvas,history,scale,clock){
+// Signed component traces share a time axis and the map's fixed scale.
+function drawLoadHistory(points,size,now,ink,grid,signal,accent,warning){
+    const left=13,right=size-13,span=right-left,h=(size-32)/4;
+    ctx.font='550 11px Inter,sans-serif';ctx.textBaseline='middle';
+    for(const [axis,upper,lower,color,center] of [['x','Left','Right',signal,8+h],['y','Brake','Accel',accent,12+3*h]]){
+        ctx.strokeStyle=grid;ctx.lineWidth=1;ctx.beginPath();
+        for(let i=0;i<=3;i++){const x=left+i*span/3;ctx.moveTo(x,center-h);ctx.lineTo(x,center+h)}
+        ctx.moveTo(left,center);ctx.lineTo(right,center);ctx.stroke();
+        ctx.textAlign='left';ctx.fillStyle=ink;ctx.fillText(upper,left+3,center-h+5);ctx.fillText(lower,left+3,center+h-5);
+        let prior;
+        for(const p of points){
+            const x=right-span*(now-p.t)/TRAIL_DURATION_MS;
+            const v=p[axis]/currentScale,y=center-h*Math.max(-1,Math.min(1,v));
+            if(prior&&p.t-prior.t<=200){
+                ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(prior.x,prior.y);ctx.lineTo(x,y);ctx.stroke();
+            }
+            if(Math.abs(v)>1||p===points.at(-1)){
+                ctx.fillStyle=Math.abs(v)>1?warning:color;ctx.beginPath();ctx.arc(x,y,2.5,0,2*Math.PI);ctx.fill();
+            }
+            prior={x,y,t:p.t};
+        }
+    }
+    ctx.textAlign='center';ctx.fillStyle=ink;
+    for(let i=0;i<=3;i++)ctx.fillText(i===3?'Now':(i-3)+'s',left+i*span/3,size-8);
+}
+const mapDescription=cv.getAttribute('aria-label');
+$('force-history').onclick=()=>{
+    const button=$('force-history'),history=button.getAttribute('aria-pressed')!=='true';
+    button.setAttribute('aria-pressed',String(history));
+    cv.setAttribute('aria-label',history?'Last three seconds of occupant load. Left and braking are up. Right and acceleration are down.':mapDescription);
+    drawG();
+};
+function drawG(){drawForceMap(cv,trail,currentScale,performance.now(),$('force-history').getAttribute('aria-pressed')==='true')}
+function drawForceMap(canvas,history,scale,clock,trace=false){
     const cv=canvas,ctx=canvas.getContext('2d'),trail=history,currentScale=scale;
     const size=cv.width/devicePixelRatio;if(!size)return;
-    const cx=size/2,cy=size/2,r=Math.max(1,(size-48)/2),now=clock;
+    const cx=size/2,cy=cx,r=Math.max(1,cx-21),now=clock;
     const dark=document.body.classList.contains('dark');
-    const ink=dark?'#becbd5':'#3d4a55',grid=dark?'#2a3845':'#d4dce1',accent=dark?'#d7ff45':'#287121',warning=dark?'#ffbc67':'#995100';
-    ctx.clearRect(0,0,size,size);ctx.shadowBlur=0;ctx.lineCap='butt';ctx.lineJoin='round';ctx.setLineDash([]);
-    // Cartesian calibration: each component has the same fixed scale.
-    ctx.strokeStyle=grid;ctx.lineWidth=1;
-    ctx.strokeRect(cx-r,cy-r,r*2,r*2);
-    ctx.beginPath();
-    for(const f of [-.5,.5]){ctx.moveTo(cx+f*r,cy-r);ctx.lineTo(cx+f*r,cy+r);ctx.moveTo(cx-r,cy+f*r);ctx.lineTo(cx+r,cy+f*r)}ctx.stroke();
-    ctx.strokeStyle=ink;ctx.globalAlpha=.45;
-    ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();ctx.globalAlpha=1;
-    // Occupant-load view: a right turn loads left; braking loads forward (up).
-    ctx.fillStyle=ink;ctx.font='500 10px "JetBrains Mono",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('BRAKE',cx,cy-r-12);ctx.fillText('ACCEL',cx,cy+r+13);
-    ctx.fillText('L',cx-r-13,cy);ctx.fillText('R',cx+r+13,cy);
+    const ink=dark?'#c4d6eb':'#314867',grid=dark?'#344b68':'#a4bcdb',signal=dark?'#82c1ff':'#144ec0';
+    const accent=dark?'#d7ff45':'#287121',warning=dark?'#ffbc67':'#995100';
+    ctx.clearRect(0,0,size,size);ctx.lineCap='round';ctx.lineJoin='round';
     const recent=trail.filter(p=>now-p.t>=0&&now-p.t<TRAIL_DURATION_MS),points=downsampleTrail(recent,TRAIL_MAX_POINTS);
-    if(!points.length){ctx.fillStyle=ink;ctx.globalAlpha=.65;ctx.textAlign='center';ctx.font='500 11px "JetBrains Mono",monospace';ctx.fillText('NO DATA',cx,cy);ctx.globalAlpha=1;return}
-    if(size>=180){ctx.globalAlpha=.6;ctx.textAlign='left';ctx.fillText('0',cx+5,cy+9);ctx.globalAlpha=1}
-    // History is context, never an inferred grip envelope or capacity percentage.
-    ctx.save();ctx.beginPath();ctx.rect(cx-r,cy-r,2*r,2*r);ctx.clip();
-    ctx.lineWidth=1.25;ctx.strokeStyle=ink;
-    for(let i=1;i<points.length;i++){
-        const a=forceLoadPoint(points[i-1].x,points[i-1].y,currentScale),b=forceLoadPoint(points[i].x,points[i].y,currentScale);
-        ctx.globalAlpha=.08+.34*(1-(now-points[i].t)/TRAIL_DURATION_MS);
-        ctx.beginPath();ctx.moveTo(cx+a.x*r,cy-a.y*r);ctx.lineTo(cx+b.x*r,cy-b.y*r);ctx.stroke();
+    if(points.length&&trace){
+        drawLoadHistory(points,size,now,ink,grid,signal,accent,warning);return;
     }
-    ctx.restore();ctx.globalAlpha=1;
-    const last=recent.at(-1),point=forceLoadPoint(last.x,last.y,currentScale),x=cx+point.x*r,y=cy-point.y*r;
-    const color=point.clipped?warning:accent;
-    ctx.fillStyle=color;ctx.globalAlpha=.07;ctx.fillRect(Math.min(cx,x),Math.min(cy,y),Math.abs(x-cx),Math.abs(y-cy));ctx.globalAlpha=1;
-    ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.stroke();
-    ctx.strokeStyle=color;ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.setLineDash([2,3]);
-    ctx.beginPath();ctx.moveTo(x,cy);ctx.lineTo(x,y);ctx.lineTo(cx,y);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
-    // Constant target size keeps magnitude in the coordinates and numbers.
-    ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.strokeRect(x-5,y-5,10,10);
-    ctx.fillStyle=color;ctx.fillRect(x-2,y-2,4,4);
+    const circle=(x,y,radius)=>{ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2)};
+    // Rings indicate equal resultant magnitudes. The corners remain usable up to ±scale on each axis.
+    ctx.lineWidth=1;ctx.strokeStyle=grid;
+    for(const f of [.25,.5,.75,1]){circle(cx,cy,r*f);ctx.stroke()}
+    ctx.beginPath();
+    for(let i=0;i<60;i++){
+        const a=i*Math.PI/30,x=Math.cos(a),y=Math.sin(a),inner=r-(i%5===0?6:2);
+        ctx.moveTo(cx+inner*x,cy+inner*y);ctx.lineTo(cx+r*x,cy+r*y);
+    }
+    ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
+    ctx.fillStyle=ink;ctx.font='600 11px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('Brake',cx,cy-r-11);ctx.fillText('Accel',cx,cy+r+11);
+    ctx.fillText('L',cx-r-11,cy);ctx.fillText('R',cx+r+11,cy);
+    if(!points.length){ctx.fillText('No data',cx,cy);return}
+    if(size>=175)ctx.fillText(String(currentScale/2),cx+r*.44,cy-r*.44);
+    // Time gaps break the ribbon. Its width and opacity encode recency only.
+    let previous;
+    for(const sample of points){
+        const point=forceLoadPoint(sample.x,sample.y,currentScale);
+        const x=cx+point.x*r,y=cy-point.y*r,age=(now-sample.t)/TRAIL_DURATION_MS;
+        if(previous&&sample.t-previous.t<=200){
+            ctx.strokeStyle=point.clipped?warning:signal;ctx.globalAlpha=1-age*.88;ctx.lineWidth=1+4*(1-age);
+            ctx.beginPath();ctx.moveTo(previous.x,previous.y);ctx.lineTo(x,y);ctx.stroke();
+        }
+        previous={x,y,t:sample.t,clipped:point.clipped};
+    }
+    ctx.globalAlpha=1;
+    const {x,y,clipped}=previous,color=clipped?warning:accent;
+    // Show how the two signed readings combine without obscuring the trail.
+    ctx.strokeStyle=ink;ctx.globalAlpha=.45;ctx.lineWidth=1;ctx.setLineDash([2,4]);
+    ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(x,y);ctx.lineTo(x,cy);ctx.stroke();
+    ctx.setLineDash([]);ctx.globalAlpha=1;
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(x,y);ctx.stroke();
+    ctx.fillStyle=color;circle(cx,cy,2.5);ctx.fill();
+    circle(x,y,6);ctx.fill();ctx.strokeStyle=dark?'#080b10':'#fff';ctx.stroke();
 }
-
 // Receiver-time rolling intervals. Derived results are reproducible from GPS CSV.
 class RollingRuns{
     constructor(interval={label:'45-70 mph',lo:45*.44704,hi:70*.44704}){this.interval=interval;this.reset()}
@@ -3257,7 +3744,7 @@ class RollingRuns{
         this.previous=r;
         if(!p){this.belowSince=r.sp<lo-.44704?r.gpsUtcUs:null;this.leadSynthetic=this.belowSince!==null&&r.gpsSynthetic?1:0;this.status='Waiting for speed';return}
         const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
-        if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
+        if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
         if(Math.abs(r.sp-p.sp)/dt>15){this.abort('Implausible speed change');this.belowSince=null;return}
         if(r.sp<lo-.44704){
             if(this.attempt)this.abort('Below start speed');
@@ -3294,7 +3781,7 @@ class StandingRuns extends RollingRuns{
         if(p&&r.gpsBootId===p.gpsBootId&&r.gpsSeq===p.gpsSeq)return;
         this.previous=r;
         const dt=p?(r.gpsUtcUs-p.gpsUtcUs)/1e6:0;
-        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3)){this.abort('GPS gap or clock boundary');return}
+        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<.02||dt>.3)){this.abort('GPS gap or clock boundary');return}
         if(p&&Math.abs(r.sp-p.sp)/dt>15){this.abort('Implausible speed change');return}
         if(r.sp<=.3){
             if(this.attempt)this.abort('Returned to rest');
@@ -3469,7 +3956,7 @@ function renderRecordingReplay(){
     const frame=replayModel.frame(replayPosition),prefix='replay-';
     $('replay-time').textContent=driveDuration(frame.time);$('replay-end').textContent=driveDuration(replayModel.duration);$('replay-seek').value=String(frame.time);$('replay-seek').setAttribute('aria-valuetext',driveDuration(frame.time)+' of '+driveDuration(replayModel.duration));
     const speed=frame.speed===null?'—':String(speedForDisplay(frame.speed));
-    $('replay-speed').innerHTML=frame.speed===null?'—':(speed.length<3?'<span class="bbSpeedPadding">'+'0'.repeat(3-speed.length)+'</span>':'')+speed;
+    $('replay-speed').textContent=speed;
     $('replay-speed-unit').textContent=speedUnit;renderForceReadouts(prefix,frame.valid?frame.sample.x:null,frame.valid?frame.sample.y:null);
     $('replay-health').textContent=recordingError?'Unsaved data · keep this tab open':frame.status;
     drawForceMap($('replay-canvas'),frame.trail,Number($('replay-scale').value),frame.time);
@@ -3584,20 +4071,29 @@ function selectClusterInstrument(name){
     if(name!=='runs'&&typeof closeRunChooser==='function')closeRunChooser(false);
     $('instrument-reveal').textContent=({speed:'Speed',forces:'G-meter',peaks:'Peaks',runs:'Runs'})[name];
     const fromPicker=!!document.activeElement?.closest?.('#instrument-options');
-    closeInstrumentPicker(fromPicker);
+    closeInstrumentPicker(fromPicker&&document.body.classList.contains('cluster-view'));
     for(const mode of ['speed','forces','peaks','runs']){$('cluster-'+mode).setAttribute('aria-pressed',String(mode===name));document.body.classList.toggle('cluster-'+mode,mode===name)}
-    requestAnimationFrame(()=>{resize();drawG()});
+    requestAnimationFrame(()=>{
+        resize();drawG();
+        if(!document.body.classList.contains('cluster-view')&&name!=='speed'&&!document.querySelector?.('.bbNoticeStack > :not([hidden])')){
+            $('g-card').scrollIntoView?.({block:'nearest'});
+        }
+    });
 }
 for(const mode of ['speed','forces','peaks','runs'])$('cluster-'+mode).onclick=()=>selectClusterInstrument(mode);
 $('instrument-reveal').onclick=()=>{const open=document.body.classList.toggle('instrument-picker');$('instrument-reveal').setAttribute('aria-expanded',String(open))};
 let clusterSwipe=null;
 $('g-card').addEventListener('touchstart',event=>{
-    if(!document.body.classList.contains('cluster-view')||event.touches.length!==1||event.target.closest('button'))return;
+    clusterSwipe=null;
+    const layout=document.body.classList;
+    if(layout.contains('analysis-view')||(layout.contains('drive-view')&&!layout.contains('cluster-view')))return;
+    if(event.touches.length!==1||event.target.closest('button,input,select,[role=button]'))return;
     const t=event.touches[0];clusterSwipe={x:t.clientX,y:t.clientY,at:performance.now()};
 },{passive:true});
 $('g-card').addEventListener('touchcancel',()=>{clusterSwipe=null},{passive:true});
 $('g-card').addEventListener('touchend',event=>{
     const start=clusterSwipe;clusterSwipe=null;if(!start||!event.changedTouches.length)return;
+    if(document.body.classList.contains('drive-view')&&!document.body.classList.contains('cluster-view'))return;
     const t=event.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
     if(Math.abs(dx)<60||Math.abs(dx)<1.5*Math.abs(dy)||performance.now()-start.at>800)return;
     const modes=['speed','forces','peaks','runs'];selectClusterInstrument(modes[(modes.indexOf(clusterInstrument)+(dx<0?1:3))%4]);
@@ -3617,9 +4113,14 @@ let speedUnit='km/h';try{if(localStorage.getItem('blackbox-speed-unit')==='mph')
 let liveSpeed=null,liveSpeedAt=null,speedStatus='Waiting for GPS';
 function speedForDisplay(kmh,unit=speedUnit){return Math.round(kmh/(unit==='mph'?1.609344:1))}
 function renderSpeedValue(value){
-    const digits=value===null?'—':String(value),padding=value===null?'':'0'.repeat(Math.max(0,3-digits.length));
-    const html=(padding?'<span class="bbSpeedPadding" aria-hidden="true">'+padding+'</span>':'')+digits;
-    for(const id of ['speed','cluster-speed-value'])if($(id).innerHTML!==html)$(id).innerHTML=html;
+    const scale=$('speed-scale');
+    if(scale?.style?.setProperty&&scale.dataset?.limit){
+        const fraction=value===null?0:Math.min(1,Math.max(0,value/Number(scale.dataset.limit)));
+        scale.style.setProperty('--reading',fraction*100+'%');
+        scale.hidden=value===null;
+    }
+    const digits=value===null?'—':String(value);
+    for(const id of ['speed','cluster-speed-value'])if($(id).textContent!==digits)$(id).textContent=digits;
 }
 function renderLiveSpeed(){
     if(liveSpeed!==null&&performance.now()-liveSpeedAt>300){
@@ -3649,6 +4150,12 @@ function updateLiveSpeed(speed,status=''){
     renderLiveSpeed();
 }
 function renderSpeedUnits(){
+    const scale=$('speed-scale'),limit=speedUnit==='mph'?160:240;
+    if(scale?.querySelectorAll){
+        scale.dataset.limit=String(limit);
+        scale.querySelectorAll('span').forEach((tick,i)=>tick.textContent=i*limit/4);
+    }
+
     if(typeof renderDrive==='function')renderDrive();
     $('speed-unit').textContent=$('speed-maximum-unit').textContent=$('cluster-speed-unit').textContent=speedUnit;
     $('menu-units').textContent='Speed units: '+speedUnit;
@@ -3672,6 +4179,14 @@ function fmtTime(ms){const s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor
 
 function fmtLapTime(ms){if(ms===0)return'0:00.000';const mins=Math.floor(ms/60000),secs=Math.floor((ms%60000)/1000),millis=ms%1000;return mins+':'+String(secs).padStart(2,'0')+'.'+String(millis).padStart(3,'0')}
 
+function renderLapClock(ms){
+    const whole=Math.floor(ms/1000),minutes=Math.floor(whole/60);
+    const clock=minutes?minutes+':'+String(whole%60).padStart(2,'0'):String(whole);
+    const width=minutes>=10?'long':minutes?'minutes':'seconds';
+    const field=$('lap-time');
+    if(field.dataset&&field.dataset.width!==width)field.dataset.width=width;
+    field.innerHTML=clock+'<small>.'+String(ms%1000).padStart(3,'0')+'</small>';
+}
 function updateLapProgress(active){
     const value=active&&lapTracker?.reliable&&lapTracker.match?.valid?lapTracker.match.progress:null;
     $('lap-progress').hidden=value===null;
@@ -3701,7 +4216,10 @@ function clearUnconfirmedTiming(label){
 }
 function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
     updateLapProgress(false);
-    $('reference-label').textContent=referenceLap?.spatial?'Reference '+fmtLapTime(referenceLap.lapTimeMs):referenceLap?'Older reference · complete a clean lap/run to upgrade':'';
+    const label=referenceLap?.spatial?'Reference ':referenceLap?'Older reference · complete a clean lap/run to upgrade':'';
+    const referenceTime=referenceLap?.spatial?fmtLapTime(referenceLap.lapTimeMs):'';
+    if($('reference-label').textContent!==label)$('reference-label').textContent=label;
+    if($('reference-time').textContent!==referenceTime)$('reference-time').textContent=referenceTime;
     const sec=$('lap-section');
     // Don't deactivate if we have an active track - firmware zeros just means "armed"
     // Only deactivate via explicit deactivateTrack() call
@@ -3724,7 +4242,7 @@ function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
     const newBest=timing?countIncreased&&completedMs===timing.best_lap_ms:
         (lapFlags&LAP_FLAG_NEW_BEST)&&!(prevLapFlags&LAP_FLAG_NEW_BEST);
     // Update current lap time
-    $('lap-time').textContent=fmtLapTime(lapTimeMs);
+    renderLapClock(lapTimeMs);
     const isP2P=activeTrack&&activeTrack.type==='point_to_point';
     const unit=isP2P?'Run':'Lap';
     $('lap-count').textContent=unit+' '+Math.max(1,lapCnt+(lapTimeMs>0?1:0));
@@ -3808,14 +4326,20 @@ function renderForceReadouts(prefix,lat,lon){
     $(prefix+'force-combined').textContent=combined;$(prefix+'force-combined').className='bbNum'+(combined.length>4?' bbForceWide':'');
     $(prefix+'lat-force-label').textContent=!valid||Math.abs(lat)<.005?'LATERAL':lat>0?'LEFT LOAD':'RIGHT LOAD';
     $(prefix+'lon-force-label').textContent=!valid||Math.abs(lon)<.005?'LONGITUDINAL':lon>0?'ACCEL':'BRAKE';
-    for(const [id,value] of [['lat-g',lat],['lon-g',lon]])$(prefix+id).innerHTML=valid?'<span class="bbVal">'+Math.abs(value).toFixed(2)+'</span><span class="bbGUnit">g</span>':'—';
+    for(const [id,value] of [['lat-g',lat],['lon-g',lon]]){
+        if(!valid){$(prefix+id).innerHTML='—';continue}
+        const signed=id==='lat-g'?-value:value;
+        const width=Math.min(1,Math.abs(signed))*50;
+        const rail=prefix?'':'<i aria-hidden="true" class="bbLoadRail" style="--start:'+(signed<0?50-width:50)+'%;--fill:'+width+'%"></i>';
+        $(prefix+id).innerHTML='<span class="bbVal">'+Math.abs(value).toFixed(2)+'</span><span class="bbGUnit">g</span>'+rail;
+    }
 }
 
 function resetState(){
     maxL=maxR=maxA=maxB=peak=0;maximumFreshSpeed=null;
     $('max-l').textContent=$('max-r').textContent=$('max-a').textContent=$('max-b').textContent='—';
     $('speed').classList.remove('peak');
-    trail=[];currentScale=1;
+    trail=[];currentScale=0.5;
     $('force-combined').textContent=$('lat-g').textContent=$('lon-g').textContent='—';$('force-combined').className='bbNum';$('force-status').textContent='Waiting for force data';$('lat-force-label').textContent='LATERAL';$('lon-force-label').textContent='LONGITUDINAL';
     $('range-val').textContent='±'+currentScale.toFixed(1)+' g';
     emaGx=emaGy=0;lastT=null;displaySessionStart=performance.now();effortPeaks.reset();
@@ -4050,6 +4574,7 @@ async function updateDiag(){
         $('wifi-mode').textContent=d.wifi.mode;
         $('wifi-ssid').textContent=d.wifi.ssid;
         $('telem-hz').textContent=d.config.telemetry_hz+' Hz';
+        captureRates={expected:d.sensor_rates.gps_expected};
         $('gps-model').textContent=d.config.gps_model;
         const imuEl=$('imu-rate');
         imuEl.textContent=d.sensor_rates.imu_hz.toFixed(0)+'/'+d.sensor_rates.imu_expected.toFixed(0)+' Hz';
@@ -4123,6 +4648,8 @@ $('menu-btn').onclick=()=>$('menu-overlay').classList.add('open');
 $('menu-overlay').onclick=e=>{if(e.target===$('menu-overlay'))$('menu-overlay').classList.remove('open')};
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('menu-overlay').classList.contains('open')){event.preventDefault();$('menu-overlay').classList.remove('open');$('menu-btn').focus()}});
 
+$('capture-fusion').onchange=event=>{recordFusionDiagnostics=event.target.checked};
+$('capture-crossings').onchange=event=>{recordCrossingDiagnostics=event.target.checked};
 $('menu-rec').onclick=$('diag-rec').onclick=async()=>{
     $('menu-overlay').classList.remove('open');
     if(rec)await stopRecording();else await startRecording();
@@ -4975,53 +5502,6 @@ for(const id of ['lap-time','best-lap','last-lap','lap-delta','delta-text']){
     const element=$(id);sizeTimingDigits(element);timingDigitObserver.observe(element,{childList:true,characterData:true,subtree:true});
 }
 
-// Time presentation only: exports and stored numeric values stay unchanged.
-function timeTextParts(text){
-    const ranges=[];
-    // Match durations/timing values, not dates, counts or decimal sensor values.
-    for(const match of text.matchAll(/(?<![\d.:])(?:[+−\-±]?\d+(?::\d+)+(?:\.\d+)?|[+−\-±]?\d+(?:\.\d+)?\s?(?:ms|s|m|h)\b)/g)){
-        // Signed deltas use the same emphasis for the sign, zero and decimal point.
-        if(/^[+−\-±]/.test(match[0]))continue;
-        const integer=match[0].split('.')[0];
-        for(const zero of integer.matchAll(/(^|:)0+/g)){
-            const start=match.index+zero.index+zero[1].length;
-            ranges.push([start,start+zero[0].length-zero[1].length,false]);
-        }
-        for(const separator of match[0].matchAll(/[:.]/g)){const at=match.index+separator.index;ranges.push([at,at+1,true])}
-    }
-    ranges.sort((a,b)=>a[0]-b[0]);
-    const parts=[];let at=0;
-    for(const [start,end,separator] of ranges){if(start>at)parts.push({text:text.slice(at,start),dim:false});parts.push({text:text.slice(start,end),dim:!separator,separator});at=end}
-    if(at<text.length)parts.push({text:text.slice(at),dim:false});return parts;
-}
-function decorateTimeElement(element){
-    const walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT),nodes=[];
-    while(walker.nextNode())if(!walker.currentNode.parentElement.closest('.bbTimePadding,.bbTimeSeparator'))nodes.push(walker.currentNode);
-    for(const node of nodes){
-        if(node.previousSibling?.nodeType===1&&node.previousSibling.classList.contains('bbTimeSeparator')&&node.previousSibling.textContent==='.')continue;
-        const parts=timeTextParts(node.data);if(!parts.some(p=>p.dim||p.separator))continue;
-        const fragment=document.createDocumentFragment();
-        for(const part of parts){
-            if(part.dim||part.separator){const span=document.createElement('span');span.className=part.dim?'bbTimePadding':'bbTimeSeparator';span.textContent=part.text;fragment.append(span)}
-            else fragment.append(document.createTextNode(part.text));
-        }
-        node.replaceWith(fragment);
-    }
-}
-const timeSelector='.bbTime,.bbLapTime,.bbLapHistValue,.bbHistoryLap,.bbHistoryDate,.bbHistorySessionStats,.bbSessionDate,.bbSessionHealth,#delta-text,#lap-result,#reference-label,#active-track-meta,#drive-duration,#run-last,#run-best,#rec-duration,#rec-elapsed,#rec-lastsave,#recording-notice,#session-time,#uptime';
-for(const element of document.querySelectorAll(timeSelector))decorateTimeElement(element);
-const timePresentationObserver=new MutationObserver(records=>{
-    const elements=new Set();
-    for(const record of records){
-        const parent=record.target.nodeType===3?record.target.parentElement:record.target;
-        const element=parent?.closest?.(timeSelector);if(element)elements.add(element);
-        for(const node of record.addedNodes){if(node.nodeType!==1)continue;if(node.matches(timeSelector))elements.add(node);for(const child of node.querySelectorAll(timeSelector))elements.add(child)}
-    }
-    for(const element of elements)if(element.isConnected)decorateTimeElement(element);
-});
-timePresentationObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
-// End time presentation.
-
 $('start-hold-cancel').onclick=cancelStartHold;
 $('track-start-hold').addEventListener('cancel',event=>{event.preventDefault();cancelStartHold()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelStartHold()});
@@ -5042,7 +5522,16 @@ setInterval(()=>{
 },1000);
 
 setInterval(updateDiag,1000);
-setInterval(()=>{if(rec)collectGpsLog()},1000);
+// Offset GPS reads from the 1 Hz status poll. Target 6–7 diagnostic fixes
+// per request at 25 Hz. Skip late ticks instead of sending catch-up bursts.
+function pollRecordingGps(){
+    if(!rec||gpsRequest)return;
+    const owner=recordingContext,now=performance.now();
+    const light=!owner?.diagnostics||captureRates?.expected<=5;
+    if(now-owner?.gpsStartedAt<(light?450:200)||now-owner?.gpsFinishedAt<75)return;
+    void collectGpsLog();
+}
+setTimeout(()=>{pollRecordingGps();setInterval(pollRecordingGps,250)},125);
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){checkpointDrive();if(recordingContext)saveChunk().catch(console.error)}});
 window.addEventListener('pagehide',()=>{checkpointDrive();if(recordingContext||chunkBuffer.length)saveChunk().catch(console.error)});

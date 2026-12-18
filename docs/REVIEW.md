@@ -1,5 +1,11 @@
 # Engineering review and validation
 
+## Split reader port
+
+The M9N acquisition port preserves verified GPS setup, event checks on both sides of each UART read, receiver epoch recovery, covariance propagation, direct 6M operation, crossing decisions and paginated GPS history. Reader priorities 8 and 7 precede the estimator at 6 and HTTP at 5. Both readers and the scheduled estimator block for two ticks after a bounded pass. A transport fault or queue discard interrupts parser and timing evidence. Startup calibration runs before task ownership transfers. Runtime bias collection in split mode consumes the same stream as the estimator.
+
+Check queue depth, discarded data, poll gaps, heap, receiver counters, UI response and recording recovery together on hardware. No claim of improved velocity accuracy follows from the host checks. The main-based build has its own EKF and recording schema. The beta.10.1 shadow experiments are separate.
+
 ## Drive continuity follow-up
 
 Source inspection identified a separate integration defect after the covariance

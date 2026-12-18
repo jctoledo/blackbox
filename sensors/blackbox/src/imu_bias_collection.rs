@@ -37,7 +37,7 @@ impl BiasCollection {
         angle_us: u64,
         gyro_us: u64,
     ) -> Option<bool> {
-        if self.expired(now_us) {
+        if now_us < self.started_us || self.expired(now_us) {
             return None;
         }
         // Fresh gyro/attitude on recovery must not revive pre-outage samples.

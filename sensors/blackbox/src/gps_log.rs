@@ -3,8 +3,48 @@ use std::collections::VecDeque;
 use ublox_gps::{GpsFix, RmcTiming};
 pub const GPS_LOG_CAPACITY: usize = 64;
 pub const GPS_HISTORY_CAPACITY: usize = 512;
+// Keep detailed diagnostics separate from the 512-entry recovery history.
+// One normal page fits within the detail window. Older fixes remain usable.
+#[derive(Clone, Copy, Debug, Default, serde::Serialize)]
+pub struct EkfSample {
+    pub rx_split: u8,
+    pub rx_depth: u8,
+    pub rx_delay_us: u32,
+    pub imu_max_poll_gap_us: u32,
+    pub imu_max_poll_end_us: u64,
+    pub imu_accel_packets: u32,
+    pub imu_integrated_s: f32,
+    pub ekf_pred_east_mps: f32,
+    pub ekf_pred_north_mps: f32,
+    pub ekf_post_east_mps: f32,
+    pub ekf_post_north_mps: f32,
+    pub ekf_update_us: u64,
+}
+
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct LapEvent {
+    pub from_seq: u64,
+    pub fraction: f64,
+    pub speed_mps: f32,
+    pub timestamp_ms: u32,
+    pub line: u8,
+    pub outcome: u8,
+    pub flags: u8,
+    pub revision: u32,
+}
+
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct Detail {
+    pub seq: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ekf: Option<EkfSample>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crossing: Option<LapEvent>,
+}
+
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 pub struct GpsEvent {
+    pub rx_dropped: u32,
     pub seq: u64,
     pub host_us: u64,
     pub utc_us: Option<u64>,
@@ -28,23 +68,94 @@ pub struct GpsLogSnapshot {
     pub latest_seq: u64,
     pub events: Vec<GpsEvent>,
     pub has_more: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub details: Vec<Detail>,
 }
+impl GpsLogSnapshot {
+    /// Serialize after releasing the GPS lock, without allocating another
+    /// contiguous 64-event history plus optional details on the device.
+    pub fn write_chunks<E>(&self, mut write: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
+        let mut bytes=format!(
+            "{{\"version\":{},\"simulated\":{},\"boot_id\":{},\"capacity\":{},\"latest_seq\":{},\"has_more\":{},\"events\":[",
+            self.version,self.simulated,self.boot_id,self.capacity,self.latest_seq,self.has_more
+        ).into_bytes();
+        fn rows<E>(
+            bytes: &mut Vec<u8>,
+            values: &[impl serde::Serialize],
+            write: &mut impl FnMut(&[u8]) -> Result<(), E>,
+        ) -> Result<(), E> {
+            for (n, row) in values.iter().enumerate() {
+                if n > 0 {
+                    bytes.push(b',');
+                }
+                bytes.extend_from_slice(&serde_json::to_vec(row).expect("numeric GPS record"));
+                if bytes.len() >= 2048 {
+                    write(bytes)?;
+                    bytes.clear();
+                }
+            }
+            Ok(())
+        }
+        rows(&mut bytes, &self.events, &mut write)?;
+        if !self.details.is_empty() {
+            bytes.extend_from_slice(b"],\"details\":[");
+            rows(&mut bytes, &self.details, &mut write)?;
+        }
+        bytes.extend_from_slice(b"]}");
+        write(&bytes)
+    }
+}
+
 pub struct GpsLog {
     boot_id: u32,
     sequence: u64,
     events: VecDeque<GpsEvent>,
+    details: VecDeque<Detail>,
+    published: u64,
+    dropped: u32,
 }
 impl GpsLog {
     pub fn new(boot_id: u32) -> Self {
         Self {
             boot_id,
             sequence: 0,
+            details: VecDeque::with_capacity(GPS_LOG_CAPACITY),
+            published: 0,
+            dropped: 0,
             events: VecDeque::with_capacity(GPS_HISTORY_CAPACITY),
         }
     }
+    pub fn note_loss(&mut self, count: u32) {
+        self.dropped = self.dropped.saturating_add(count);
+        // A direct drain can discover an overrun after staging fixes. Keep
+        // timing evidence only, as with any other rejected GPS fix.
+        for row in self
+            .events
+            .iter_mut()
+            .rev()
+            .take_while(|r| r.seq > self.published)
+        {
+            row.accepted = false;
+            row.lat = None;
+            row.lon = None;
+            row.speed_mps = None;
+            row.course_rad = None;
+            row.altitude_msl_m = None;
+        }
+    }
+
+    #[cfg(test)]
     pub fn push(&mut self, timing: RmcTiming, fix: &GpsFix, host_us: u64) {
+        self.stage(timing, fix, host_us);
+        self.finish(None);
+    }
+
+    // Publish only after crossing and correction decisions, even if HTTP
+    // preempts main in the middle of a direct UART drain.
+    pub fn stage(&mut self, timing: RmcTiming, fix: &GpsFix, host_us: u64) -> u64 {
         self.sequence += 1;
         let event = GpsEvent {
+            rx_dropped: self.dropped,
             seq: self.sequence,
             host_us,
             utc_us: timing.utc_us,
@@ -63,39 +174,164 @@ impl GpsLog {
             self.events.pop_front();
         }
         self.events.push_back(event);
+        if self.details.len() == GPS_LOG_CAPACITY {
+            self.details.pop_front();
+        }
+        self.details.push_back(Detail {
+            seq: self.sequence,
+            ekf: None,
+            crossing: None,
+        });
+        self.sequence
+    }
+
+    pub fn crossing(&mut self, seq: u64, event: LapEvent) {
+        if let Some(row) = self
+            .details
+            .iter_mut()
+            .rev()
+            .find(|r| r.seq == seq && seq > self.published)
+        {
+            row.crossing = Some(event);
+        }
+    }
+    pub fn finish(&mut self, ekf: Option<EkfSample>) {
+        if self.sequence > self.published {
+            if let Some(row) = self.details.back_mut() {
+                row.ekf = ekf;
+            }
+            self.published = self.sequence;
+        }
     }
     pub fn latest(&self) -> (u32, Option<GpsEvent>) {
         (self.boot_id, self.events.back().copied())
     }
+    #[cfg(test)]
     pub fn snapshot_since(&self, cursor: Option<(u32, u64)>) -> GpsLogSnapshot {
+        self.snapshot(cursor, false, false)
+    }
+    pub fn snapshot(
+        &self,
+        cursor: Option<(u32, u64)>,
+        ekf: bool,
+        crossings: bool,
+    ) -> GpsLogSnapshot {
         let after = cursor
-            .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.sequence)
+            .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.published)
             .map_or(
-                self.sequence.saturating_sub(GPS_LOG_CAPACITY as u64),
+                self.published.saturating_sub(GPS_LOG_CAPACITY as u64),
                 |(_, seq)| seq,
             );
         let events: Vec<_> = self
             .events
             .iter()
-            .filter(|e| e.seq > after)
+            .filter(|e| e.seq > after && e.seq <= self.published)
             .take(GPS_LOG_CAPACITY)
             .copied()
             .collect();
-        let latest_seq = events.last().map_or(self.sequence, |e| e.seq);
+        let latest_seq = events.last().map_or(self.published, |e| e.seq);
+        let details = if ekf || crossings {
+            self.details
+                .iter()
+                .filter(|r| r.seq > after && r.seq <= latest_seq)
+                .filter_map(|r| {
+                    let row = Detail {
+                        seq: r.seq,
+                        ekf: if ekf { r.ekf } else { None },
+                        crossing: if crossings { r.crossing } else { None },
+                    };
+                    (row.ekf.is_some() || row.crossing.is_some()).then_some(row)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         GpsLogSnapshot {
+            details,
             version: 1,
             simulated: false,
             boot_id: self.boot_id,
             capacity: GPS_LOG_CAPACITY,
             latest_seq,
             events,
-            has_more: latest_seq < self.sequence,
+            has_more: latest_seq < self.published,
         }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn late_direct_loss_invalidates_unpublished_fixes_and_marks_recovery() {
+        let mut log = GpsLog::new(4);
+        let fix = GpsFix {
+            altitude_valid: true,
+            valid: true,
+            ..Default::default()
+        };
+        log.push(Default::default(), &fix, 1000);
+        log.stage(Default::default(), &fix, 2000);
+        log.note_loss(1);
+        log.finish(None);
+        log.push(Default::default(), &fix, 3000);
+        let rows = log.snapshot_since(None).events;
+        assert!(rows[0].accepted && !rows[1].accepted && rows[2].accepted);
+        assert!(rows[0].altitude_msl_m.is_some() && rows[2].altitude_msl_m.is_some());
+        assert_eq!(rows[1].host_us, 2000);
+        assert!(rows[1].lat.is_none() && rows[1].lon.is_none());
+        assert!(rows[1].speed_mps.is_none() && rows[1].course_rad.is_none());
+        assert!(rows[1].altitude_msl_m.is_none());
+        assert_eq!(rows[1].rx_dropped, 0);
+        assert_eq!(rows[2].rx_dropped, 1);
+    }
+
+    #[test]
+    fn detail_flags_are_independent_and_pending_updates_stay_private() {
+        let mut log = GpsLog::new(9);
+        log.push(Default::default(), &GpsFix::default(), 5);
+        log.note_loss(128);
+        let seq = log.stage(Default::default(), &GpsFix::default(), 10);
+        assert_eq!(log.snapshot(None, true, true).latest_seq, 1);
+        log.crossing(
+            seq,
+            LapEvent {
+                from_seq: 1,
+                fraction: 0.5,
+                speed_mps: 5.,
+                timestamp_ms: 7,
+                line: 1,
+                outcome: 0,
+                flags: 1,
+                revision: 2,
+            },
+        );
+        log.finish(Some(EkfSample {
+            rx_split: 1,
+            ..Default::default()
+        }));
+        for (ekf, crossings) in [(true, false), (false, true), (true, true), (false, false)] {
+            let page = log.snapshot(Some((9, 1)), ekf, crossings);
+            let mut wire = Vec::new();
+            page.write_chunks(|data| {
+                wire.extend_from_slice(data);
+                Ok::<_, ()>(())
+            })
+            .unwrap();
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&wire).unwrap(),
+                serde_json::to_value(&page).unwrap()
+            );
+            assert_eq!(page.events.len(), 1);
+            assert_eq!(page.events[0].rx_dropped, 128);
+            assert_eq!(page.details.len(), usize::from(ekf || crossings));
+            if let Some(detail) = page.details.first() {
+                assert_eq!(detail.seq, seq);
+                assert_eq!(detail.ekf.is_some(), ekf);
+                assert_eq!(detail.crossing.is_some(), crossings);
+            }
+        }
+    }
+
     #[test]
     fn pagination_recovers_a_phone_stall_without_unbounded_responses() {
         let mut log = GpsLog::new(7);

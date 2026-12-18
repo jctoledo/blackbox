@@ -98,12 +98,12 @@ img { display: block; max-width: 100%; height: auto; }
 .site-motion-paused .hero-video { visibility: hidden; }
 .intro-inner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: var(--gap);
     align-items: center;
-    padding-block: clamp(70px, 9.5vw, 136px) clamp(36px, 6vw, 88px);
+    padding-block: clamp(40px, 5vw, 72px) clamp(24px, 3vw, 44px);
 }
-.hero h1 { font-size: clamp(60px, 7vw, 106px); text-wrap: initial; }
+.hero h1 { font-size: clamp(52px, 6.5vw, 94px); line-height: .99; text-wrap: initial; }
 .hero h1 span { color: var(--signal); }
 .hero-sub { max-width: 32ch; margin-block: 24px; font-size: clamp(16px, 1.6vw, 21px); color: var(--text); }
 .hero-ctas { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -140,6 +140,19 @@ img { display: block; max-width: 100%; height: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-video, .motion-preferences { display: none; } }
 
+.hero-dashboard {
+    width: min(100%, 252px);
+    justify-self: center;
+}
+.hero-dashboard .screen-link {
+    padding: 5px;
+    border-color: #657467;
+    border-radius: 16px;
+    box-shadow: 0 18px 48px #070d0aac;
+}
+.hero-dashboard .screen-link img { border-radius: 11px; }
+.hero-dashboard figcaption { margin-top: 10px; color: var(--text); font-size: 13px; text-align: center; }
+
 .cluster-stage {
     align-self: center;
     min-width: 0;
@@ -163,13 +176,17 @@ img { display: block; max-width: 100%; height: auto; }
 .section { border-top: 1px solid var(--line); padding-block: clamp(56px, 8vw, 104px); }
 .section-head { max-width: 45rem; margin-bottom: var(--gap); }
 .section-head p, .ownership p { max-width: 57ch; margin-top: 16px; }
-.cockpit-heading, .portrait-showcase, .ownership, .flasher-grid {
+.cockpit-heading, .ownership, .flasher-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--gap);
 }
 .cockpit-heading { align-items: end; margin-bottom: var(--gap); }
-.cockpit-heading p { max-width: 58ch; }
+.cockpit-heading p { max-width: 52ch; }
+.cockpit-heading h2 + p { margin-top: 18px; }
+.cockpit .cluster-stage { max-width: 900px; margin-inline: auto; }
+.dashboard-links { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 8px 0 20px; }
+.dashboard-links a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0; }
 .instrument-previews { border-bottom: 1px solid var(--line); }
 .instrument-previews details, .faq details { border-top: 1px solid var(--line); }
 .instrument-previews summary, .faq summary { min-height: 44px; padding: 12px 0; font-weight: 700; }
@@ -177,17 +194,12 @@ img { display: block; max-width: 100%; height: auto; }
 .instrument-previews .screen-link { max-width: 860px; margin-bottom: 16px; }
 .instrument-previews .summary-preview { max-width: 320px; }
 .instrument-previews p a + a, .capture-note a + a { margin-left: 12px; }
-.cockpit-details, .features, .start-grid, .hardware-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
-.cockpit-details { margin: var(--gap) 0 clamp(44px, 7vw, 88px); }
-.cockpit-details article, .feature, .hw-card, .start-grid li { border-top: 1px solid var(--line); padding-top: 16px; }
-.cockpit-details p, .feature p, .hw-card p, .start-grid p { margin-top: 8px; }
-.portrait-showcase { align-items: center; border-top: 1px solid var(--line); padding-top: var(--gap); }
-.portrait-stage { width: min(100%, 280px); justify-self: center; }
-.portrait-stage figcaption, .capture-note { margin-top: 8px; font-size: 13px; color: var(--muted); }
-.portrait-copy h3 { font-size: clamp(28px, 4vw, 48px); }
-.portrait-copy > p:first-of-type { margin-top: 12px; }
-.portrait-copy ul, .ownership ul { padding-left: 20px; color: var(--muted); }
-.portrait-copy li + li, .ownership li + li { margin-top: 8px; }
+.features, .start-grid, .hardware-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.feature, .hw-card, .start-grid li { border-top: 1px solid var(--line); padding-top: 16px; }
+.feature p, .hw-card p, .start-grid p { margin-top: 8px; }
+.capture-note { margin-top: 8px; font-size: 13px; color: var(--muted); }
+.ownership ul { padding-left: 20px; color: var(--muted); }
+.ownership li + li { margin-top: 8px; }
 
 #features, #hardware, #build, #start, #guides {
     color-scheme: light;
@@ -239,7 +251,7 @@ select:disabled { color: var(--muted); background: var(--raised); cursor: not-al
 .footer a, .footer p { font-size: 14px; }
 
 @media (max-width: 760px) {
-    .cockpit-heading, .portrait-showcase, .ownership, .flasher-grid { grid-template-columns: minmax(0, 1fr); }
+    .cockpit-heading, .ownership, .flasher-grid { grid-template-columns: minmax(0, 1fr); }
     .features, .hardware-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 500px) {
@@ -248,7 +260,7 @@ select:disabled { color: var(--muted); background: var(--raised); cursor: not-al
     .nav-links { width: 100%; justify-content: space-between; gap: 4px 8px; }
     .nav-links a { font-size: 13px; }
     .nav-links .nav-cta { padding-inline: 8px; }
-    .features, .cockpit-details, .start-grid { grid-template-columns: minmax(0, 1fr); }
+    .features, .start-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .guide {
@@ -427,7 +439,7 @@ h1, h2 { text-wrap: balance; }
 .lap-preview-finish:hover { border-color: var(--signal); color: var(--signal); }
 
 @media (max-width: 860px) {
-    .intro-inner { grid-template-columns: minmax(0, 1fr); max-width: 700px; padding-block: 48px 30px; gap: 28px; }
+    .intro-inner { grid-template-columns: minmax(0, 1fr); max-width: 640px; padding-block: 40px 24px; gap: 24px; }
     .hero-plate, .hero::before, .hero-video { inset: 0 0 auto; height: min(100%, 540px); }
     .hero-plate { background-position: 72% 36%; }
     .hero-video { object-position: 72% 36%; }
@@ -435,13 +447,13 @@ h1, h2 { text-wrap: balance; }
         background: linear-gradient(90deg, #101713eb, #10171348 100%),
             linear-gradient(0deg, var(--ink) 1%, #10171300 54%);
     }
-    .hero h1 { font-size: clamp(56px, 11.5vw, 84px); }
+    .hero h1 { font-size: clamp(48px, 9.5vw, 78px); }
     .hero-sub { margin-block: 18px; }
     .lap-preview-spread { grid-template-columns: minmax(0, 1fr); }
     .lap-preview { max-width: 700px; }
 }
 @media (max-width: 420px) {
-    .hero h1 { font-size: clamp(48px, 14vw, 56px); }
+    .hero h1 { font-size: clamp(40px, 11.7vw, 49px); }
     .cluster-stage figcaption { flex-direction: column; gap: 0; }
     .cluster-stage figcaption a { align-self: flex-start; margin-block: -3px -6px; }
     .signal-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }

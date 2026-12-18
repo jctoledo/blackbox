@@ -238,6 +238,11 @@ impl MountCalibrator {
         }
     }
     pub fn sample(&mut self, s: Sample) {
+        // A newly started alignment may still have pre-command UART chunks
+        // waiting in the queue. Compare on the wrapping millisecond clock.
+        if s.at_ms.wrapping_sub(self.started_ms) > i32::MAX as u32 {
+            return;
+        }
         self.tick(s.at_ms);
         if !self.active() {
             return;
@@ -350,6 +355,18 @@ mod tests {
             ));
         }
     }
+    #[test]
+    fn queued_fixes_before_start_cannot_expire_or_seed_calibration() {
+        for start in [0u32, 5000, u32::MAX] {
+            let mut c = armed(start);
+            c.sample(sample(start.wrapping_sub(1), 14., 0.));
+            assert!(c.active());
+            assert!(c.last.is_none());
+            c.sample(sample(start.wrapping_add(10), 14., 0.));
+            assert!(c.last.is_some());
+        }
+    }
+
     #[test]
     fn receiver_to_calibrator_preserves_metres_per_second() {
         let mut parser = ublox_gps::NmeaParser::with_warmup_fixes(1);

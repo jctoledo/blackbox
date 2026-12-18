@@ -59,9 +59,30 @@ test('horizontal swipes cycle instrument tabs without changing timing or recordi
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-peaks')['aria-pressed'],'true');
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-runs')['aria-pressed'],'true');
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-speed')['aria-pressed'],'true');
+ classes.delete('cluster-view');
+ events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
+ events.touchstart(start);events.touchend({changedTouches:[{clientX:60,clientY:240}]});
+ assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
+ classes.add('drive-view');
+ events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
+ classes.delete('drive-view');classes.add('analysis-view');
+ events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
 });
 test('sustained effort qualifies low-speed acceleration in explicit metres per second',()=>{
  const c={Number,Math};vm.createContext(c);vm.runInContext(html.slice(html.indexOf('function forcesUsable('),html.indexOf('function clearForces('))+html.slice(html.indexOf('class EffortPeaks{'),html.indexOf('const effortPeaks='))+';this.Peaks=EffortPeaks;',c);
  for(const speed of [2.8,3.0,3.3]){const p=new c.Peaks();for(let t=0;t<=500;t+=50)p.update(t,.2,c.sustainedEffortUsable(speed,1,0,0));assert.ok(Math.abs(p.accel-.2)<1e-8)}
  for(const [speed,gps,gpsAge,imuAge] of [[2.7,1,0,0],[1,1,0,0],[3,0,0,0],[3,1,301,0],[3,1,0,201],[3,1,0,null]]){const p=new c.Peaks();for(let t=0;t<=500;t+=50)p.update(t,.2,c.sustainedEffortUsable(speed,gps,gpsAge,imuAge));assert.equal(p.accel,null)}
+});
+
+test('load traces break across gaps and show left load and braking above their zero lines',()=>{
+ const lines=[];
+ let start;
+ const ctx={beginPath(){},moveTo(x,y){start={x,y}},lineTo(x,y){lines.push({start,x,y})},stroke(){},fillText(){},arc(){},fill(){}};
+ const c={ctx,TRAIL_DURATION_MS:3000,currentScale:.5};
+ vm.createContext(c);
+ vm.runInContext(html.slice(html.indexOf('function drawLoadHistory('),html.indexOf('const mapDescription=')),c);
+ c.drawLoadHistory([{t:0,x:0,y:0},{t:100,x:.25,y:.25},{t:400,x:-.25,y:-.25}],220,400);
+ const segments=lines.filter(line=>line.start.x!==line.x&&line.start.y!==line.y);
+ assert.equal(segments.length,2);
+ for(const line of segments)assert.ok(line.y<line.start.y);
 });

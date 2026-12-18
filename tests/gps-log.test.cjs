@@ -56,3 +56,49 @@ test('GPS elevation survives ingestion and both CSV formats, with blanks for old
  }
  for(const elevation of ['10',NaN,Infinity]){const b=batch([1]);b.events[0].altitude_msl_m=elevation;assert.throws(()=>c.gpsRows(b,null,1000),/elevation/)}
 });
+
+test('recording staggers diagnostic reads, skips overlapping and late ticks, and keeps light mode at 2 Hz',async()=>{
+ let begin,tick,release,requests=0,now=0;
+ const c={console,Math,Number,Date,performance:{now:()=>now},db:{},MAX_PENDING_SAMPLES:6000,
+  setTimeout:(fn,ms)=>{assert.equal(ms,125);begin=fn},
+  setInterval:(fn,ms)=>{assert.equal(ms,250);tick=fn},
+  requestDevice:()=>{requests++;return new Promise(resolve=>release=()=>resolve({ok:true,json:async()=>batch([])}))}
+ };
+ vm.createContext(c);vm.runInContext(section('// Recording state.','function updateRecUI()')+'function updateRecUI(){};'+section('function pollRecordingGps()', "document.addEventListener('visibilitychange'"),c);
+ const finish=async()=>{const pending=c.collectGpsLog();release();await pending};
+ begin();assert.equal(requests,0);
+ assert.equal(vm.runInContext('recordFusionDiagnostics||recordCrossingDiagnostics',c),false);
+ vm.runInContext('rec=true;sessionId=1;recordingContext={sessionId:1,diagnostics:true}',c);
+ now=125;tick();now=375;tick();assert.equal(requests,1);
+ now=590;await finish();now=625;tick();assert.equal(requests,1);
+ now=875;tick();assert.equal(requests,2);await finish();
+ now=1125;tick();assert.equal(requests,3);await finish();
+ vm.runInContext('recordingContext.diagnostics=false',c);
+ now=1375;tick();assert.equal(requests,3);
+ now=1625;tick();assert.equal(requests,4);await finish();
+ vm.runInContext('recordingContext.diagnostics=true;captureRates={expected:5}',c);
+ now=1875;tick();assert.equal(requests,4);
+ now=2125;tick();assert.equal(requests,5);await finish();
+ vm.runInContext('rec=false',c);now=2625;tick();assert.equal(requests,5);
+});
+
+test('an ordinary GPS log fences queue loss within and between responses without inventing missing RMC counts',()=>{
+ const c=context(),b=batch([1,2,3]);
+ b.events.forEach((e,i)=>e.rx_dropped=i===0?0:128);
+ const first=c.gpsRows(b,null,1000);
+ assert.deepEqual(Array.from(first.rows,r=>r.gpsBoundary),[1,3,0]);
+ const next=batch([4]);next.events[0].rx_dropped=256;
+ const r=c.gpsRows(next,first.cursor,1500).rows[0];
+ assert.equal(r.gpsBoundary,3);assert.equal(r.gpsMissing,0);assert.equal(r.rx_dropped,256);
+});
+
+test('optional GPS details stay with their own sequence through CSV export',()=>{
+ const c=context(),b=batch([10,11]);b.events[1].rx_dropped=0;
+ b.details=[{seq:11,ekf:{rx_split:1,rx_depth:9,rx_delay_us:1100,imu_integrated_s:.04,ekf_pred_east_mps:0},crossing:{fraction:.25,outcome:0}}];
+ const rows=c.gpsRows(b,null,1300).rows;
+ const [header,first,last]=c.gpsSamplesToCSV(rows).trimEnd().split('\n').map(line=>line.split(','));
+ for(const [key,value] of Object.entries({rx_split:1,rx_depth:9,rx_delay_us:1100,rx_dropped:0,imu_integrated_s:.04,ekf_pred_east_mps:0,crossing_fraction:.25,crossing_outcome:0})){
+   assert.equal(first[header.indexOf(key)],'');assert.equal(last[header.indexOf(key)],String(value));
+ }
+ b.details[0].seq=12;assert.throws(()=>c.gpsRows(b,null,1300),/sequence/);
+});
