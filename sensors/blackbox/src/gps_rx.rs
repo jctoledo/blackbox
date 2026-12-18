@@ -13,6 +13,25 @@ pub struct Drain {
     pub loss: bool,
 }
 
+/// Split reader equivalent of drain. Only publish a chunk after checking
+/// both sides of the UART read. Never expose a suspect fix to the estimator.
+pub fn read_chunk(rx: &mut impl Receiver, bytes: &mut [u8]) -> Result<usize, GpsTransportHealth> {
+    let mut health = GpsTransportHealth::default();
+    if !rx.observe_loss(&mut health) {
+        let result = rx.read(bytes);
+        let lost = rx.observe_loss(&mut health);
+        match result {
+            Ok(len) if !lost => return Ok(len),
+            Ok(len) => health.rx_bytes = len as u32,
+            Err(_) => health.read_errors += 1,
+        }
+    }
+    if rx.discard().is_err() {
+        health.read_errors += 1;
+    }
+    Err(health)
+}
+
 /// The caller must invalidate all parser/timing evidence if `loss` is true,
 /// before replaying any of the consumed fixes. Raw parsed messages may be logged.
 pub fn drain(rx: &mut impl Receiver, mut consume: impl FnMut(&[u8])) -> Drain {
@@ -126,6 +145,33 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn split_reader_checks_both_sides_before_publishing_bytes() {
+        for before in [true, false] {
+            let mut rx = Fake {
+                before,
+                after: !before,
+                reads: 0,
+                discarded: false,
+            };
+            let error = read_chunk(&mut rx, &mut [0; 40]).unwrap_err();
+            assert!(rx.discarded);
+            assert_eq!(error.fifo_overflows, 1);
+            assert_eq!(rx.reads, usize::from(!before));
+        }
+        let mut rx = Fake {
+            before: false,
+            after: false,
+            reads: 0,
+            discarded: false,
+        };
+        let mut bytes = [0; 40];
+        assert_eq!(read_chunk(&mut rx, &mut bytes).unwrap(), 2);
+        assert_eq!(&bytes[..2], &[1, 2]);
+        assert_eq!(read_chunk(&mut rx, &mut bytes).unwrap(), 0);
+        assert!(!rx.discarded);
+    }
+
     #[test]
     fn empty_reads_are_not_errors_or_loss() {
         let mut rx = Fake {

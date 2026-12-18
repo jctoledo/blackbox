@@ -125,6 +125,15 @@ pub const DEFAULT_MIN_LAP_TIME_MS: u32 = 10_000;
 /// Default direction tolerance (radians, ±90° from expected)
 pub const DEFAULT_DIRECTION_TOLERANCE: f32 = PI / 2.0;
 
+/// Last geometric crossing tested by the timer, with its existing decision.
+#[derive(Clone, Copy, Debug)]
+pub struct CrossingObservation {
+    pub fraction: f64,
+    pub timestamp_ms: u32,
+    pub line: u8,
+    pub outcome: u8,
+}
+
 /// Mutable timing state (separate from track config to avoid borrow conflicts)
 struct TimingState {
     state: LapTimerState,
@@ -134,6 +143,7 @@ struct TimingState {
     best_lap_ms: Option<u32>,
     last_lap_ms: Option<u32>,
     frame_flags: u8,
+    crossing: Option<CrossingObservation>,
     last_crossing_ms: u32,
     crossed_start_this_run: bool,
     crossing_debounce_ms: u32,
@@ -151,6 +161,7 @@ impl TimingState {
             best_lap_ms: None,
             last_lap_ms: None,
             frame_flags: FLAG_NONE,
+            crossing: None,
             last_crossing_ms: 0,
             crossed_start_this_run: false,
             crossing_debounce_ms: DEFAULT_CROSSING_DEBOUNCE_MS,
@@ -160,6 +171,7 @@ impl TimingState {
     }
 
     fn reset(&mut self) {
+        self.crossing = None;
         self.lap_start_ms = 0;
         self.current_lap_ms = 0;
         self.lap_count = 0;
@@ -189,7 +201,14 @@ impl TimingState {
         if let Some(t) = line_segment_intersection_f64(prev_local, pos_local, line_p1, line_p2) {
             let timestamp_ms = crossing_time(prev_ms, timestamp_ms, t);
             // Validate direction
+            let observation = self.crossing.insert(CrossingObservation {
+                fraction: t,
+                timestamp_ms,
+                line: 1,
+                outcome: 0,
+            });
             if !direction_valid(velocity, line.direction, self.direction_tolerance) {
+                observation.outcome = 2;
                 self.frame_flags |= INVALID_LAP;
                 return;
             }
@@ -198,6 +217,7 @@ impl TimingState {
             if self.state == LapTimerState::Timing
                 && timestamp_ms.wrapping_sub(self.last_crossing_ms) < self.crossing_debounce_ms
             {
+                observation.outcome = 3;
                 return;
             }
             self.last_crossing_ms = timestamp_ms;
@@ -218,6 +238,7 @@ impl TimingState {
 
                     // Validate lap time
                     if lap_time < self.min_lap_time_ms {
+                        observation.outcome = 4;
                         self.frame_flags |= INVALID_LAP;
                         return;
                     }
@@ -262,11 +283,18 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_start, pos_start, start_p1, start_p2)
             {
+                let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
+                let observation = self.crossing.insert(CrossingObservation {
+                    fraction: t,
+                    timestamp_ms: crossing_ms,
+                    line: 2,
+                    outcome: 0,
+                });
                 if !direction_valid(velocity, start.direction, self.direction_tolerance) {
+                    observation.outcome = 2;
                     self.frame_flags |= INVALID_LAP;
                     return;
                 }
-                let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 self.last_crossing_ms = crossing_ms;
                 self.frame_flags |= CROSSED_START;
                 self.crossed_start_this_run = true;
@@ -284,13 +312,21 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_finish, pos_finish, finish_p1, finish_p2)
             {
+                let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
+                let observation = self.crossing.insert(CrossingObservation {
+                    fraction: t,
+                    timestamp_ms: crossing_ms,
+                    line: 3,
+                    outcome: 0,
+                });
                 if !direction_valid(velocity, finish.direction, self.direction_tolerance) {
+                    observation.outcome = 2;
                     self.frame_flags |= INVALID_LAP;
                     return;
                 }
-                let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 let lap_time = crossing_ms.wrapping_sub(self.lap_start_ms);
                 if lap_time < self.min_lap_time_ms {
+                    observation.outcome = 4;
                     self.frame_flags |= INVALID_LAP;
                     return;
                 }
@@ -373,6 +409,7 @@ impl LapTimer {
         timestamp_ms: u32,
         speed_mps: f32,
     ) -> u8 {
+        self.timing.crossing = None;
         let pos = (lat, lon);
         if !lat.is_finite()
             || !lon.is_finite()
@@ -446,8 +483,13 @@ impl LapTimer {
         self.timing.frame_flags
     }
 
+    pub fn crossing_observation(&self) -> Option<CrossingObservation> {
+        self.timing.crossing
+    }
+
     /// Drop the previous fix when GPS is invalid; do not bridge the outage.
     pub fn invalidate_fix(&mut self) {
+        self.timing.crossing = None;
         self.prev_pos = None;
         self.timing.frame_flags = FLAG_NONE;
     }

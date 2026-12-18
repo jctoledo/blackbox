@@ -8,7 +8,7 @@ For issue #55, use GPS CSV to check receiver cadence and duplicate epochs, and t
 
 Each checksum-valid GPRMC/GNRMC sentence gets a sequential event at the point the UART polling code finishes parsing it. This includes invalid-status RMC messages, warmup samples and repeated UTC epochs. Invalid/unaccepted position fields are blank instead of repeating the previous position. Corrupt checksums, bytes lost before parsing, other NMEA sentences and raw IMU packets are not logged.
 
-The device retains **512 events in RAM**: about 20.48 seconds at 25 Hz or 102.4 seconds at 5 Hz. Responses remain bounded to 64 events. The phone fetches once per second while recording and drains retained history using a boot/sequence cursor, removes duplicates and saves events in the same IndexedDB chunks as the recording. The initial fetch and clients without a cursor still receive only the latest 64 events. GPS events survive the existing backup, restore and interrupted-session recovery flows. No device flash logging or background-phone guarantee is implied.
+The device retains **512 events in RAM**: about 20.48 seconds at 25 Hz or 102.4 seconds at 5 Hz. Responses remain bounded to 64 events. The phone targets one read every 500 ms, or 250 ms with M9N EKF details, and drains retained history using a boot/sequence cursor, removes duplicates and saves events in the same IndexedDB chunks as the recording. The initial fetch and clients without a cursor still receive only the latest 64 events. GPS events survive the existing backup, restore and interrupted-session recovery flows. No device flash logging or background-phone guarantee is implied.
 
 A longer disconnect can overwrite the RAM window. The first recovered row counts missing sequence numbers in `missing_before`. Device restarts begin a new segment; the first row's missing history is unknown, not zero. The initial fetch may include up to 64 events from before you pressed Record. Compare device timestamps to Session CSV to select the recording interval. Each boot uses a random 32-bit identifier, a practical restart discriminator rather than a globally unique ID.
 
@@ -36,14 +36,14 @@ Keep manual phone/OS/browser, antenna, mounting and reception notes, plus the fl
 | --- | --- |
 | `browser_received_ms` | Browser wall clock at batch receipt. Several GPS events share this value. Phone clock adjustments may change it. |
 | `boot_id`, `rmc_seq` | Device boot discriminator and monotonically increasing event sequence within that boot. |
-| `host_parse_us` | 64-bit device monotonic microseconds when the complete RMC was parsed. Not the first UART byte, antenna measurement instant or PPS edge. |
+| `host_parse_us` | 64-bit device monotonic microseconds at complete RMC parsing in direct mode or when the final UART chunk was queued in split mode. Not the first UART byte, antenna measurement instant or PPS edge. |
 | `receiver_utc_us_of_day` | Receiver-reported RMC UTC with fractional seconds, represented as microseconds since midnight. Null/missing time exports blank. A reported 23:59:60 is retained beyond the ordinary day's range. |
 | `receiver_date_ddmmyy` | The receiver's two-digit-year date as a numeric code. Pad to six digits when displaying it. No century/Unix-epoch inference is made. |
 | `utc_fractional_digits` | Number of decimal digits supplied by the receiver. Finer than microsecond fractions are truncated. More digits do not mean greater accuracy. |
 | `rmc_active`, `fix_accepted` | Receiver status A and parser acceptance after coordinate/speed validation and warmup, respectively. Neither proves absolute accuracy or a lap crossing. |
 | `gps_lat`, `gps_lon`, `speed_mps`, `course_rad` | Accepted RMC position, speed in metres/second and course clockwise from north. Blank for unaccepted fixes. Ordinary telemetry has its own units and sampling cadence; older firmware preferred EKF speed, while the updated source prefers fresh GPS velocity. |
 | `missing_before` | Missing parsed events since the preceding saved event in the same boot; blank at an initial/restart boundary. Does not count receiver output or UART bytes lost before parsing. |
-| `boundary` | 0: continuation, 1: initial capture, 2: changed boot. |
+| `boundary` | 0: continuation, 1: initial capture, 2: changed boot, 3: acquisition loss. |
 | `synthetic` | 0: device logger; 1: synthetic website demo. Never mix demo rows with driving evidence. |
 
 Session CSV gains `gps_boot_id`, `gps_rmc_seq`, `gps_host_parse_us`, `gps_receiver_utc_us_of_day`, `gps_receiver_date_ddmmyy`, and `gps_utc_fractional_digits` for the latest parsed RMC accompanying each dashboard sample. A repeated sequence is a repeated snapshot, not another receiver fix. The existing `device_time_ms` wraps at 2³² milliseconds; use the full-width GPS host time and boot boundaries when aligning logs.
@@ -115,3 +115,11 @@ The following captures use the actual phone UI with explicitly **synthetic** dia
 ![Landscape GPS UART Diagnostics, synthetic example](assets/gps-uart-diagnostics-landscape.png)
 
 The GPS CSV only contains checksum-valid parsed RMCs. No missing log sequences does not prove that bytes or sentences were never lost upstream. Capture Diagnostics alongside both CSVs when investigating loss. A receiver setup failure leaves reception at a responsive baud when one can be found, with setup explicitly unverified. The 6M path remains passive and unverified.
+
+## Split acquisition and optional diagnostics
+
+With the M9N 25 Hz web dashboard and a 1 kHz scheduler, dedicated IMU and GPS tasks feed a shared 128-chunk queue. Check **Record EKF diagnostics** before starting a timing trial. Enable **Record crossing diagnostics** for line investigations. Both switches default off. They control additional downloads and recording columns. Live estimation, line decisions, GPS recording and 512-row recovery remain active.
+
+Each GPS row includes `rx_dropped`, the cumulative discarded chunk and reader fault count. A change marks boundary 3 even if RMC sequences are consecutive. Split comparisons at these boundaries. Check the separate GPS transport error counters too.
+
+A second ring retains optional details for the latest 64 fixes by sequence. Missing details on older recovered rows stay blank. Check `rx_split` (1 for queued reads, 0 for direct), peak queue depth and wait (`rx_depth`, `rx_delay_us`), and IMU reader gaps alongside prediction and correction velocities. With main's prediction clock, `imu_integrated_s` counts intervals predicted from fresh motion evidence, including a held sample. It cannot be compared directly to the earlier experimental measured-only probes. A diagnostic crossing records the original segment, interpolated speed and time, line, outcome, flags and timing revision. The timer keeps its existing decision thresholds.

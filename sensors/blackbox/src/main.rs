@@ -1,3 +1,4 @@
+mod acquisition;
 mod binary_telemetry;
 mod calibration;
 mod config;
@@ -23,12 +24,14 @@ mod recording_metadata_device;
 mod rgb_led;
 mod system;
 mod telemetry_http;
+mod uart_tasks;
 mod udp_stream;
 mod websocket_server;
 mod wifi;
 
 use std::sync::Arc;
 
+use acquisition::{Event, Port};
 use config::{SystemConfig, WifiModeConfig};
 use diagnostics::{DiagnosticsState, FusionDiagnostics};
 use esp_idf_hal::{
@@ -44,6 +47,7 @@ use rgb_led::RgbLed;
 use sensor_fusion::transforms::{body_to_earth, remove_gravity}; // Used for EKF prediction
 use sensor_fusion::{LapTimer, TimingLine};
 use system::{SensorManager, StateEstimator, StatusManager, TelemetryPublisher};
+use uart_tasks::{Acquisition, Input, Read};
 use udp_stream::UdpTelemetryStream;
 use websocket_server::{LapTimerConfig, TelemetryServer, TelemetryServerState};
 use wifi::WifiManager;
@@ -425,7 +429,7 @@ fn main() {
     }
 
     // Create sensor manager
-    let mut sensors = SensorManager::new(imu_uart, gps_uart, config.gps.warmup_fixes);
+    let mut sensors = SensorManager::new(config.gps.warmup_fixes);
 
     // Calibrate IMU
     if let Some(ref mut mqtt) = mqtt_opt {
@@ -433,7 +437,7 @@ fn main() {
     }
 
     let bias = sensors
-        .calibrate_imu(status_mgr.led_mut(), mqtt_opt.as_mut())
+        .calibrate_imu(&imu_uart, status_mgr.led_mut(), mqtt_opt.as_mut())
         .expect("Calibration failed");
     sensors.imu_parser.set_bias(bias);
     if let Some(ref mut snapshot) = recording_metadata {
@@ -498,7 +502,27 @@ fn main() {
     let mut was_wifi_connected = true;
     let mut was_mqtt_connected = true;
 
-    info!("=== Entering main loop ===");
+    // Configure and calibrate before assigning exclusive UART ownership.
+    let schedule = imu_evidence::sensor_schedule(
+        telemetry_state.is_some(),
+        config.gps.model == config::GpsModel::NeoM9n,
+        config.gps.update_rate_hz,
+        esp_idf_hal::delay::TICK_RATE_HZ,
+    );
+    let acquisition = Acquisition::start(imu_uart, gps_uart, schedule.is_some());
+    let mut recalibration: Option<imu_bias_collection::BiasCollection> = None;
+    let mut window = gps_log::EkfSample::default();
+    let mut origin_ready = false;
+    let mut coast_after_loss = false;
+    let mut yaw_pending = false;
+    if let Some((priority, _)) = schedule {
+        // SAFETY: IDF's null handle targets the current application task.
+        unsafe { esp_idf_svc::sys::vTaskPrioritySet(core::ptr::null_mut(), priority) };
+    }
+    info!(
+        "Entering main loop, split UARTs {}",
+        matches!(acquisition, Acquisition::Split(_))
+    );
 
     loop {
         let now_ms = unsafe { (esp_idf_svc::sys::esp_timer_get_time() / 1000) as u32 };
@@ -539,21 +563,27 @@ fn main() {
             if state.take_calibration_request() {
                 mount_calibrator.command("cancel", now_ms);
                 info!(">>> Calibration requested via web UI - recalibrating IMU...");
-                match sensors.calibrate_imu(status_mgr.led_mut(), None) {
-                    Ok(bias) => {
-                        sensors.imu_parser.set_bias(bias);
-                        if let Some(ref mut snapshot) = recording_metadata {
-                            snapshot.calibration.accelerometer_bias_mps2 =
-                                recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);
+                if let Acquisition::Direct(imu_uart, _) = &acquisition {
+                    match sensors.calibrate_imu(imu_uart, status_mgr.led_mut(), None) {
+                        Ok(bias) => {
+                            sensors.imu_parser.set_bias(bias);
+                            if let Some(ref mut snapshot) = recording_metadata {
+                                snapshot.calibration.accelerometer_bias_mps2 =
+                                    recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);
+                            }
+                            info!(
+                                ">>> Recalibration complete! Bias: ax={:.4}, ay={:.4}, az={:.4}",
+                                bias.ax, bias.ay, bias.az
+                            );
                         }
-                        info!(
-                            ">>> Recalibration complete! Bias: ax={:.4}, ay={:.4}, az={:.4}",
-                            bias.ax, bias.ay, bias.az
-                        );
+                        Err(e) => {
+                            info!(">>> Recalibration FAILED: {:?}", e);
+                        }
                     }
-                    Err(e) => {
-                        info!(">>> Recalibration FAILED: {:?}", e);
-                    }
+                } else {
+                    recalibration = Some(imu_bias_collection::BiasCollection::new(
+                        uart_tasks::now_us(),
+                    ));
                 }
             }
 
@@ -581,6 +611,7 @@ fn main() {
 
             // Check for lap timer config changes from web UI
             if let Some((revision, config)) = state.take_lap_timer_config() {
+                sensors.arm_gps_timing(uart_tasks::now_us());
                 lap_revision = revision;
                 pending_lap_flags = 0;
                 match config {
@@ -738,204 +769,289 @@ fn main() {
             last_mqtt_diag_ms = now_ms;
         }
 
-        // Reset EKF position once when GPS warmup completes (check every loop, not just
-        // on GPS poll)
-        static mut EKF_RESET_DONE: bool = false;
-        if sensors.gps_parser.is_warmed_up() && unsafe { !EKF_RESET_DONE } {
-            // Reset motion means and uncertainty together at the new origin.
-            estimator.ekf.reset_motion_origin();
-            unsafe { EKF_RESET_DONE = true };
-        }
-
-        // Acquisition freshness and prediction elapsed time are distinct clocks.
-        let imu_batch = sensors.poll_imu();
-        if let Some((_, _, accel_count)) = imu_batch {
-            // Record all processed Accel packets for accurate rate measurement
-            for _ in 0..accel_count {
-                diagnostics.record_imu_packet();
-            }
-        }
-        // Poll GPS and update EKF correction
-        let gps_updated = sensors.poll_gps(telemetry_state.as_deref(), &diagnostics);
-        if sensors.take_gps_discontinuity() {
-            sensor_fusion.process_gps_epoch(f32::NAN, None, None);
-            estimator.invalidate_position_recovery();
-        }
-        // UART parsing can advance the clock beyond the loop-start timestamp.
-        let gps_now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let now_ms = (gps_now_us / 1000) as u32;
-        let predict_at_us = gps_now_us;
-        if let Some(dt) = estimator
-            .prediction_interval(predict_at_us, gps_updated)
-            .filter(|_| unsafe { EKF_RESET_DONE })
+        if recalibration
+            .as_ref()
+            .is_some_and(|c| c.expired(uart_tasks::now_us()))
         {
-            if let Some(evidence) = sensors.motion_evidence((predict_at_us / 1000) as u32) {
-                // Fresh latest acceleration is a zero-order hold between packets.
-                if let Some(heading_rate) = evidence.rates.heading {
-                    let [ax_b, ay_b, az_b] = evidence.linear_body;
-                    let (ax_e, ay_e) = body_to_earth(
-                        ax_b,
-                        ay_b,
-                        az_b,
-                        sensors.imu_parser.data().roll,
-                        sensors.imu_parser.data().pitch,
-                        estimator.ekf.yaw(),
-                    );
-                    estimator.predict(ax_e, ay_e, heading_rate, dt);
+            recalibration = None;
+            log::warn!("Recalibration timed out, retaining previous bias");
+        }
+        // Never let a later IMU read affect an earlier GPS correction.
+        for input in acquisition.batch() {
+            if sensors.gps_parser.is_warmed_up() && !origin_ready {
+                estimator.ekf.reset_motion_origin();
+                origin_ready = true;
+            }
+            let (imu_read, gps_read, received) = match &input {
+                Input::Direct(imu, gps) => (Some(Read::Direct(imu)), Some(Read::Direct(gps)), None),
+                Input::Idle(at) => (None, None, Some(*at)),
+                Input::Queued(Event::Gap(lost, errors)) => {
+                    sensors.interrupt(*errors, &diagnostics);
+                    lap_timer.invalidate_fix();
+                    mount_calibrator.invalidate();
+                    recalibration = None;
+                    window = Default::default();
+                    coast_after_loss = true;
+                    yaw_pending = false;
+                    if let Some(server) = &telemetry_state {
+                        server.record_rx_loss(*lost);
+                    }
+                    continue;
+                }
+                Input::Queued(Event::Data(data)) => {
+                    window.rx_split = 1;
+                    window.rx_depth = window.rx_depth.max(data.depth);
+                    window.rx_delay_us = window.rx_delay_us.max(data.delay_us);
+                    let chunk = &data.chunk;
+                    match chunk.port {
+                        Port::Imu => {
+                            if chunk.poll_gap_us > window.imu_max_poll_gap_us {
+                                window.imu_max_poll_gap_us = chunk.poll_gap_us;
+                                window.imu_max_poll_end_us = chunk.poll_end_us;
+                            }
+                            (Some(Read::Queued(chunk)), None, Some(chunk.at_us))
+                        }
+                        Port::Gps => (None, Some(Read::Queued(chunk)), Some(chunk.at_us)),
+                    }
+                }
+            };
+            let imu_batch = imu_read.and_then(|read| sensors.poll_imu(read));
+            if let Some((_, _, accel_count)) = imu_batch {
+                window.imu_accel_packets = window.imu_accel_packets.saturating_add(accel_count);
+                yaw_pending = true;
+                if let Some(collection) = &mut recalibration {
+                    sensors.observe_bias(collection);
+                    if collection.is_complete() {
+                        if let Some(bias) = collection.compute_bias() {
+                            sensors.imu_parser.set_bias(bias);
+                            if let Some(snapshot) = &mut recording_metadata {
+                                snapshot.calibration.accelerometer_bias_mps2 =
+                                    recording_metadata::Bias::finite(bias.ax, bias.ay, bias.az);
+                            }
+                            info!("Recalibration complete");
+                        }
+                        recalibration = None;
+                    }
+                }
+                // Record all processed Accel packets for accurate rate measurement
+                for _ in 0..accel_count {
+                    diagnostics.record_imu_packet();
+                }
+            }
+            // Poll GPS and update EKF correction
+            let gps_updated = gps_read.is_some_and(|read| {
+                sensors.poll_gps(read, telemetry_state.as_deref(), &diagnostics)
+            });
+            if sensors.take_gps_discontinuity() {
+                sensor_fusion.process_gps_epoch(f32::NAN, None, None);
+                estimator.invalidate_position_recovery();
+            }
+            // Queued inputs carry receive time. Direct drains keep main's clock.
+            let gps_now_us = received.unwrap_or_else(uart_tasks::now_us);
+            if received.is_some() && imu_batch.is_none() {
+                sensors.check_stationary_freshness(gps_now_us);
+            }
+            let now_ms = (gps_now_us / 1000) as u32;
+            let predict_at_us = gps_now_us;
+            if let Some(dt) = estimator
+                .prediction_interval(predict_at_us, gps_updated || coast_after_loss)
+                .filter(|_| origin_ready)
+            {
+                if core::mem::take(&mut coast_after_loss) {
+                    estimator.ekf.coast(dt);
+                } else if let Some(evidence) =
+                    sensors.motion_evidence((predict_at_us / 1000) as u32)
+                {
+                    // Fresh latest acceleration is a zero-order hold between packets.
+                    if let Some(heading_rate) = evidence.rates.heading {
+                        let [ax_b, ay_b, az_b] = evidence.linear_body;
+                        let (ax_e, ay_e) = body_to_earth(
+                            ax_b,
+                            ay_b,
+                            az_b,
+                            sensors.imu_parser.data().roll,
+                            sensors.imu_parser.data().pitch,
+                            estimator.ekf.yaw(),
+                        );
+                        estimator.predict(ax_e, ay_e, heading_rate, dt);
+                        if dt <= 0.2 {
+                            window.imu_integrated_s += dt;
+                        }
 
-                    // Update yaw from magnetometer
-                    if imu_batch.is_some() {
-                        let yaw_mag = sensors.imu_parser.data().yaw.to_radians();
-                        estimator.update_yaw(yaw_mag);
+                        // Update yaw from magnetometer
+                        if core::mem::take(&mut yaw_pending) {
+                            let yaw_mag = sensors.imu_parser.data().yaw.to_radians();
+                            estimator.update_yaw(yaw_mag);
+                        }
+                    } else {
+                        estimator.ekf.coast(dt);
                     }
                 } else {
                     estimator.ekf.coast(dt);
                 }
-            } else {
-                estimator.ekf.coast(dt);
             }
-        }
 
-        pending_lap_flags |= sensors.replay_gps_timing(&mut lap_timer, gps_now_us);
-        if gps_updated {
-            // Rates count each valid RMC at ingest; estimation remains latest-only.
-            let is_new_fix = gps_ingest::take_latest_fix(&mut sensors.gps_parser);
+            pending_lap_flags |= sensors.replay_gps_timing(
+                &mut lap_timer,
+                gps_now_us,
+                telemetry_state.as_deref(),
+                lap_revision,
+            );
+            if gps_updated {
+                let mut update = None;
+                // Rates count each valid RMC at ingest; estimation remains latest-only.
+                let is_new_fix = gps_ingest::take_latest_fix(&mut sensors.gps_parser);
 
-            if is_new_fix
-                && sensors.gps_parser.is_warmed_up()
-                && sensors.gps_parser.last_fix().valid
-            {
-                let fix = sensors.gps_parser.last_fix();
-                let imu = sensors.imu_parser.data();
-                let (ax, ay, az) = sensors.imu_parser.get_accel_corrected();
-                let (x, y, z) = remove_gravity(ax, ay, az, imu.roll, imu.pitch);
-                let (x, y) = body_to_earth(x, y, z, imu.roll, imu.pitch, 0.0);
-                if let Some(evidence) = sensors.motion_evidence(now_ms) {
-                    if let Some(sample) = calibration::Sample::from_fix(
-                        fix,
-                        now_ms,
-                        (x, y),
-                        evidence.rates.earth_vertical,
-                        sensors.calibration_imu_age_ms(now_ms),
-                        (imu.roll, imu.pitch),
-                    ) {
-                        mount_calibrator.sample(sample);
+                if is_new_fix
+                    && sensors.gps_parser.is_warmed_up()
+                    && sensors.gps_parser.last_fix().valid
+                {
+                    let fix = sensors.gps_parser.last_fix();
+                    let imu = sensors.imu_parser.data();
+                    let (ax, ay, az) = sensors.imu_parser.get_accel_corrected();
+                    let (x, y, z) = remove_gravity(ax, ay, az, imu.roll, imu.pitch);
+                    let (x, y) = body_to_earth(x, y, z, imu.roll, imu.pitch, 0.0);
+                    if let Some(evidence) = sensors.motion_evidence(now_ms) {
+                        if let Some(sample) = calibration::Sample::from_fix(
+                            fix,
+                            now_ms,
+                            (x, y),
+                            evidence.rates.earth_vertical,
+                            sensors.calibration_imu_age_ms(now_ms),
+                            (imu.roll, imu.pitch),
+                        ) {
+                            mount_calibrator.sample(sample);
+                        }
+                    } else {
+                        mount_calibrator.invalidate();
                     }
-                } else {
+                } else if !sensors.gps_parser.last_fix().valid {
                     mount_calibrator.invalidate();
                 }
-            } else if !sensors.gps_parser.last_fix().valid {
-                mount_calibrator.invalidate();
-            }
 
-            // ALWAYS feed GPS speed to sensor fusion when we have a new fix
-            // GPS acceleration only needs scalar speed - doesn't require full position
-            // validity This ensures OrientationCorrector can learn even during
-            // brief GPS hiccups
-            if sensors.gps_parser.is_warmed_up()
-                && is_new_fix
-                && sensors.gps_parser.last_fix().valid
-            {
-                let gps_speed = sensors.gps_parser.last_fix().speed;
-                let timing = sensors.gps_parser.rmc_timing();
-                sensor_fusion.process_gps_epoch(gps_speed, timing.utc_us, timing.date_ddmmyy);
+                // ALWAYS feed GPS speed to sensor fusion when we have a new fix
+                // GPS acceleration only needs scalar speed - doesn't require full position
+                // validity This ensures OrientationCorrector can learn even during
+                // brief GPS hiccups
+                if sensors.gps_parser.is_warmed_up()
+                    && is_new_fix
+                    && sensors.gps_parser.last_fix().valid
+                {
+                    let gps_speed = sensors.gps_parser.last_fix().speed;
+                    let timing = sensors.gps_parser.rmc_timing();
+                    sensor_fusion.process_gps_epoch(gps_speed, timing.utc_us, timing.date_ddmmyy);
 
-                // Feed GPS heading to yaw rate calibrator (only valid at speed)
-                // Course over ground is unreliable below ~5 m/s
-                if gps_speed > 5.0 {
-                    let course = sensors.gps_parser.last_fix().course;
-                    sensor_fusion.process_gps_heading(course);
+                    // Feed GPS heading to yaw rate calibrator (only valid at speed)
+                    // Course over ground is unreliable below ~5 m/s
+                    if gps_speed > 5.0 {
+                        let course = sensors.gps_parser.last_fix().course;
+                        sensor_fusion.process_gps_heading(course);
+                    }
                 }
-            }
 
-            // Check if warmup complete (has reference point) AND fix is valid for EKF
-            // updates
-            if is_new_fix
-                && sensors.gps_parser.is_warmed_up()
-                && sensors.gps_parser.last_fix().valid
-            {
-                let (ax_corr, ay_corr, az_corr) = sensors.imu_parser.get_accel_corrected();
+                // Check if warmup complete (has reference point) AND fix is valid for EKF
+                // updates
+                if is_new_fix
+                    && sensors.gps_parser.is_warmed_up()
+                    && sensors.gps_parser.last_fix().valid
+                {
+                    let (ax_corr, ay_corr, az_corr) = sensors.imu_parser.get_accel_corrected();
 
-                // Always update position from GPS first (even when stationary)
-                // This prevents EKF from diverging during extended stops
-                if let (Some((x, y)), Some((vx, vy))) = (
-                    sensors.gps_parser.to_local_coords(),
-                    sensors.gps_parser.get_velocity_enu(),
-                ) {
-                    if vx.hypot(vy) < 100.0 {
-                        let timing = sensors.gps_parser.rmc_timing();
-                        if let (Some(utc_us), Some(date)) = (timing.utc_us, timing.date_ddmmyy) {
-                            estimator.update_position(
-                                x,
-                                y,
-                                vx,
-                                vy,
-                                sensor_fusion::position_recovery::ReceiverEpoch {
-                                    host_us: gps_now_us,
-                                    utc_us,
-                                    date,
-                                    sequence: timing.sequence,
-                                },
-                            );
-                        } else {
-                            estimator.ekf.update_position(x, y);
-                            estimator.invalidate_position_recovery();
+                    // Freeze the velocity before either position or velocity corrections.
+                    let prior = estimator.ekf.velocity();
+                    // Always update position from GPS first (even when stationary)
+                    // This prevents EKF from diverging during extended stops
+                    if let (Some((x, y)), Some((vx, vy))) = (
+                        sensors.gps_parser.to_local_coords(),
+                        sensors.gps_parser.get_velocity_enu(),
+                    ) {
+                        if vx.hypot(vy) < 100.0 {
+                            let timing = sensors.gps_parser.rmc_timing();
+                            if let (Some(utc_us), Some(date)) = (timing.utc_us, timing.date_ddmmyy)
+                            {
+                                estimator.update_position(
+                                    x,
+                                    y,
+                                    vx,
+                                    vy,
+                                    sensor_fusion::position_recovery::ReceiverEpoch {
+                                        host_us: gps_now_us,
+                                        utc_us,
+                                        date,
+                                        sequence: timing.sequence,
+                                    },
+                                );
+                            } else {
+                                estimator.ekf.update_position(x, y);
+                                estimator.invalidate_position_recovery();
+                            }
                         }
                     }
-                }
 
-                // Check stationary FIRST - if stopped, lock position to prevent GPS noise
-                let stationary = sensors.update_stationary(now_ms);
-                if stationary {
-                    // Vehicle stopped - perform ZUPT and bias estimation
-                    estimator.zupt();
-                    estimator.ekf.lock_position(); // Reduce position covariance
-                                                   // Issue 4: Lock yaw to prevent magnetometer noise from drifting heading
-                                                   // Magnetometer updates still occur but with very low gain (~1%)
-                    estimator.ekf.lock_yaw();
-                    diagnostics.record_zupt();
+                    // Check stationary FIRST - if stopped, lock position to prevent GPS noise
+                    let stationary = sensors.update_stationary(now_ms);
+                    if stationary {
+                        // Vehicle stopped - perform ZUPT and bias estimation
+                        estimator.zupt();
+                        estimator.ekf.lock_position(); // Reduce position covariance
+                                                       // Issue 4: Lock yaw to prevent magnetometer noise from drifting heading
+                                                       // Magnetometer updates still occur but with very low gain (~1%)
+                        estimator.ekf.lock_yaw();
+                        diagnostics.record_zupt();
 
-                    let (ax_b, ay_b, az_b) = remove_gravity(
-                        ax_corr,
-                        ay_corr,
-                        az_corr,
-                        sensors.imu_parser.data().roll,
-                        sensors.imu_parser.data().pitch,
-                    );
-                    let (ax_e, ay_e) = body_to_earth(
-                        ax_b,
-                        ay_b,
-                        az_b,
-                        sensors.imu_parser.data().roll,
-                        sensors.imu_parser.data().pitch,
-                        estimator.ekf.yaw(),
-                    );
-                    estimator.update_bias(ax_e, ay_e);
-                    estimator.reset_speed();
-                } else {
-                    // Issue 4: Store current aligned heading while moving
-                    // This preserves heading for when we stop
-                    estimator
-                        .ekf
-                        .store_moving_yaw(sensor_fusion.get_aligned_heading());
-                }
-
-                // Update EKF with velocity components (requires full validity)
-                if let Some((vx, vy)) = sensors
-                    .gps_parser
-                    .get_velocity_enu()
-                    .filter(|_| !stationary)
-                {
-                    let speed = (vx * vx + vy * vy).sqrt();
-                    // Sanity check: reject extreme velocities (> 100 m/s = 360 km/h)
-                    // This catches NaN and corrupt GPS data
-                    if speed < 100.0 && speed.is_finite() {
-                        estimator.update_velocity(vx, vy);
+                        let (ax_b, ay_b, az_b) = remove_gravity(
+                            ax_corr,
+                            ay_corr,
+                            az_corr,
+                            sensors.imu_parser.data().roll,
+                            sensors.imu_parser.data().pitch,
+                        );
+                        let (ax_e, ay_e) = body_to_earth(
+                            ax_b,
+                            ay_b,
+                            az_b,
+                            sensors.imu_parser.data().roll,
+                            sensors.imu_parser.data().pitch,
+                            estimator.ekf.yaw(),
+                        );
+                        estimator.update_bias(ax_e, ay_e);
+                        estimator.reset_speed();
+                    } else {
+                        // Issue 4: Store current aligned heading while moving
+                        // This preserves heading for when we stop
+                        estimator
+                            .ekf
+                            .store_moving_yaw(sensor_fusion.get_aligned_heading());
                     }
+
+                    // Update EKF with velocity components (requires full validity)
+                    if let Some((vx, vy)) = sensors
+                        .gps_parser
+                        .get_velocity_enu()
+                        .filter(|_| !stationary)
+                    {
+                        let speed = (vx * vx + vy * vy).sqrt();
+                        // Sanity check: reject extreme velocities (> 100 m/s = 360 km/h)
+                        // This catches NaN and corrupt GPS data
+                        if speed < 100.0 && speed.is_finite() {
+                            estimator.update_velocity(vx, vy);
+                        }
+                    }
+                    let post = estimator.ekf.velocity();
+                    window.ekf_pred_east_mps = prior.0;
+                    window.ekf_pred_north_mps = prior.1;
+                    window.ekf_post_east_mps = post.0;
+                    window.ekf_post_north_mps = post.1;
+                    window.ekf_update_us = uart_tasks::now_us();
+                    update = Some(core::mem::take(&mut window));
+                }
+                if let Some(server) = &telemetry_state {
+                    server.finish_gps_batch(update);
                 }
             }
         }
-
+        // Displays, connection checks and telemetry always use wall uptime.
+        let now_ms = (uart_tasks::now_us() / 1000) as u32;
         if !sensors.gps_is_fresh(now_ms) {
             sensor_fusion.process_gps_epoch(f32::NAN, None, None);
             estimator.invalidate_position_recovery();
@@ -1045,5 +1161,9 @@ fn main() {
 
         // Update LED status
         status_mgr.update_led(gps_locked, now_ms);
+        if let Some((_, ticks)) = schedule {
+            // SAFETY: no locks held. Let HTTP and idle work run after a bounded batch.
+            unsafe { esp_idf_svc::sys::vTaskDelay(ticks) };
+        }
     }
 }

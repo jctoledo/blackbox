@@ -20,6 +20,7 @@ use crate::{
     mode::ModeClassifier,
     mqtt::MqttClient,
     rgb_led::RgbLed,
+    uart_tasks::Read,
     udp_stream::UdpTelemetryStream,
     websocket_server::TelemetryServerState,
 };
@@ -36,8 +37,6 @@ pub enum SystemError {
 pub struct SensorManager {
     pub imu_parser: Wt901Parser,
     pub gps_parser: NmeaParser,
-    imu_uart: UartDriver<'static>,
-    gps_uart: UartDriver<'static>,
     last_imu_us: u64,
     last_gyro_us: u64,
     last_angle_us: u64,
@@ -47,16 +46,10 @@ pub struct SensorManager {
 }
 
 impl SensorManager {
-    pub fn new(
-        imu_uart: UartDriver<'static>,
-        gps_uart: UartDriver<'static>,
-        warmup_fixes: u8,
-    ) -> Self {
+    pub fn new(warmup_fixes: u8) -> Self {
         Self {
             imu_parser: Wt901Parser::new(),
             gps_parser: NmeaParser::with_warmup_fixes(warmup_fixes),
-            imu_uart,
-            gps_uart,
             last_imu_us: unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 },
             last_gyro_us: 0,
             last_angle_us: 0,
@@ -143,6 +136,7 @@ impl SensorManager {
     /// Calibrate stationary bias using fresh AHRS gravity projection.
     pub fn calibrate_imu(
         &mut self,
+        imu_uart: &UartDriver<'_>,
         led: &mut RgbLed,
         mut mqtt: Option<&mut MqttClient>,
     ) -> Result<ImuBias, SystemError> {
@@ -175,7 +169,7 @@ impl SensorManager {
                 led.set_low().ok();
                 return Err(SystemError::CalibrationFailed);
             }
-            if self.imu_uart.read(&mut buf, 0).unwrap_or(0) > 0 {
+            if imu_uart.read(&mut buf, 0).unwrap_or(0) > 0 {
                 let timestamp_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
                 if let Some(packet_type) = self.imu_parser.feed_byte(buf[0], timestamp_us) {
                     if packet_type == PacketType::Gyro {
@@ -235,31 +229,41 @@ impl SensorManager {
             .ok_or(SystemError::CalibrationFailed)
     }
 
-    /// Poll IMU and return dt if new accel data available
-    ///
-    /// Reads ALL available bytes from UART buffer to prevent overflow.
-    /// At 115200 baud / 200 Hz, IMU sends ~6600 bytes/sec.
-    /// Reading multiple bytes per call keeps up with the data rate.
-    ///
-    /// Returns Option<(dt, timestamp_us, accel_packet_count)>
-    /// - dt: time since last valid Accel packet
-    /// - timestamp_us: current timestamp
-    /// - accel_packet_count: number of Accel packets processed (for
-    ///   diagnostics)
-    pub fn poll_imu(&mut self) -> Option<(f32, u64, u32)> {
-        let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let mut buf = [0u8; 64]; // Read up to 64 bytes at once (~10 packets worth)
+    pub fn interrupt(
+        &mut self,
+        mut errors: crate::diagnostics::GpsTransportHealth,
+        diagnostics: &crate::diagnostics::DiagnosticsState,
+    ) {
+        let bias = self.imu_parser.bias();
+        self.imu_parser = Wt901Parser::new();
+        self.imu_parser.set_bias(bias);
+        self.last_imu_us = 0;
+        self.last_gyro_us = 0;
+        self.last_angle_us = 0;
+        self.gps_continuity.invalidate();
+        self.gps_parser.invalidate_stream();
+        self.gps_timing.invalidate();
+        self.stationary = Default::default();
+        errors.checksum_rejections = self.gps_parser.checksum_rejections();
+        diagnostics.record_gps_transport(errors);
+    }
+
+    pub fn observe_bias(&self, collection: &mut BiasCollection) {
+        collection.observe_accel(
+            self.last_imu_us,
+            self.imu_parser.data(),
+            self.last_angle_us,
+            self.last_gyro_us,
+        );
+    }
+
+    pub fn poll_imu(&mut self, read: Read<'_>) -> Option<(f32, u64, u32)> {
+        let now_us = read.time();
         let previous_us = self.last_imu_us;
         let mut accel_count: u32 = 0;
 
-        // Read all available bytes to prevent buffer overflow
-        while let Ok(n) = self.imu_uart.read(&mut buf, 0) {
-            if n == 0 {
-                break;
-            }
-
-            // Process each byte
-            for &byte in buf.iter().take(n) {
+        read.visit(|buf| {
+            for &byte in buf {
                 if let Some(packet_type) = self.imu_parser.feed_byte(byte, now_us) {
                     if packet_type == PacketType::Gyro {
                         self.last_gyro_us = now_us;
@@ -273,8 +277,13 @@ impl SensorManager {
                     }
                 }
             }
-        }
+        });
+        self.check_stationary_freshness(now_us);
+        crate::imu_interval::elapsed_seconds(previous_us, now_us, accel_count)
+            .map(|dt| (dt, now_us, accel_count))
+    }
 
+    pub fn check_stationary_freshness(&mut self, now_us: u64) {
         // Neither GPS nor IMU gaps may reuse earlier parked fixes on recovery.
         // poll_imu runs even when no packets arrived, so stale gaps clear the count.
         let now_ms = (now_us / 1000) as u32;
@@ -285,22 +294,15 @@ impl SensorManager {
         {
             self.stationary.invalidate();
         }
-
-        // Return result with packet count if we processed any Accel packets
-        crate::imu_interval::elapsed_seconds(previous_us, now_us, accel_count)
-            .map(|dt| (dt, now_us, accel_count))
     }
 
-    /// Poll GPS and return true if new fix available
-    ///
-    /// Reads all available bytes from UART buffer to prevent overflow.
     pub fn poll_gps(
         &mut self,
+        read: Read<'_>,
         server: Option<&TelemetryServerState>,
         diagnostics: &crate::diagnostics::DiagnosticsState,
     ) -> bool {
         let Self {
-            gps_uart,
             gps_parser,
             gps_timing,
             stationary,
@@ -310,7 +312,7 @@ impl SensorManager {
         let mut new_fix = false;
         let mut active = 0;
         let mut inactive = 0;
-        let outcome = crate::gps_rx::drain(&mut crate::gps_setup::Receiver(gps_uart), |bytes| {
+        let mut consume = |bytes: &[u8]| {
             for &byte in bytes {
                 let before = gps_parser.rmc_timing().sequence;
                 if crate::gps_ingest::feed_byte(gps_parser, byte, diagnostics) {
@@ -323,21 +325,34 @@ impl SensorManager {
                         } else {
                             inactive += 1;
                         }
-                        let host_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                        let host_us = read.time();
                         let fix = *gps_parser.last_fix();
-                        gps_timing.push(fix, host_us);
+                        let seq = server.map_or(0, |s| s.record_gps_event(timing, &fix, host_us));
+                        gps_timing.push_fix(fix, host_us, seq);
                         if fix.valid {
                             stationary.record_gps_fix((host_us / 1000) as u32);
                         } else {
                             stationary.invalidate();
                         }
-                        if let Some(server) = server {
-                            server.record_gps_event(timing, gps_parser.last_fix(), host_us);
-                        }
                     }
                 }
             }
-        });
+        };
+        let outcome = match &read {
+            Read::Direct(uart) => {
+                crate::gps_rx::drain(&mut crate::gps_setup::Receiver(uart), consume)
+            }
+            Read::Queued(chunk) => {
+                consume(chunk.bytes());
+                crate::gps_rx::Drain {
+                    loss: false,
+                    counters: crate::diagnostics::GpsTransportHealth {
+                        rx_bytes: chunk.bytes().len() as u32,
+                        ..Default::default()
+                    },
+                }
+            }
+        };
         if outcome.loss {
             gps_continuity.invalidate();
             gps_parser.invalidate_stream();
@@ -352,8 +367,35 @@ impl SensorManager {
         new_fix
     }
 
-    pub fn replay_gps_timing(&mut self, timer: &mut sensor_fusion::LapTimer, now_us: u64) -> u8 {
-        self.gps_timing.replay(timer, now_us)
+    pub fn arm_gps_timing(&mut self, at_us: u64) {
+        self.gps_timing.arm(at_us);
+    }
+
+    pub fn replay_gps_timing(
+        &mut self,
+        timer: &mut sensor_fusion::LapTimer,
+        now_us: u64,
+        server: Option<&TelemetryServerState>,
+        revision: u32,
+    ) -> u8 {
+        self.gps_timing
+            .replay_events(timer, now_us, |from_seq, seq, e, speed_mps, flags| {
+                if let Some(server) = server {
+                    server.record_crossing(
+                        seq,
+                        crate::gps_log::LapEvent {
+                            from_seq,
+                            fraction: e.fraction,
+                            speed_mps,
+                            timestamp_ms: e.timestamp_ms,
+                            line: e.line,
+                            outcome: e.outcome,
+                            flags,
+                            revision,
+                        },
+                    );
+                }
+            })
     }
 
     pub fn take_gps_discontinuity(&mut self) -> bool {

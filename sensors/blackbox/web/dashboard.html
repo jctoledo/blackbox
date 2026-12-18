@@ -665,6 +665,8 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
 .bbStartHold{max-height:calc(100dvh - 24px);overflow:auto;width:min(360px,calc(100vw - 24px));margin:auto;padding:26px;background:var(--surface);color:var(--text);border:1px solid var(--divider);border-radius:14px;text-align:center;font-family:Inter,sans-serif}
 .bbStartHold::backdrop{background:#000b;backdrop-filter:blur(8px)}.bbStartHold h2{font-size:26px;font-weight:600;letter-spacing:-.03em;margin-top:14px}.bbStartHold .bbNum{font:600 80px/1.3 var(--mono);color:var(--ok)}.bbStartHold progress{width:100%;height:5px;accent-color:var(--ok)}.bbStartHold p{font-size:13px;line-height:1.5;min-height:40px;margin-top:14px;color:var(--text-secondary)}.bbStartHold button{min-height:44px;width:100%;margin-top:12px;background:var(--bg);border:1px solid var(--divider);border-radius:6px;color:var(--text);font:600 14px Inter,sans-serif}
 @media(max-height:450px){.bbStartHold{padding:14px 20px}.bbStartHold h2{font-size:20px;margin-top:6px}.bbStartHold .bbNum{font-size:52px;line-height:1.1}.bbStartHold p{min-height:20px;margin-top:8px}.bbStartHold button{margin-top:8px}}
+#capture-fusion,#capture-crossings{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+label.bbRow:has(input[type=checkbox]){min-height:52px;gap:12px;cursor:pointer}
 </style></head>
 <body>
 
@@ -806,6 +808,8 @@ body.analysis-view .bbMini{grid-template-columns:1fr;gap:4px}
     <div class="bbGrid">
     <section class="bbDiagCard">
         <div class="bbCardHead">Recording</div>
+        <label class="bbRow"><span class="bbLbl">Record EKF diagnostics</span><input type="checkbox" id="capture-fusion"></label>
+        <label class="bbRow"><span class="bbLbl">Record crossing diagnostics</span><input type="checkbox" id="capture-crossings"></label>
         <div class="bbRow"><span class="bbLbl">Status</span><span class="bbVal" id="rec-status">Inactive</span></div>
         <div class="bbRow"><span class="bbLbl">Duration</span><span class="bbVal bbNum" id="rec-duration">--</span></div>
         <div class="bbRow"><span class="bbLbl">Chunks Saved</span><span class="bbVal bbNum" id="rec-chunks">0</span></div>
@@ -1234,7 +1238,7 @@ class DriveSession{
             const p=this.previous;
             if(!p){this.previous=driveAnchor(r);continue}
             const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
-            const reason=r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsBoundary===2?'boundary':r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0?'sequence':r.gpsHostUs<=p.gpsHostUs||dt<.02||dt>.3?'clock':Math.abs(r.sp-p.sp)/dt>15?'implausible':null;
+            const reason=r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsBoundary===2?'boundary':r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3?'sequence':r.gpsHostUs<=p.gpsHostUs||dt<.02||dt>.3?'clock':Math.abs(r.sp-p.sp)/dt>15?'implausible':null;
             if(reason){s.rejected[reason]++;this.previous=null;continue}
             s.distanceM=(s.distanceM??0)+(p.sp+r.sp)*.5*dt;s.knownGpsSeconds+=dt;s.intervalCount++;this.previous=driveAnchor(r);
         }
@@ -1324,6 +1328,7 @@ let rec=false,sessionId=null,chunkBuffer=[],chunkIndex=0,lastSaveMono=null,sessi
 let recordingContext=null,latestDriveRecording=null;
 let driveReadiness={at:null,gps:false,imu:false};
 let recoveredSessionCount=0;
+let recordFusionDiagnostics=false,recordCrossingDiagnostics=false,captureRates=null;
 let gpsCursor=null,gpsRequest=null,gpsLogStatus='GPS evidence is collected while recording.';
 let chunkWrite=null,recordingBusy=false,recordingError='';
 function commitStore(store,value){
@@ -1374,7 +1379,7 @@ async function startRecording(){
         if(!db)await openDB();
         await saveChunk();
         const started=Date.now(),metadata={status:'pending',requestedAt:started},id=await createRecordingSession(started,metadata);
-        const owner={sessionId:id,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
+        const owner={sessionId:id,diagnostics:recordFusionDiagnostics,crossings:recordCrossingDiagnostics,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
         owner.driveSession.apply({owner:id,type:'start',...recordingClock()});latestDriveRecording=null;
         resetGpsLogHealth(id);if(typeof resetPerformanceRuns==='function')resetPerformanceRuns();gpsCursor=null;gpsLogStatus='Waiting for GPS timestamp log…';sessionId=id;sessionStart=started;chunkIndex=0;lastSaveMono=null;rec=true;recordingError='';
         void captureRecordingMetadata(db,owner);
@@ -1428,18 +1433,37 @@ function gpsRows(batch,cursor,receivedAt){
     for(const e of batch.events){
         if(!e||!integer(e.seq)||e.seq===0||e.seq<=previous||e.seq>batch.latest_seq||!integer(e.host_us)||typeof e.active!=='boolean'||typeof e.accepted!=='boolean')throw Error('Invalid GPS event');
         for(const k of ['utc_us','date_ddmmyy','fractional_digits'])if(e[k]!==null&&!integer(e[k]))throw Error('Invalid GPS clock');
+        if(e.rx_dropped!=null&&!integer(e.rx_dropped))throw Error('Invalid acquisition loss count');
         if(e.utc_us!==null&&e.utc_us>=86401000000)throw Error('Invalid UTC');
         for(const k of ['lat','lon','speed_mps','course_rad'])if(e[k]!==null&&!Number.isFinite(e[k]))throw Error('Invalid GPS measurement');
         if(e.altitude_msl_m!=null&&!Number.isFinite(e.altitude_msl_m))throw Error('Invalid GPS elevation');
         previous=e.seq;
     }
     if(batch.events.length&&previous!==batch.latest_seq)throw Error('Incomplete GPS snapshot');
+    const details=new Map();
+    if(batch.details!=null){
+        if(!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid GPS details');
+        for(const detail of batch.details){
+            if(!integer(detail?.seq)||details.has(detail.seq)||!batch.events.some(e=>e.seq===detail.seq))throw Error('Invalid GPS detail sequence');
+            const values={};
+            for(const [scope,columns] of Object.entries(gpsDetailColumns())){
+                for(const key of columns){
+                    const value=detail[scope]?.[key];
+                    if(value==null)continue;
+                    if(!Number.isFinite(value))throw Error('Invalid GPS detail');
+                    values[(scope==='crossing'?'crossing_':'')+key]=value;
+                }
+            }
+            details.set(detail.seq,values);
+        }
+    }
     let next=cursor&&{...cursor},rows=[];
     for(const e of batch.events){
         const same=next&&next.boot===batch.boot_id;
         if(same&&e.seq<=next.seq)continue;
-        rows.push({t:receivedAt,rowType:1,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,gpsElevationM:e.altitude_msl_m??null,gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:same?0:next?2:1});
-        next={boot:batch.boot_id,seq:e.seq};
+        const gap=same&&e.rx_dropped!=null&&next.dropped!=null&&e.rx_dropped!==next.dropped;
+        rows.push({t:receivedAt,rowType:1,...details.get(e.seq),rx_dropped:e.rx_dropped,gpsSynthetic:batch.simulated?1:0,gpsBootId:batch.boot_id,gpsSeq:e.seq,gpsHostUs:e.host_us,gpsUtcUs:e.utc_us,gpsDate:e.date_ddmmyy,gpsFractionDigits:e.fractional_digits,gpsActive:e.active?1:0,gpsAccepted:e.accepted?1:0,lat:e.lat,lon:e.lon,sp:e.speed_mps,gpsCourse:e.course_rad,gpsElevationM:e.altitude_msl_m??null,gpsMissing:same?e.seq-next.seq-1:null,gpsBoundary:gap?3:same?0:next?2:1});
+        next={boot:batch.boot_id,seq:e.seq,dropped:e.rx_dropped};
     }
     return{rows,cursor:next};
 }
@@ -1467,10 +1491,13 @@ async function collectGpsLog(){
     const recording=sessionId;
     gpsRequest=(async()=>{
         try{
+          const owner=recordingContext;
+          if(owner)owner.gpsStartedAt=performance.now();
           let missed=0;
           for(let page=0;page<8;page++){
             const suffix=gpsCursor?'?boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const response=await requestDevice('/api/gps-log'+suffix);
+            const flags=owner?(suffix?'&':'?')+'diag='+(owner.diagnostics?1:0)+'&crossings='+(owner.crossings?1:0):'';
+            const response=await requestDevice('/api/gps-log'+suffix+flags,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
@@ -1483,13 +1510,24 @@ async function collectGpsLog(){
             if(!batch.has_more||!result.rows.length)break;
           }
         }catch(error){if(recording===sessionId&&(rec||recordingBusy)){noteGpsLogHealth(recording,'unavailable',false);gpsLogStatus='GPS timestamp log unavailable. Dashboard recording continues; check connection and firmware.'}console.warn(error)}
-        finally{updateRecUI()}
+        finally{
+            if(recording===sessionId&&recordingContext)recordingContext.gpsFinishedAt=performance.now();
+            updateRecUI();
+        }
     })();
     try{await gpsRequest}finally{gpsRequest=null}
 }
 function gpsSamplesToCSV(samples,includeHeader=true){
     const keys=['t','gpsBootId','gpsSeq','gpsHostUs','gpsUtcUs','gpsDate','gpsFractionDigits','gpsActive','gpsAccepted','lat','lon','sp','gpsCourse','gpsMissing','gpsBoundary','gpsSynthetic','gpsElevationM'];
-    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+    const {ekf,crossing}=gpsDetailColumns();
+    const extra=['rx_dropped',...ekf,...crossing.map(k=>'crossing_'+k)];
+    keys.push(...extra);
+    return (includeHeader?'browser_received_ms,boot_id,rmc_seq,host_parse_us,receiver_utc_us_of_day,receiver_date_ddmmyy,utc_fractional_digits,rmc_active,fix_accepted,gps_lat,gps_lon,speed_mps,course_rad,missing_before,boundary,synthetic,gps_elevation_m,'+extra.join(',')+'\n':'')+samples.filter(r=>r.rowType===1).map(r=>keys.map(k=>Number.isFinite(r[k])?r[k]:'').join(',')).join('\n')+'\n';
+}
+
+function gpsDetailColumns(){
+    return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us'],
+        crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']};
 }
 
 function driveDuration(ms){
@@ -1543,6 +1581,8 @@ function updateRecUI(){
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
     $('gps-log-status').textContent=gpsLogStatus;
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
+    $('capture-fusion').disabled=rec||recordingBusy;
+    $('capture-crossings').disabled=rec||recordingBusy;
     const dot=$('recDot'),txt=$('recTxt'),btn=$('menu-rec'),dbtn=$('diag-rec'),stat=$('rec-status');
     if(rec){
         dot.classList.add('rec');txt.textContent='REC';btn.textContent='Stop recording';dbtn.textContent='Stop recording';dbtn.classList.add('recording');
@@ -2806,7 +2846,7 @@ class StationaryStartCapture{
         const p=this.previous;if(p&&r.gpsBootId===p.gpsBootId&&r.gpsSeq===p.gpsSeq)return;
         this.previous=r;
         const dt=p?(r.gpsUtcUs-p.gpsUtcUs)/1000:0;
-        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<20||dt>300))this.reset('GPS interrupted · restarting');
+        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<20||dt>300))this.reset('GPS interrupted · restarting');
         if(r.sp>.3){this.reset('Stop at the start');return}
         if(this.count){const north=(r.lat-this.lat)*111320,east=(r.lon-this.lon)*111320*Math.cos(this.lat*Math.PI/180),distance=Math.hypot(east,north);if(distance>10){this.reset('GPS position wandering · restarting')}else this.spreadM=Math.max(this.spreadM,distance)}
         if(this.firstUs===null)this.firstUs=r.gpsUtcUs;
@@ -3257,7 +3297,7 @@ class RollingRuns{
         this.previous=r;
         if(!p){this.belowSince=r.sp<lo-.44704?r.gpsUtcUs:null;this.leadSynthetic=this.belowSince!==null&&r.gpsSynthetic?1:0;this.status='Waiting for speed';return}
         const dt=(r.gpsUtcUs-p.gpsUtcUs)/1e6;
-        if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
+        if(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<.02||dt>.3){this.abort('GPS gap or clock boundary');this.belowSince=null;return}
         if(Math.abs(r.sp-p.sp)/dt>15){this.abort('Implausible speed change');this.belowSince=null;return}
         if(r.sp<lo-.44704){
             if(this.attempt)this.abort('Below start speed');
@@ -3294,7 +3334,7 @@ class StandingRuns extends RollingRuns{
         if(p&&r.gpsBootId===p.gpsBootId&&r.gpsSeq===p.gpsSeq)return;
         this.previous=r;
         const dt=p?(r.gpsUtcUs-p.gpsUtcUs)/1e6:0;
-        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||dt<.02||dt>.3)){this.abort('GPS gap or clock boundary');return}
+        if(p&&(r.gpsBootId!==p.gpsBootId||r.gpsDate!==p.gpsDate||r.gpsSeq!==p.gpsSeq+1||r.gpsMissing>0||r.gpsBoundary===3||dt<.02||dt>.3)){this.abort('GPS gap or clock boundary');return}
         if(p&&Math.abs(r.sp-p.sp)/dt>15){this.abort('Implausible speed change');return}
         if(r.sp<=.3){
             if(this.attempt)this.abort('Returned to rest');
@@ -4050,6 +4090,7 @@ async function updateDiag(){
         $('wifi-mode').textContent=d.wifi.mode;
         $('wifi-ssid').textContent=d.wifi.ssid;
         $('telem-hz').textContent=d.config.telemetry_hz+' Hz';
+        captureRates={expected:d.sensor_rates.gps_expected};
         $('gps-model').textContent=d.config.gps_model;
         const imuEl=$('imu-rate');
         imuEl.textContent=d.sensor_rates.imu_hz.toFixed(0)+'/'+d.sensor_rates.imu_expected.toFixed(0)+' Hz';
@@ -4123,6 +4164,8 @@ $('menu-btn').onclick=()=>$('menu-overlay').classList.add('open');
 $('menu-overlay').onclick=e=>{if(e.target===$('menu-overlay'))$('menu-overlay').classList.remove('open')};
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('menu-overlay').classList.contains('open')){event.preventDefault();$('menu-overlay').classList.remove('open');$('menu-btn').focus()}});
 
+$('capture-fusion').onchange=event=>{recordFusionDiagnostics=event.target.checked};
+$('capture-crossings').onchange=event=>{recordCrossingDiagnostics=event.target.checked};
 $('menu-rec').onclick=$('diag-rec').onclick=async()=>{
     $('menu-overlay').classList.remove('open');
     if(rec)await stopRecording();else await startRecording();
@@ -5042,7 +5085,16 @@ setInterval(()=>{
 },1000);
 
 setInterval(updateDiag,1000);
-setInterval(()=>{if(rec)collectGpsLog()},1000);
+// Offset GPS reads from the 1 Hz status poll. Target 6–7 diagnostic fixes
+// per request at 25 Hz. Skip late ticks instead of sending catch-up bursts.
+function pollRecordingGps(){
+    if(!rec||gpsRequest)return;
+    const owner=recordingContext,now=performance.now();
+    const light=!owner?.diagnostics||captureRates?.expected<=5;
+    if(now-owner?.gpsStartedAt<(light?450:200)||now-owner?.gpsFinishedAt<75)return;
+    void collectGpsLog();
+}
+setTimeout(()=>{pollRecordingGps();setInterval(pollRecordingGps,250)},125);
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){checkpointDrive();if(recordingContext)saveChunk().catch(console.error)}});
 window.addEventListener('pagehide',()=>{checkpointDrive();if(recordingContext||chunkBuffer.length)saveChunk().catch(console.error)});

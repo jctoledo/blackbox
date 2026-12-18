@@ -218,9 +218,24 @@ impl TelemetryServerState {
         timing: ublox_gps::RmcTiming,
         fix: &ublox_gps::GpsFix,
         host_us: u64,
-    ) {
+    ) -> u64 {
+        self.gps_log
+            .lock()
+            .map_or(0, |mut log| log.stage(timing, fix, host_us))
+    }
+    pub fn record_rx_loss(&self, lost: u32) {
         if let Ok(mut log) = self.gps_log.lock() {
-            log.push(timing, fix, host_us);
+            log.note_loss(lost);
+        }
+    }
+    pub fn record_crossing(&self, seq: u64, event: crate::gps_log::LapEvent) {
+        if let Ok(mut log) = self.gps_log.lock() {
+            log.crossing(seq, event);
+        }
+    }
+    pub fn finish_gps_batch(&self, sample: Option<crate::gps_log::EkfSample>) {
+        if let Ok(mut log) = self.gps_log.lock() {
+            log.finish(sample);
         }
     }
 
@@ -483,12 +498,13 @@ impl TelemetryServer {
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));
-                let snapshot = gps_state
-                    .gps_log
-                    .lock()
-                    .ok()
-                    .map(|log| log.snapshot_since(cursor));
-                let json = serde_json::to_string(&snapshot).unwrap_or_else(|_| "null".into());
+                let snapshot = gps_state.gps_log.lock().ok().map(|log| {
+                    log.snapshot(
+                        cursor,
+                        parameter("diag") == Some("1"),
+                        parameter("crossings") == Some("1"),
+                    )
+                });
                 let mut response = req.into_response(
                     200,
                     None,
@@ -497,7 +513,11 @@ impl TelemetryServer {
                         ("Cache-Control", "no-store"),
                     ],
                 )?;
-                response.write_all(json.as_bytes())?;
+                if let Some(page) = snapshot {
+                    page.write_chunks(|bytes| response.write_all(bytes))?;
+                } else {
+                    response.write_all(b"null")?;
+                }
                 Ok(())
             },
         )?;
