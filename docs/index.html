@@ -10,11 +10,11 @@
     <meta property="og:title" content="Blackbox - Open Source Vehicle Telemetry">
     <meta property="og:description" content="Build an open-source GPS lap timer with Rust firmware. Compare laps and save telemetry in your browser.">
     <meta property="og:url" content="https://jctoledo.github.io/blackbox/">
-    <meta property="og:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v17.jpg">
+    <meta property="og:image" content="https://jctoledo.github.io/blackbox/assets/dashboard-cluster-beta11.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Blackbox | GPS lap timing and open vehicle telemetry">
     <meta name="twitter:description" content="An ESP32-C3 lap timer with Rust firmware, GPS and IMU sensing, and a dashboard on local Wi-Fi.">
-    <meta name="twitter:image" content="https://jctoledo.github.io/blackbox/dashboard-cluster-v17.jpg">
+    <meta name="twitter:image" content="https://jctoledo.github.io/blackbox/assets/dashboard-cluster-beta11.jpg">
     <meta name="robots" content="index,follow,max-image-preview:large">
     <meta name="theme-color" content="#090d12">
     <link rel="sitemap" type="application/xml" href="sitemap.xml">
@@ -93,16 +93,16 @@
                 <p class="hero-sub">Build an open-source ESP32-C3 lap timer. See speed, lap times and g-forces in your browser over local Wi-Fi.</p>
                 <div class="hero-ctas">
                     <!-- Keep the beta demo entry here when updating the published preview. -->
-                    <a href="beta10/demo.html" class="btn btn-primary">Try the beta demo</a>
+                    <a href="beta11/demo.html" class="btn btn-primary">Try the beta demo</a>
                     <a href="#flash" class="btn btn-secondary">Install firmware</a>
                 </div>
                 <a href="#real-drive" class="hero-link">Compare two recorded laps <span aria-hidden="true">↓</span></a>
             </div>
             <figure class="hero-dashboard">
-                <a class="screen-link" href="assets/dashboard-portrait-beta10.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot">
-                    <img src="assets/dashboard-portrait-beta10.jpg" alt="Portrait dashboard showing elapsed lap time, reference delta, speed and recording controls" width="390" height="844" fetchpriority="high">
+                <a class="screen-link" href="assets/dashboard-portrait-beta11.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot">
+                    <img src="assets/dashboard-portrait-beta11.jpg" alt="Portrait dashboard showing elapsed lap time, reference delta, speed and recording controls" width="390" height="844" fetchpriority="high">
                 </a>
-                <figcaption>Beta.10 dashboard · Simulated telemetry</figcaption>
+                <figcaption>Beta.11 dashboard · Simulated telemetry</figcaption>
             </figure>
         </div>
         <div class="motion-preferences"><button class="motion-toggle" id="motion-toggle" type="button" aria-controls="hero-video" hidden>Pause background video</button></div>
@@ -162,8 +162,8 @@
             </div>
             <figure class="cluster-stage">
                 <div class="screen-label"><span>Landscape dashboard</span><span>Simulated telemetry</span></div>
-                <a class="screen-link" href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v17.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" loading="lazy"></a>
-                <figcaption><span>Tap or swipe in the demo to change instruments.</span><a href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
+                <a class="screen-link" href="assets/dashboard-cluster-beta11.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="assets/dashboard-cluster-beta11.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" loading="lazy"></a>
+                <figcaption><span>Swipe to change instruments. In G-meter, tap 3s trace to see the last three seconds of cornering, braking and acceleration.</span><a href="assets/dashboard-cluster-beta11.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
             </figure>
             <div class="dashboard-links">
                 <a class="preview-link" href="guides/first-drive.html">Set up your phone</a>
@@ -315,7 +315,7 @@
 
             <div class="flasher-grid">
                 <div class="flasher-panel">
-                    <h3>Install a release</h3><p class="release-note">For the split IMU and GPS timing test, choose <strong>NEO-M9N / 25 Hz</strong> and <strong>v0.0.9-beta.10.1</strong>. In Diagnostics, enable <strong>Record EKF diagnostics</strong> only. Leave crossing diagnostics off. Once parked, export both the GPS and session CSVs.</p>
+                    <h3>Install a release</h3><p class="release-note">For the split IMU and GPS timing test, choose <strong>NEO-M9N / 25 Hz</strong> and <strong>v0.0.9-beta.11</strong>. In Diagnostics, enable <strong>Record EKF diagnostics</strong> only. Leave crossing diagnostics off. Once parked, export both the GPS and session CSVs.</p>
                     <p class="release-note">Choose the NEO-6M build if your board has a 6M receiver. Stable firmware is <strong>v0.0.8</strong>. <a href="https://github.com/jctoledo/blackbox/releases">Release notes and older downloads</a></p>
                     <p class="release-note">Android: connect the ESP32-C3 directly with a data-capable USB cable (or USB OTG adapter), allow USB access, and keep Chrome open with the screen awake until installation finishes. Your phone must support USB host/OTG and power the board. Use mobile data or another internet connection to load the installer and firmware before joining Blackbox Wi-Fi. iPhone USB flashing is not supported.</p>
                     <div class="form-group">
