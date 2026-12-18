@@ -5,6 +5,13 @@ use wt901::ImuData;
 
 pub const MAX_IMU_AGE_MS: u32 = 200;
 
+/// Experimental (task priority, blocking delay in ticks). At 1 kHz the
+/// deliberate wait is 1–2 ms, shorter than a nominal 5 ms IMU period.
+/// Preserve ordinary scheduling for station mode and other configurations.
+pub fn sensor_schedule(http: bool, m9n: bool, rate_hz: u8, tick_hz: u32) -> Option<(u32, u32)> {
+    (http && m9n && rate_hz == 25 && tick_hz == 1000).then_some((6, 2))
+}
+
 /// Interval between nonempty accelerometer drains on the monotonic receive clock.
 #[derive(Clone, Copy)]
 pub struct AccelInterval {

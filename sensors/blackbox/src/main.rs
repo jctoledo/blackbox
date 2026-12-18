@@ -586,7 +586,21 @@ fn main() {
     let mut was_wifi_connected = true;
     let mut was_mqtt_connected = true;
 
+    // Only the instrumented M9N dashboard trial changes scheduling. In
+    // esp-idf-svc 0.51.0 the HTTP task runs at priority 5. Run the sensor
+    // loop above it, then block after each iteration so HTTP can make progress.
+    let schedule = imu_evidence::sensor_schedule(
+        telemetry_state.is_some(),
+        config.gps.model == config::GpsModel::NeoM9n,
+        config.gps.update_rate_hz,
+        esp_idf_hal::delay::TICK_RATE_HZ,
+    );
     info!("=== Entering main loop ===");
+    if let Some((priority, _)) = schedule {
+        // SAFETY: called by the main task after setup. A null handle names
+        // the calling task. Priority 6 is within the ESP32-C3 priority range.
+        unsafe { esp_idf_svc::sys::vTaskPrioritySet(core::ptr::null_mut(), priority) };
+    }
 
     loop {
         let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
@@ -1337,5 +1351,12 @@ fn main() {
 
         // Update LED status
         status_mgr.update_led(gps_locked, now_ms);
+
+        // No locks are held here. A relative delay leaves at least one tick
+        // for lower priority tasks even when this iteration overran its slot.
+        if let Some((_, ticks)) = schedule {
+            // SAFETY: the scheduler is running and this is task context.
+            unsafe { esp_idf_svc::sys::vTaskDelay(ticks) };
+        }
     }
 }

@@ -98,3 +98,31 @@ fn gyro_and_angle_changes_explain_yaw_across_a_skipped_interval() {
     let error = ekf.yaw() - start - window.gyro_yaw_delta_rad - window.yaw_correction_rad;
     assert!(error.sin().atan2(error.cos()).abs() < 1e-6);
 }
+
+#[test]
+fn scheduled_sensor_loop_has_http_time_and_recovers_after_a_stall() {
+    use blackbox_host_tests::imu_evidence::sensor_schedule;
+
+    for (http, m9n, rate, ticks) in [
+        (false, true, 25, 1000),
+        (true, false, 5, 1000),
+        (true, true, 5, 1000),
+        (true, true, 25, 100),
+    ] {
+        assert_eq!(sensor_schedule(http, m9n, rate, ticks), None);
+    }
+    let (priority, delay) = sensor_schedule(true, true, 25, 1000).unwrap();
+    assert!(priority > 5 && priority < 25);
+    assert!((2..5).contains(&delay));
+
+    // Relative blocking after each completed pass avoids immediate catch-up
+    // loops. Neither scheduling nor an HTTP overrun changes the dt guard.
+    let mut previous = 10_000_u64;
+    for (work_us, expected) in [(800, true), (90_000, false), (1400, true)] {
+        let end = previous + work_us;
+        let wake = (end / 1000 + u64::from(delay)) * 1000;
+        assert!(wake - end >= 1000);
+        assert_eq!(interval(previous, wake).measured_dt().is_some(), expected);
+        previous = wake;
+    }
+}
