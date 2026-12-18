@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The phone dashboard puts Speed, G-meter, Peaks and Runs within reach in portrait. In landscape, the G-meter takes the wider pane. Switch between the load map and a three-second trace, with a fixed ±0.5, ±1 or ±2 g scale per axis.
+
 ### Fixed
 - Live speed shows a dash and a GPS or connection status when data is unavailable, including after changing units. A fresh stationary sample shows zero.
 - Signed timing deltas keep the sign, zero and decimal point at full contrast.
