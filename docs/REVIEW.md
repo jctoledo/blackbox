@@ -371,3 +371,22 @@ Local `target` artifacts were host builds; GPS compile settings were not recover
 The M9N path assumed factory baud despite persistent prior configuration, never consumed ACK/readback, left message rates at receiver defaults while selecting high navigation rate, and silently lacked UART error evidence. rc.17 replaces that startup path with bounded baud discovery, verified RAM-only settings, a reduced default traffic profile and UART diagnostics. These correct concrete firmware weaknesses; they are not proof that receiver-declared invalid fixes were caused by UART saturation. Retain that distinction in follow-up measurements.
 
 Primary references: [NEO-M9N integration manual](https://content.u-blox.com/sites/default/files/NEO-M9N_Integrationmanual_UBX-19014286.pdf), especially configuration ACKs, default output traffic and UART bandwidth; [M9 SPG 4.04 interface description](https://content.u-blox.com/sites/default/files/u-blox-M9-SPG-4.04_InterfaceDescription_UBX-21022436.pdf) for configuration keys and VALSET/VALGET formats.
+
+## Reconciliation of the December 2026 firmware history
+
+The release line through `v0.0.9-beta.10.1` (a03c9f41) split from main at
+ef85dc0b before rc.17. The installer PRs published choices for that line.
+The merge records the released commits and brings over the four offline
+analysis scripts. It keeps the firmware and regression suites from adfaefab.
+
+Use the exact tag to reproduce an old drive. Ancestry alone does not mean a
+trial ran in a main build. A straight replacement would remove verified M9N
+startup, 512-fix GPS history, correlated EKF covariance, saved-drive replay,
+stationary start capture and asynchronous decisions. Port the trial features
+separately against those tests. In particular, compare startup yaw history,
+forward-impulse and shadow-speed evidence, the M9N velocity tuning and
+independent UART readers against main before carrying them into a new build.
+
+For the original firmware changes compare ef85dc0b with a03c9f41 directly.
+Git already considers that line merged. A future merge of the same tag will
+not reapply those changes.

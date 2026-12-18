@@ -12,6 +12,10 @@ Blackbox is an ESP32-C3 GPS/WT901 telemetry instrument. Firmware uses ESP-IDF an
 - Embedded builds run from `sensors/blackbox` with explicit `GPS_MODEL=m9n GPS_RATE=25` or `GPS_MODEL=6m GPS_RATE=5`, nightly-2025-10-18, locked dependencies and Clippy warnings denied.
 - Keep assertions focused on physical invariants, state transitions, persistence failures and protocol boundaries. Do not mistake passing synthetic tests for hardware acceptance.
 
+## Firmware releases
+
+Merge firmware, tests and changelog into `main` before tagging any stable, RC or beta build. Wait for CI on the merged commit. From a clean, updated `main`, preview with `scripts/release.sh vX.Y.Z-beta.1`. For an authorized release repeat with `--push`. The helper tags the exact origin/main commit. Actions checks that tip again before building both receivers. If main advances before validation, use a new version after CI passes. Never move or reuse a published tag.
+
 ## Critical boundaries
 
 GPS course is clockwise from north; local east/north bearings and timing-line directions use mathematical angles. Convert `π/2 − course` only where required. Track recording already produces mathematical directions. Verify mounting/WT901 yaw semantics with real data rather than assuming automatic calibration.

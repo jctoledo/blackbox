@@ -1,105 +1,39 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+# Preview a release by default. Only --push creates and publishes a tag.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-VERSION=$1
+fail() { echo "$*" >&2; exit 1; }
+version=${1:-}
+mode=${2:---preview}
+[[ $# -le 2 && $mode =~ ^--(preview|push|verify)$ ]] ||
+    fail "Usage: scripts/release.sh vX.Y.Z[-prerelease] [--push]"
+[[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?$ ]] ||
+    fail "Expected a release tag such as v1.2.3 or v1.2.3-beta.1"
 
-if [ -z "$VERSION" ]; then
-    echo "Usage: ./scripts/release.sh v0.0.1"
-    exit 1
+if [[ $mode == --verify ]]; then
+    # Actions checks out the pushed tag with full history, including origin/main.
+    [[ $GITHUB_REF == "refs/tags/$version" ]] || fail "Expected a tag push"
+    target=$(git rev-parse --verify "refs/tags/$version^{commit}")
+    [[ $target == "$GITHUB_SHA" && $target == "$(git rev-parse HEAD)" ]] ||
+        fail "Tag no longer matches the triggering commit"
+    [[ $target == "$(git rev-parse --verify refs/remotes/origin/main)" ]] ||
+        fail "Release tags must point to the current origin/main tip"
+    exit 0
 fi
 
-# Validate version format
-if [[ ! $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Error: Version must be in format vX.Y.Z (e.g., v0.0.1)"
-    exit 1
+[[ $(git branch --show-current) == main ]] || fail "Switch to main first"
+changes=$(git status --porcelain)
+[[ -z $changes ]] || fail "Use a clean main checkout"
+git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+target=$(git rev-parse --verify refs/remotes/origin/main)
+[[ $(git rev-parse HEAD) == "$target" ]] || fail "Local main differs from origin/main"
+ref="refs/tags/$version"
+if git show-ref --verify --quiet "$ref"; then fail "Local tag already exists"; fi
+existing=$(git ls-remote --refs origin "$ref")
+[[ -z $existing ]] || fail "Remote tag already exists"
+echo "Release $version from origin/main at $target"
+if [[ $mode == --push ]]; then
+    git tag -a "$version" "$target" -m "Release $version"
+    git push --no-follow-tags origin "$ref:$ref"
 fi
-
-# Find repo root (directory containing .git)
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-
-# Verify we found the repo root
-if [ ! -d "$REPO_ROOT/.git" ]; then
-    echo "Error: Could not find repository root (no .git directory)"
-    exit 1
-fi
-
-if [ ! -d "$REPO_ROOT/sensors/blackbox" ]; then
-    echo "Error: Could not find sensors/blackbox directory"
-    exit 1
-fi
-
-echo "======================================"
-echo "Building Blackbox Release $VERSION"
-echo "======================================"
-echo ""
-echo "Repository: $REPO_ROOT"
-echo ""
-
-# Navigate to firmware directory
-cd "$REPO_ROOT/sensors/blackbox"
-
-# Build optimized firmware
-echo "📦 Building optimized firmware..."
-cargo build --release
-
-if [ $? -ne 0 ]; then
-    echo "❌ Build failed!"
-    exit 1
-fi
-
-echo "✅ Build successful!"
-echo ""
-
-# Generate flashable binary with bootloader
-echo "🔨 Generating flashable binary (with bootloader)..."
-cargo espflash save-image \
-    --chip esp32c3 \
-    --release \
-    --merge \
-    "blackbox-${VERSION}.bin"
-
-if [ $? -ne 0 ]; then
-    echo "❌ Binary generation failed!"
-    exit 1
-fi
-
-echo "✅ Binary created: $REPO_ROOT/sensors/blackbox/blackbox-${VERSION}.bin"
-echo ""
-
-# Get binary size
-BIN_SIZE=$(ls -lh "blackbox-${VERSION}.bin" | awk '{print $5}')
-echo "📊 Binary size: $BIN_SIZE"
-echo ""
-
-echo "======================================"
-echo "Release build complete!"
-echo "======================================"
-echo ""
-echo "Binary location: $REPO_ROOT/sensors/blackbox/blackbox-${VERSION}.bin"
-echo ""
-echo "Next steps:"
-echo "1. Test the binary:"
-echo "   espflash write-bin 0x0 $REPO_ROOT/sensors/blackbox/blackbox-${VERSION}.bin"
-echo ""
-echo "2. Commit any remaining changes:"
-echo "   git add ."
-echo "   git commit -m 'Prepare release ${VERSION}'"
-echo "   git push origin ap_enabled"
-echo ""
-echo "3. Merge your PR on GitHub"
-echo ""
-echo "4. Create and push the tag:"
-echo "   git checkout main"
-echo "   git pull origin main"
-echo "   git tag -a ${VERSION} -m 'Release ${VERSION} - Access Point Mode + Mobile Dashboard'"
-echo "   git push origin ${VERSION}"
-echo ""
-echo "5. Create GitHub release with binary:"
-echo "   cd $REPO_ROOT"
-echo "   gh release create ${VERSION} \\"
-echo "     --title '${VERSION} - Access Point Mode + Mobile Dashboard' \\"
-echo "     --notes-file release-notes.md \\"
-echo "     sensors/blackbox/blackbox-${VERSION}.bin"
-echo ""
-echo "Or use the web UI: https://github.com/jctoledo/blackbox/releases/new?tag=${VERSION}"
