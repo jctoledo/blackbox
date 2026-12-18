@@ -63,7 +63,9 @@ test('horizontal swipes cycle instrument tabs without changing timing or recordi
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
  events.touchstart(start);events.touchend({changedTouches:[{clientX:60,clientY:240}]});
  assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
- classes.add('analysis-view');
+ classes.add('drive-view');
+ events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
+ classes.delete('drive-view');classes.add('analysis-view');
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
 });
 test('sustained effort qualifies low-speed acceleration in explicit metres per second',()=>{

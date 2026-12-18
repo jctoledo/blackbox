@@ -673,32 +673,32 @@ body.cluster-view .bbDriveBody{overflow:auto}
 body.cluster-view:has(.bbLapCard.inactive) .bbApp{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
 body.cluster-view .bbDriveMetrics{flex:0 0 auto}
 body.cluster-view .bbDrivePanel{gap:6px}
-body:not(.analysis-view):not(.cluster-peaks):not(.cluster-runs):not(.cluster-forces) .bbApp .bbGReadoutRow{display:flex!important;flex:none;width:100%;margin:0;padding:10px 8px;border-top:1px solid var(--divider)}
+body:not(.analysis-view):not(.cluster-peaks):not(.cluster-runs):not(.cluster-forces):is(.cluster-view,:not(.drive-view)) .bbApp .bbGReadoutRow{display:flex!important;flex:none;width:100%;margin:0;padding:10px 8px;border-top:1px solid var(--divider)}
 body:not(.analysis-view) .bbGReadoutVal{font:500 22px/1.2 var(--mono)}
 .bbGReadoutVal .bbVal{font:inherit}
 body:not(.analysis-view) .bbGReadoutLbl{font:11px/1.2 Inter,sans-serif;color:var(--text-secondary)}
-body:not(.cluster-view):not(.analysis-view) .bbClusterTabs{display:flex;min-height:44px;border-block:1px solid var(--divider);background:var(--surface)}
-body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button{font-size:13px;color:var(--text-secondary)}
-body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{color:var(--text);border-bottom:3px solid currentColor}
-body:not(.cluster-view):not(.analysis-view).cluster-runs .bbClusterRuns,
-body:not(.cluster-view):not(.analysis-view).cluster-peaks .bbClusterPeaks{display:flex;flex-direction:column}
-body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotWrap,
-body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGReadoutRow{display:flex!important}
-body:not(.cluster-view):not(.analysis-view) .bbForceSummary{width:100%;max-width:360px}
-body:not(.cluster-view):not(.analysis-view) .bbGExpand{display:none}
-body:not(.cluster-view):not(.analysis-view) .bbLapCard.inactive{padding:0}
-body:not(.cluster-view):not(.analysis-view) .bbDriveActions{display:none}
+body:not(.drive-view):not(.analysis-view) .bbClusterTabs{display:flex;min-height:44px;border-block:1px solid var(--divider);background:var(--surface)}
+body:not(.drive-view):not(.analysis-view) .bbClusterTabs button{font-size:13px;color:var(--text-secondary)}
+body:not(.drive-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{color:var(--text);border-bottom:3px solid currentColor}
+body:not(.drive-view):not(.analysis-view).cluster-runs .bbClusterRuns,
+body:not(.drive-view):not(.analysis-view).cluster-peaks .bbClusterPeaks{display:flex;flex-direction:column}
+body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotWrap,
+body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGReadoutRow{display:flex!important}
+body:not(.drive-view):not(.analysis-view) .bbForceSummary{width:100%;max-width:360px}
+body:not(.drive-view):not(.analysis-view) .bbGExpand{display:none}
+body:not(.drive-view):not(.analysis-view) .bbLapCard.inactive{padding:0}
+body:not(.drive-view):not(.analysis-view) .bbDriveActions{display:none}
 body.drive-view:not(.cluster-view) .bbDriveActions{display:flex}
-body:not(.cluster-view):not(.analysis-view) .bbGCard{display:flex!important;flex-direction:column}
-body:not(.cluster-view):not(.analysis-view) .bbGTop{order:-1}
-body:not(.cluster-view):not(.analysis-view) .bbRunOptions{position:relative;top:auto;max-height:222px;padding-block:0;margin-top:6px}
-body:not(.cluster-view):not(.analysis-view) .bbPeakGrid dd{font:500 26px var(--mono);margin:4px 0 0}
-body:not(.cluster-view):not(.analysis-view) .bbPeakScope,body:not(.cluster-view):not(.analysis-view) .bbPeakNote{padding:10px 18px;font:12px Inter,sans-serif;color:var(--text-secondary)}
-body:not(.cluster-view):not(.analysis-view) .bbNoticeStack{order:-4}
-body:not(.cluster-view):not(.analysis-view) .bbLapCard.active{order:-3}
-body:not(.cluster-view):not(.analysis-view) .bbGCard{order:-2}
-body:not(.cluster-view):not(.analysis-view) .bbLapCard.inactive{order:-1}
-body:not(.cluster-view):not(.analysis-view) .bbClusterRuns .bbRunAction{display:none}
+body:not(.drive-view):not(.analysis-view) .bbGCard{display:flex!important;flex-direction:column}
+body:not(.drive-view):not(.analysis-view) .bbGTop{order:-1}
+body:not(.drive-view):not(.analysis-view) .bbRunOptions{position:relative;top:auto;max-height:222px;padding-block:0;margin-top:6px}
+body:not(.drive-view):not(.analysis-view) .bbPeakGrid dd{font:500 26px var(--mono);margin:4px 0 0}
+body:not(.drive-view):not(.analysis-view) .bbPeakScope,body:not(.drive-view):not(.analysis-view) .bbPeakNote{padding:10px 18px;font:12px Inter,sans-serif;color:var(--text-secondary)}
+body:not(.drive-view):not(.analysis-view) .bbNoticeStack{order:-4}
+body:not(.drive-view):not(.analysis-view) .bbLapCard.active{order:-3}
+body:not(.drive-view):not(.analysis-view) .bbGCard{order:-2}
+body:not(.drive-view):not(.analysis-view) .bbLapCard.inactive{order:-1}
+body:not(.drive-view):not(.analysis-view) .bbClusterRuns .bbRunAction{display:none}
 body.drive-view:not(.cluster-view).cluster-runs .bbClusterRuns .bbRunAction{display:block}
 body:not(.analysis-view) .bbSpeed.peak{color:var(--text);text-shadow:none}
 body:not(.analysis-view):not(.cluster-view) .bbApp .bbSpeed{font-size:clamp(64px,18vw,94px)}
@@ -710,7 +710,7 @@ body:not(.analysis-view) .bbGReadoutCol{position:relative;padding-bottom:8px}
 body:not(.analysis-view):not(.cluster-forces) .bbLoadRail{display:block;position:absolute;inset:auto 12% 0;height:4px;background:linear-gradient(to right,transparent 49.5%,var(--text-secondary) 49.5% 50.5%,transparent 50.5%),var(--divider)}
 .bbLoadRail::after{content:"";position:absolute;left:var(--start);width:var(--fill);height:100%;background:var(--text-secondary)}
 @media(max-width:600px){body:not(.cluster-view) .bbTopbar{flex-direction:row;align-items:center;justify-content:space-between}body:not(.cluster-view) .bbTopRight{flex:0 1 auto}}
-body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{width:min(52vw,210px);height:min(52vw,210px);margin:8px auto}
+body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{width:min(52vw,210px);height:min(52vw,210px);margin:8px auto}
 /* Phone instruments. The app scrolls independently beneath the status bar. */
 :root{--action:#d7ff45;--action-ink:#131b07}
 .bbBrandToggle,.bbDiag,.bbMenuItem,.bbRecBtn,.bbModalClose,.bbModalHeader button,.bbActiveTrackClear,.bbNoticeDismiss,.bbToastBtn,#range-val,.bbGExpand{min-height:44px;min-width:44px}
@@ -769,25 +769,25 @@ body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{
  .bbLapHistValue,.bbLapHistValue.delta{font-size:clamp(15px,4.6vw,24px);letter-spacing:-.045em}
  .bbLapProgress{padding:9px var(--pad);font-size:13px}
  .bbLapResult{padding:9px 12px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:var(--pad);gap:8px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:var(--pad);gap:8px}
  .bbGTopLeft{min-width:0}
  .bbSpeedLine{gap:8px;justify-content:flex-start}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbSpeed{font-size:clamp(72px,23vw,124px);line-height:1;font-weight:650;letter-spacing:-.075em}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeed{font-size:clamp(72px,23vw,124px);line-height:1;font-weight:650;letter-spacing:-.075em}
  .bbUnit{font:600 16px/1 Inter,sans-serif;margin:0;color:var(--text-secondary)}
  .bbInstrumentLabel,.bbDriveLabel,.bbPeakGrid dt,.bbRunMetrics dt{font:550 13px/1.25 Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--text-secondary)}
  body:not(.cluster-view) .bbApp .bbSpeedMaximum{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-end;align-self:stretch;padding:0;opacity:1;font-size:12px;gap:9px}
  .bbSpeedMaximum #speed-maximum{font:600 clamp(26px,7.5vw,40px)/1.2 var(--mono);color:var(--text)}
  #speed-maximum-unit{display:block;text-align:right;font:500 13px Inter,sans-serif}
- body:not(.cluster-view):not(.analysis-view) .bbClusterTabs{min-height:50px;background:var(--bg);padding:4px;gap:2px}
- body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button{border:none;min-height:44px;font:600 clamp(13px,3.6vw,16px) Inter,sans-serif;letter-spacing:0;padding:0 2px;border-radius:9px}
- body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{background:var(--surface);border:1px solid var(--divider);color:var(--ok)}
+ body:not(.drive-view):not(.analysis-view) .bbClusterTabs{min-height:50px;background:var(--bg);padding:4px;gap:2px}
+ body:not(.drive-view):not(.analysis-view) .bbClusterTabs button{border:none;min-height:44px;font:600 clamp(13px,3.6vw,16px) Inter,sans-serif;letter-spacing:0;padding:0 2px;border-radius:9px}
+ body:not(.drive-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{background:var(--surface);border:1px solid var(--divider);color:var(--ok)}
  body:not(.analysis-view) .bbApp .bbGReadoutRow{padding:14px 6px}
  body:not(.analysis-view) .bbApp .bbGReadoutLbl{font:550 13px/1.2 Inter,sans-serif;text-transform:none;letter-spacing:0}
  body:not(.analysis-view) .bbApp .bbGReadoutVal{font:600 clamp(24px,7vw,34px)/1.25 var(--mono)}
  body:not(.analysis-view) .bbLoadRail{height:5px;border-radius:3px}
  .bbApp .bbPeakScope{position:static;white-space:normal}
  .bbPeakGrid{padding:12px var(--pad);gap:16px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGPlotFrame{width:min(64vw,290px);height:min(64vw,290px)}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGPlotFrame{width:min(64vw,290px);height:min(64vw,290px)}
  .bbApp .bbDrivePanel{padding:var(--pad);gap:14px}
  .bbLapCard.inactive .bbDrivePanel{padding-block:clamp(12px,2dvh,22px)}
  .bbDriveState{font-size:16px;font-weight:650}
@@ -824,8 +824,8 @@ body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{
 }
 @media(max-width:600px) and (max-height:780px){
  body:not(.cluster-view) .bbApp{gap:8px;padding-top:8px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTop{padding-block:10px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbSpeed{font-size:clamp(62px,19vw,95px)}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-block:10px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeed{font-size:clamp(62px,19vw,95px)}
  .bbApp .bbDrivePanel,.bbDriveBody{gap:7px}
  .bbLapHistory{padding-block:8px}
 }
@@ -834,7 +834,7 @@ body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{
  .bbApp .bbLapCard.inactive{background:var(--surface);border-left-color:var(--divider)}
  .bbApp .bbLapCard.active{border-left-width:3px}
  .bbApp .bbGReadoutRow .bbGReadoutCol{padding-bottom:12px}
- body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGCard:not(.expanded-g) .bbGPlotFrame{width:min(65vw,290px);height:min(65vw,290px)}
+ body:not(.drive-view):not(.analysis-view).cluster-forces .bbApp .bbGCard:not(.expanded-g) .bbGPlotFrame{width:min(65vw,290px);height:min(65vw,290px)}
  .bbModalHeader,.bbModalTitle{min-width:0}
 }
 .bbRunOptions .bbRunTabs button{min-width:0;flex:1;padding-inline:3px;font:600 13px/1.2 Inter,sans-serif}
@@ -853,10 +853,10 @@ body:not(.cluster-view):not(.analysis-view).cluster-forces .bbApp .bbGPlotFrame{
  .bbDriveNumber small{font-size:13px}
  .bbLapHistValue.long,.bbLapHistValue.delta.long{font-size:3.85vw;overflow-wrap:anywhere}
  .bbApp .bbSaveStatus:not([hidden]){padding-block:3px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGCard{flex:0 0 auto}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGCard{flex:0 0 auto}
 
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTopLeft{align-self:center}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbSpeedMaximum{align-self:center}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTopLeft{align-self:center}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeedMaximum{align-self:center}
 }
 @media(max-width:600px) and (max-height:840px){
 }
@@ -920,10 +920,10 @@ body:not(.analysis-view) .bbApp .bbGReadoutRow .bbGReadoutCol:has(.bbLoadRail){p
  .bbApp .bbLapHistDivider{display:none}
  .bbApp .bbLapHistLabel{font-size:13px}
  .bbApp .bbLapHistValue:not(.long){font-size:min(4.55vw,22px)}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGCard{border-top:1px solid var(--divider)}
- body:not(.cluster-view):not(.analysis-view) .bbApp #instrument-options{order:-2;background:transparent;border-top:0;padding:0 8px;min-height:48px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTop{padding-inline:var(--pad)}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbSpeedMaximum{gap:4px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGCard{border-top:1px solid var(--divider)}
+ body:not(.drive-view):not(.analysis-view) .bbApp #instrument-options{order:-2;background:transparent;border-top:0;padding:0 8px;min-height:48px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-inline:var(--pad)}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbSpeedMaximum{gap:4px}
  body:not(.drive-view) .bbApp .bbQuickActions{padding:10px 12px 4px;box-shadow:none;border-top:1px solid var(--divider)}
  body:not(.drive-view) .bbApp .bbQuickActions button{border:0;background:transparent;border-radius:9px}
  .bbApp .bbLapCard.inactive,.bbApp .bbDrivePanel{background:var(--bg)}
@@ -935,7 +935,7 @@ body:not(.analysis-view) .bbApp .bbGReadoutRow .bbGReadoutCol:has(.bbLoadRail){p
 }
 @media(min-height:790px) and (max-width:600px){
  body:not(.drive-view) .bbApp .bbLapMain{row-gap:8px;padding-block:16px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTop{padding-block:18px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-block:18px}
 }
 body.cluster-view .bbApp{column-gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.cluster-view .bbApp .bbCard{border:0;border-radius:0}
@@ -982,22 +982,22 @@ body.cluster-view .bbApp .bbGTopRight{flex-direction:row;gap:6px}
 .bbApp #range-val{padding-inline:5px;min-width:60px}
 .bbApp .bbForceCaption>span:first-child{text-transform:none;letter-spacing:0;font-size:13px}
 @media(max-width:600px){
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTop{padding-bottom:56px}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTopLeft>.bbInstrumentLabel{display:none}
- body:not(.cluster-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp .bbGTop{padding:7px var(--pad);border-bottom:1px solid var(--divider)}
- body:not(.cluster-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp #g-card #speed{font-size:29px}
- body:not(.cluster-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp .bbSpeedMaximum{flex-direction:row;align-items:baseline;gap:8px}
- body:not(.cluster-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) #speed-maximum-unit{display:inline}
- body:not(.cluster-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) #speed-maximum{font-size:18px}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbApp .bbGPlotWrap{display:grid!important;grid-template-columns:58% 42%;grid-template-rows:1fr auto;padding:0;width:100%;gap:0}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbApp #g-card .bbGPlotFrame{grid-area:1/1/3/2;width:100%;height:auto;aspect-ratio:1;margin:0}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbForceSummary{flex-direction:column-reverse;grid-area:1/2;align-self:end;gap:6px;padding:0}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbForceCaption{text-align:center}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbForceFigure{font-size:clamp(30px,9vw,44px)}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbForceTools{grid-area:2/2;justify-content:center;flex-wrap:wrap;margin:8px 0 12px}
- body.cluster-forces:not(.cluster-view):not(.analysis-view) .bbApp .bbGReadoutRow{padding-block:6px}
- body:not(.cluster-view):not(.analysis-view):not(.cluster-peaks):not(.cluster-runs) .bbApp .bbGCard{flex-grow:1;justify-content:space-between}
- body:not(.cluster-view):not(.analysis-view) .bbApp .bbGTop{flex:0 0 auto}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{padding-bottom:56px}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTopLeft>.bbInstrumentLabel{display:none}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp .bbGTop{padding:7px var(--pad);border-bottom:1px solid var(--divider)}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp #g-card #speed{font-size:29px}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) .bbApp .bbSpeedMaximum{flex-direction:row;align-items:baseline;gap:8px}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) #speed-maximum-unit{display:inline}
+ body:not(.drive-view):not(.analysis-view):is(.cluster-forces,.cluster-runs,.cluster-peaks) #speed-maximum{font-size:18px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbGPlotWrap{display:grid!important;grid-template-columns:58% 42%;grid-template-rows:1fr auto;padding:0;width:100%;gap:0}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp #g-card .bbGPlotFrame{grid-area:1/1/3/2;width:100%;height:auto;aspect-ratio:1;margin:0}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceSummary{flex-direction:column-reverse;grid-area:1/2;align-self:end;gap:6px;padding:0}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceCaption{text-align:center}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceFigure{font-size:clamp(30px,9vw,44px)}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbForceTools{grid-area:2/2;justify-content:center;flex-wrap:wrap;margin:8px 0 12px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbGReadoutRow{padding-block:6px}
+ body:not(.drive-view):not(.analysis-view):not(.cluster-peaks):not(.cluster-runs) .bbApp .bbGCard{flex-grow:1;justify-content:space-between}
+ body:not(.drive-view):not(.analysis-view) .bbApp .bbGTop{flex:0 0 auto}
 }
 /* Keep the speed digits subordinate to time when mounted sideways. */
 body.cluster-view .bbApp #speed{font-size:min(27cqw,24cqh,86px)}
@@ -1015,13 +1015,13 @@ body.cluster-view.cluster-forces .bbApp .bbGReadoutRow{padding:4px;height:60px;f
 body.cluster-view.cluster-forces .bbApp .bbGReadoutCol{padding:0;gap:3px}
 body.cluster-view.cluster-forces .bbApp .bbGReadoutVal{font-size:21px;line-height:1.12}
 @media(max-width:600px){
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbLapMain{row-gap:3px;padding-block:6px}
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbLapTime[data-width=seconds]{font-size:13vw}
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbLapHistory{padding-block:6px}
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbGPlotWrap{grid-template-columns:62% 38%;flex:1;align-content:center}
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbForceSummary{align-self:center}
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbForceTools{align-self:start;margin:0 0 16px}
- body.cluster-forces:not(.analysis-view):not(.cluster-view) .bbApp .bbForceFigure{font-size:8.5vw}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbLapMain{row-gap:3px;padding-block:6px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbLapTime[data-width=seconds]{font-size:13vw}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbLapHistory{padding-block:6px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbGPlotWrap{grid-template-columns:62% 38%;flex:1;align-content:center}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbForceSummary{align-self:center}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbForceTools{align-self:start;margin:0 0 16px}
+ body.cluster-forces:not(.drive-view):not(.analysis-view) .bbApp .bbForceFigure{font-size:8.5vw}
 }
 body.cluster-view .bbApp .bbGCard{border-right:1px solid var(--divider)}
 
@@ -1210,7 +1210,7 @@ body.cluster-view.cluster-forces .bbApp .bbDriveNumber.long{font-size:6cqw!impor
         <span class="bbModeLabel" id="modeLabel2">Bright</span>
         <span class="bbModeIcon" aria-hidden="true">◐</span>
     </button>
-    <button class="bbBack" id="link-dashboard" type="button">← Dashboard</button>
+    <button class="bbBack" id="link-dashboard" type="button">Dashboard</button>
 </header>
 <main class="bbDiagApp">
     <div class="bbGrid">
@@ -4047,7 +4047,9 @@ $('instrument-reveal').onclick=()=>{const open=document.body.classList.toggle('i
 let clusterSwipe=null;
 $('g-card').addEventListener('touchstart',event=>{
     clusterSwipe=null;
-    if(document.body.classList.contains('analysis-view')||event.touches.length!==1||event.target.closest('button,input,select,[role=button]'))return;
+    const layout=document.body.classList;
+    if(layout.contains('analysis-view')||(layout.contains('drive-view')&&!layout.contains('cluster-view')))return;
+    if(event.touches.length!==1||event.target.closest('button,input,select,[role=button]'))return;
     const t=event.touches[0];clusterSwipe={x:t.clientX,y:t.clientY,at:performance.now()};
 },{passive:true});
 $('g-card').addEventListener('touchcancel',()=>{clusterSwipe=null},{passive:true});
