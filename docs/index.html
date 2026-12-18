@@ -54,7 +54,7 @@
 }
     </script>
 
-    <link rel="stylesheet" href="assets/site.css?v=recorded-course">
+    <link rel="stylesheet" href="assets/site.css?v=portrait-dashboard">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -89,18 +89,20 @@
         </div>
         <div class="intro-inner">
             <div class="intro-copy">
-                <h1>Every lap.<br><span>Your data.</span></h1>
-                <p class="hero-sub">Build an open-source GPS lap timer with an ESP32-C3. Your phone is the dashboard.</p>
+                <h1>GPS lap timing.<br><span>On your phone.</span></h1>
+                <p class="hero-sub">Build an open-source ESP32-C3 lap timer. See speed, lap times and g-forces in your browser over local Wi-Fi.</p>
                 <div class="hero-ctas">
-                    <a href="demo.html?v=hallmark-1" class="btn btn-primary">Try the dashboard</a>
+                    <!-- Keep the beta demo entry here when updating the published preview. -->
+                    <a href="beta10/demo.html" class="btn btn-primary">Try the beta demo</a>
                     <a href="#flash" class="btn btn-secondary">Install firmware</a>
                 </div>
-                <a href="#real-drive" class="hero-link">Compare two real laps <span aria-hidden="true">↓</span></a>
+                <a href="#real-drive" class="hero-link">Compare two recorded laps <span aria-hidden="true">↓</span></a>
             </div>
-            <figure class="cluster-stage">
-                <div class="screen-label"><span>Landscape dashboard</span><span>Simulated telemetry</span></div>
-                <a class="screen-link" href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v17.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" fetchpriority="high"></a>
-                <figcaption><span>Tap or swipe to switch instruments in the demo.</span><a href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
+            <figure class="hero-dashboard">
+                <a class="screen-link" href="assets/dashboard-portrait-beta10.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot">
+                    <img src="assets/dashboard-portrait-beta10.jpg" alt="Portrait dashboard showing elapsed lap time, reference delta, speed and recording controls" width="390" height="844" fetchpriority="high">
+                </a>
+                <figcaption>Beta.10 dashboard · Simulated telemetry</figcaption>
             </figure>
         </div>
         <div class="motion-preferences"><button class="motion-toggle" id="motion-toggle" type="button" aria-controls="hero-video" hidden>Pause background video</button></div>
@@ -149,36 +151,43 @@
         </div>
     </section>
 
+    <section class="section cockpit" id="dashboard" aria-labelledby="cockpit-title">
+        <div class="section-inner">
+            <div class="cockpit-heading">
+                <div>
+                    <h2 id="cockpit-title">A dashboard for the drive</h2>
+                    <p>Rotate your phone to see speed and lap timing side by side. Delta shows how far ahead or behind you are at the same point on a saved lap. It clears when the route match is uncertain.</p>
+                </div>
+                <p>Use portrait to select a track, start a recording or review saved sessions. You can export timing and GPS data as CSV and <a href="guides/backup.html">back up recordings and tracks</a>.</p>
+            </div>
+            <figure class="cluster-stage">
+                <div class="screen-label"><span>Landscape dashboard</span><span>Simulated telemetry</span></div>
+                <a class="screen-link" href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener" aria-label="Open full-size landscape dashboard screenshot"><img src="dashboard-cluster-v17.jpg" alt="Landscape dashboard with a large speed readout beside elapsed lap time, reference delta and last/best results" width="844" height="390" loading="lazy"></a>
+                <figcaption><span>Tap or swipe in the demo to change instruments.</span><a href="dashboard-cluster-v17.jpg" target="_blank" rel="noopener">View full size</a></figcaption>
+            </figure>
+            <div class="dashboard-links">
+                <a class="preview-link" href="guides/first-drive.html">Set up your phone</a>
+                <a class="preview-link" href="assets/recording-details-v2.png">See recording context</a>
+                <a class="preview-link" href="assets/recording-summary-v2.jpg">See a saved drive summary</a>
+            </div>
+            <div class="instrument-previews">
+                <details><summary>Explore the G-meter view</summary><a class="screen-link" href="dashboard-forces-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-forces-v16.jpg" alt="Occupant load map with measured combined G, directional components and a three-second trace beside timing" width="844" height="390" loading="lazy"></a><p>Measured components drive the combined-G readout and load map. A right turn loads the left; braking moves forward. The scale stays fixed, and missing data clears the target and numbers.</p></details>
+                <details><summary>Explore the Peaks view</summary><a class="screen-link" href="dashboard-peaks-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-peaks-v16.jpg" alt="Peak acceleration, braking, left and right half-second force averages beside lap timing" width="844" height="390" loading="lazy"></a><p>Peaks shows the strongest half-second averages since you opened the page. It uses fresh samples while the car is moving, so a single spike cannot set a peak on its own.</p></details>
+                <details><summary>Explore the Runs view</summary><a class="screen-link" href="dashboard-runs-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-runs-v16.jpg" alt="Runs instrument with experimental 0–100 km/h GPS launch estimates from labelled synthetic receiver evidence" width="844" height="390" loading="lazy"></a><p>Choose a rolling interval or try the experimental standing-start and quarter-mile estimates. Standing tests use a GPS launch estimate with no rollout. The menu follows your units; each named test keeps its own times, GPS evidence and rejected attempts. <a href="guides/rolling-runs.html">Timing rules and limits</a> <a href="dashboard-runs-chooser-v16.jpg" target="_blank" rel="noopener">View the interval picker</a></p></details>
+                <details><summary>Record an ordinary drive</summary><a class="screen-link" href="dashboard-drive-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-drive-v16.jpg" alt="No-track Drive panel showing recording duration, partial GPS observed distance and storage health beside speed" width="844" height="390" loading="lazy"></a><p>Record without selecting a track. Drive shows duration and partial GPS distance, with any gaps marked. Stop recording to save the summary. <a href="demo.html?view=drive&amp;v=hallmark-1">Try the Drive panel</a> <a href="guides/drive-recording.html">Distance and recovery</a></p></details>
+                <details><summary>Review a saved drive</summary><a class="screen-link summary-preview" href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener"><img src="assets/recording-summary-v2.jpg" alt="Saved synthetic circuit recording with maximum speed and sustained acceleration, braking, left and right force estimates, qualified sample counts and provenance" width="390" height="844" loading="lazy"></a><p>For each saved recording, see its highest qualified speed, strongest half-second force estimates, and where samples were missing or unusable. <a href="guides/recording-summary.html">Read the summary rules</a></p></details>
+                <details><summary>Inspect sensor readiness</summary><a class="screen-link" href="assets/diagnostics-landscape-v2.jpg" target="_blank" rel="noopener"><img src="assets/diagnostics-landscape-v2.jpg" alt="Simulated Diagnostics view with IMU, GPS, and EKF prediction rates" width="667" height="375" loading="lazy"></a><p>Check GPS and IMU updates and see how often the EKF actually predicts. The screenshot uses simulated values. Check your own rates in Diagnostics and in your exports. <a href="guides/maths-and-rates.html">What the rates mean</a></p></details>
+                <details><summary>Name a captured track while recording continues</summary><p>Park, name your captured route, then save it and arm timing. The naming panel keeps browser collection running while you decide. <a href="assets/recording-name-portrait-v1.png">See portrait naming</a> <a href="assets/recording-name-landscape-v1.png">See landscape naming</a>. Actual interface with synthetic demo data. <a href="guides/gps-logging.html">Recording limits and GPS evidence</a>.</p></details>
+            </div>
+        </div>
+    </section>
+
     <section class="section replay-feature" id="replay" aria-labelledby="replay-title">
       <div class="section-inner">
         <div class="replay-feature-head"><div><h2 id="replay-title">Replay a saved drive</h2></div><div><p>Choose a saved circuit, rolling run or standing-start example. Use the timeline to check speed and load at any point.</p><div class="hero-ctas"><a href="demo.html?view=replay" class="btn btn-primary">Open recording replay</a><a href="guides/recording-replay.html" class="btn btn-secondary">How recording works</a></div></div></div>
         <div class="replay-preview" id="replay-preview"><img src="dashboard-replay-v14.jpg" width="844" height="390" alt="Saved SIM drive replay with a load map, speed, combined G and a playback timeline" loading="lazy"><button id="load-replay-preview" type="button"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3l12 7-12 7z"/></svg>Play a saved drive</button></div>
         <div class="replay-provenance"><span>Interactive replay of simulated recordings</span><span>Your recordings stay in your browser.</span></div>
       </div>
-    </section>
-
-    <section class="section cockpit" id="dashboard" aria-labelledby="cockpit-title">
-        <div class="section-inner">
-            <div class="cockpit-heading"><div><h2 id="cockpit-title">Your phone as an instrument panel</h2></div><p>Timing stays visible when you switch between Speed, G-meter, Peaks and Runs. With no track selected, Drive shows recording duration, partial GPS distance and any data gaps.</p></div>
-            <div class="instrument-previews">
-                <details><summary>Explore the G-meter view</summary><a class="screen-link" href="dashboard-forces-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-forces-v16.jpg" alt="Occupant load map with measured combined G, directional components and a three-second trace beside timing" width="844" height="390" loading="lazy"></a><p>Measured components drive the combined-G readout and load map. A right turn loads the left; braking moves forward. The scale stays fixed, and missing data clears the target and numbers.</p></details>
-                <details><summary>Explore the Peaks view</summary><a class="screen-link" href="dashboard-peaks-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-peaks-v16.jpg" alt="Peak acceleration, braking, left and right half-second force averages beside lap timing" width="844" height="390" loading="lazy"></a><p>Peaks shows the strongest half-second averages since you opened the page. It uses fresh samples while the car is moving, so a single spike cannot set a peak on its own.</p></details>
-                <details><summary>Explore the Runs view</summary><a class="screen-link" href="dashboard-runs-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-runs-v16.jpg" alt="Runs instrument with experimental 0–100 km/h GPS launch estimates from labelled synthetic receiver evidence" width="844" height="390" loading="lazy"></a><p>Choose from six tests: four rolling ranges, experimental 0 to 60 mph and 0 to 100 km/h, and a quarter-mile. Standing tests use a GPS launch estimate with no rollout. The menu follows your units; each named test keeps its own times, GPS evidence and rejected attempts. <a href="guides/rolling-runs.html">Timing rules and limits</a> <a href="dashboard-runs-chooser-v16.jpg" target="_blank" rel="noopener">View the interval picker</a></p></details>
-                <details><summary>Record an ordinary drive</summary><a class="screen-link" href="dashboard-drive-v16.jpg" target="_blank" rel="noopener"><img src="dashboard-drive-v16.jpg" alt="No-track Drive panel showing recording duration, partial GPS observed distance and storage health beside speed" width="844" height="390" loading="lazy"></a><p>Record without selecting a track. Drive shows duration and partial GPS distance, with any gaps marked. Stop recording to save the summary. <a href="demo.html?view=drive&amp;v=hallmark-1">Try the Drive panel</a> <a href="guides/drive-recording.html">Distance and recovery</a></p></details>
-                <details><summary>Review a saved drive</summary><a class="screen-link summary-preview" href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener"><img src="assets/recording-summary-v2.jpg" alt="Saved synthetic circuit recording with maximum speed and sustained acceleration, braking, left and right force estimates, qualified sample counts and provenance" width="390" height="844" loading="lazy"></a><p>For each saved recording, see its highest qualified speed, strongest half-second force estimates, and where samples were missing or unusable. <a href="guides/recording-summary.html">Read the summary rules</a></p></details>
-                <details><summary>Inspect sensor readiness</summary><a class="screen-link" href="assets/diagnostics-landscape-v2.jpg" target="_blank" rel="noopener"><img src="assets/diagnostics-landscape-v2.jpg" alt="Simulated Diagnostics view with IMU, GPS, and EKF prediction rates" width="667" height="375" loading="lazy"></a><p>Check GPS and IMU updates and see how often the EKF actually predicts. The screenshot uses simulated values. Check your own rates in Diagnostics and in your exports. <a href="guides/maths-and-rates.html">What the rates mean</a></p></details>
-            <details><summary>Name a captured track while recording continues</summary><p>Park, name your captured route, then save it and arm timing. The naming panel keeps browser collection running while you decide. <a href="assets/recording-name-portrait-v1.png">See portrait naming</a> <a href="assets/recording-name-landscape-v1.png">See landscape naming</a>. Actual interface with synthetic demo data. <a href="guides/gps-logging.html">Recording limits and GPS evidence</a>.</p></details>
-            </div>
-            <div class="cockpit-details">
-                <article><h3>Elapsed, last and best</h3><p>The current lap time stays visible alongside your last and best laps.</p></article>
-                <article><h3>Pace against a saved lap</h3><p>Blackbox compares elapsed time at the same point on the saved route. Negative means ahead and positive means behind. The estimate stays hidden if Blackbox detects a gap or cannot match the position confidently.</p></article>
-                <article><h3>Progress and status</h3><p>Check route progress, connection and recording status on the same screen.</p></article>
-            </div>
-            <div class="portrait-showcase">
-                <figure class="portrait-stage"><a class="screen-link" href="dashboard-portrait-v17.jpg" target="_blank" rel="noopener" aria-label="Open full-size portrait dashboard screenshot"><img src="dashboard-portrait-v17.jpg" alt="Simulated beta.9 dashboard with lap time beside reference delta, speed and recording controls" width="390" height="844" loading="lazy"></a><figcaption>Beta.9 portrait dashboard</figcaption></figure>
-                <div class="portrait-copy"><h3>Set up and review in portrait</h3><p>The portrait dashboard puts lap time and delta side by side. Tracks, recording and saved data stay within reach at the bottom of the screen.</p><ul><li>Export Session and GPS timestamp CSVs. New recordings keep their firmware and sensor settings, and you can back up recordings and tracks together.</li><li>Open a saved recording’s Summary for maximum speed, sustained forces and data gaps. Use Analysis to inspect live forces while parked.</li><li>Use Full screen if the browser supports it. Phone setup explains how to add Blackbox to the Home Screen on Android and iPhone.</li></ul><a class="btn btn-primary" href="beta10/demo.html">Try the beta.10 dashboard</a><p class="capture-note"><a href="assets/recording-details-v2.png" target="_blank" rel="noopener">See recording context</a> <a href="assets/recording-summary-v2.jpg" target="_blank" rel="noopener">See a saved drive summary</a> Synthetic examples.</p><p class="capture-note">These screenshots use simulated telemetry in the actual dashboard. The device includes the same fonts for offline use. Rotate the phone to switch between setup and the landscape cluster.</p></div>
-            </div>
-        </div>
     </section>
 
     <section class="section" id="features">
@@ -272,7 +281,7 @@
     </section>
 
     <section class="section" id="build" aria-labelledby="build-title"><div class="section-inner">
-        <div class="section-head"><h2 id="build-title">From components<br>to cockpit.</h2><p>Use the build guide to choose parts, wire them and mount the device. Record where you installed the sensor and antenna so you can interpret the data later.</p></div>
+        <div class="section-head"><h2 id="build-title">Build and mount Blackbox</h2><p>Use the build guide to choose parts, wire them and mount the device. Record where you installed the sensor and antenna so you can interpret the data later.</p></div>
         <div class="features">
             <article class="feature"><h3>Check the board and sensors</h3><p>Identify the controller and sensor variants. Check the USB pin arrangement, wire the serial links, and establish fresh sensor data before closing the enclosure.</p></article>
             <article class="feature"><h3>Mount the sensor and antenna</h3><p>Keep the sensor parallel to the car floor, position the antenna and learn the car-forward direction. A sloping dash may need a rigid support. <a href="guides/mount-alignment.html">See the mounting diagrams.</a></p></article>
@@ -283,14 +292,14 @@
     </div></section>
 
     <section class="section quickstart" id="start">
-        <div class="section-inner"><h2>Three steps to your first session.</h2>
+        <div class="section-inner"><h2>Your first session</h2>
         <ol class="start-grid"><li><h3>Build &amp; flash</h3><p>Wire the ESP32-C3, WT901, GPS, and LED. Choose firmware for your GPS model and connect over USB.</p></li><li><h3>Connect &amp; settle</h3><p>For the first startup, keep the sensor still on level ground. Join Blackbox Wi-Fi, open the dashboard and wait outdoors for a fresh GPS fix.</p></li><li><h3>Record &amp; return</h3><p>Choose Record session for an ordinary drive. To time a circuit or stage, hold still for the five-second start capture, then record the route. Park safely to save and arm it. Cross the start line on a later pass.</p></li></ol>
         <p class="field-note">In active development. Timing accuracy depends on GPS reception, update rate, and line geometry. Validate your setup before relying on lap results. <a href="guides/lap-timer.html">Setup and timing guide</a></p>
         </div>
     </section>
     <section class="section" id="why"><div class="section-inner">
       <div class="ownership"><div><h2>Keep your recordings</h2><p>Read the firmware to see how the timing works, export your recordings as CSV, or contribute to the project.</p><a class="preview-link" href="demo.html?v=hallmark-1">Try a simulated circuit session</a></div><ul><li>Check the board pinout before wiring the ESP32-C3, WT901 and a supported GPS receiver.</li><li>Recordings live in your browser. When moving to another browser or device, keep all numbered backup parts and the final manifest together. Restore them as new copies. <a href="guides/backup.html">Backup and recovery guide</a>.</li><li>Check the configuration targets, regression results and hardware test plan. Follow the project for new measurements.</li></ul></div>
-      <div class="faq"><h2>Before your first lap.</h2>
+      <div class="faq"><h2>Before your first lap</h2>
       <details><summary>Can Blackbox replace a paid GPS lap timer?</summary><p>Evaluate it for circuit/stage timing, reference pace, local recordings, and editable firmware. Packaged systems may offer dedicated displays, autonomous storage, video/OBD analysis, and vendor support. Use the <a href="guides/comparison.html">sourced capability comparison</a> to choose, then measure your installed setup with the <a href="guides/hardware-validation.html">hardware checklist</a>.</p></details>
       <details><summary>Can I try it without hardware?</summary><p>Yes. In the <a href="demo.html?v=hallmark-1">interactive dashboard demo</a>, try recording, open Saved data, check lap feedback or simulate a lost connection. All demo values are simulated. Measuring sensor accuracy takes a hardware test. For a real recording, <a href="real-drive.html">compare two recorded laps</a>.</p></details>
       <details><summary>Which GPS and controller should I use?</summary><p>The firmware targets ESP32-C3 with a 4 MiB flash image. Published candidates distinguish NEO-6M at 5 Hz and NEO-M9N at 25 Hz. Update rate is not timing accuracy, and board wiring matters: GPIO18/19 currently conflict with native USB. Read the <a href="guides/faq.html">compatibility FAQ</a>.</p></details>
