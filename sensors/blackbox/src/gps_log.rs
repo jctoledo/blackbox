@@ -1,4 +1,4 @@
-//! Bounded evidence, captured at completed RMC parsing (not first UART bit/PPS).
+//! Bounded evidence, using the host receive clock (not first UART bit/PPS).
 use std::collections::VecDeque;
 use ublox_gps::{AltitudeFix, GpsFix, RmcTiming};
 // Keep one second of 25 Hz fixes while leaving internal RAM for Wi-Fi and HTTP.
@@ -120,6 +120,10 @@ pub struct PredictionWindow {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drain: Option<Box<ImuDrainTrace>>,
     pub max_batch: u32,
+    pub rx_split: u8,
+    pub rx_depth: u8,
+    pub rx_delay_us: u32,
+    pub rx_dropped: u32,
     pub max_poll_gap_us: u32,
     pub max_poll_end_us: u64,
     pub gps_checksum_rejects_total: u32,
@@ -384,13 +388,14 @@ impl GpsLog {
     }
     #[cfg(test)]
     pub fn snapshot(&mut self, now_us: u64) -> GpsLogSnapshot {
-        self.snapshot_since(now_us, None, true)
+        self.snapshot_since(now_us, None, true, true)
     }
     pub fn snapshot_since(
         &mut self,
         now_us: u64,
         cursor: Option<(u32, u64)>,
         diagnostics: bool,
+        crossings: bool,
     ) -> GpsLogSnapshot {
         // Give the current RMC epoch time to receive GGA/GST. The next RMC
         // closes it. Once exposed to the append-only client, the row is final.
@@ -421,11 +426,14 @@ impl GpsLog {
                 .take_while(|e| e.seq <= self.published_seq)
                 .filter(|e| e.seq > after)
                 .map(|e| {
+                    let mut row = e.without_diagnostics();
                     if diagnostics {
-                        e.clone()
-                    } else {
-                        e.without_diagnostics()
+                        row.ekf = e.ekf.clone();
                     }
+                    if crossings {
+                        row.crossing = e.crossing;
+                    }
+                    row
                 })
                 .collect(),
         }
@@ -571,8 +579,8 @@ mod tests {
             log.finish_batch(Some(update));
             last = seq;
         }
-        let all = log.snapshot_since(u64::MAX, Some((8, last)), true);
-        let plain = log.snapshot_since(u64::MAX, None, false);
+        let all = log.snapshot_since(u64::MAX, Some((8, last)), true, true);
+        let plain = log.snapshot_since(u64::MAX, None, false, false);
         let mut wire = Vec::new();
         all.write_chunks(|part| {
             wire.extend_from_slice(part);
@@ -620,6 +628,10 @@ mod tests {
             window.shadow_probe = probe.map(Box::new);
             window.shadow_at_us = Some(time);
             window.yaw = Some(yaw);
+            window.rx_split = 1;
+            window.rx_depth = 128;
+            window.rx_delay_us = 200_000;
+            window.rx_dropped = u32::MAX;
             window.max_poll_end_us = time;
             window.gyro_yaw_delta_rad = -0.012345678;
             window.yaw_correction_rad = 0.0000123456;
@@ -659,7 +671,7 @@ mod tests {
         );
         println!("Full ring with paired forecasts and boot yaw: {size} bytes");
 
-        let mut earlier = log.snapshot_since(u64::MAX, None, true);
+        let mut earlier = log.snapshot_since(u64::MAX, None, true, true);
         for event in &mut earlier.events {
             if let Some(update) = &mut event.ekf {
                 update.window.stages = None;
@@ -669,9 +681,16 @@ mod tests {
             "25 fixes: {} extra bytes for sample stages",
             wire.len() - serde_json::to_vec(&earlier).unwrap().len()
         );
-        let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true);
+        let tail = log.snapshot_since(u64::MAX, Some((7, last - 1)), true, true);
         assert_eq!(tail.events.len(), 1);
         assert_eq!(tail.events[0].crossing.unwrap().from_seq, last - 1);
+        for (ekf, crossings) in [(true, false), (false, true), (false, false), (true, true)] {
+            let filtered = log.snapshot_since(u64::MAX, Some((7, last - 1)), ekf, crossings);
+            assert_eq!(filtered.events.len(), 1);
+            assert_eq!(filtered.events[0].seq, last);
+            assert_eq!(filtered.events[0].ekf.is_some(), ekf);
+            assert_eq!(filtered.events[0].crossing.is_some(), crossings);
+        }
         let window = &tail.events[0].ekf.as_ref().unwrap().window;
         assert_eq!(window.predictions, 8);
         assert_eq!(window.stages.unwrap().host_us, 1_960_200);
@@ -681,7 +700,7 @@ mod tests {
             .iter()
             .all(|e| e.ekf.is_none() && e.crossing.is_none()));
         assert!(log
-            .snapshot_since(u64::MAX, Some((7, last)), true)
+            .snapshot_since(u64::MAX, Some((7, last)), true, true)
             .events
             .is_empty());
     }

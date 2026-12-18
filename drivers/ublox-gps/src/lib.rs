@@ -235,6 +235,20 @@ impl NmeaParser {
         }
     }
 
+    /// A transport gap cancels partial sentences and stale fix validity.
+    /// Retain the established origin, RMC sequence and diagnostic counters.
+    pub fn interrupt_input(&mut self) {
+        self.line_len = 0;
+        self.gga_altitude = None;
+        self.gst_accuracy = None;
+        self.new_fix_available = false;
+        self.last_fix.valid = false;
+        self.last_fix.altitude_valid = false;
+        self.rmc_timing.utc_us = None;
+        self.rmc_timing.status_active = false;
+        self.last_fix.altitude_fix = None;
+    }
+
     /// Feed a single byte from UART to the parser
     ///
     /// Returns `true` when a complete sentence has been parsed (on newline).
@@ -833,6 +847,30 @@ fn validate_nmea_checksum(line: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transport_gap_breaks_a_sentence_but_keeps_the_established_origin() {
+        let mut parser = NmeaParser::with_warmup_fixes(1);
+        let sentence = b"$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A\n";
+        for &byte in sentence.iter().cycle().take(2 * sentence.len() + 19) {
+            parser.feed_byte(byte);
+        }
+        assert!(parser.last_fix().valid);
+        let seq = parser.rmc_timing().sequence;
+        parser.interrupt_input();
+        assert!(!parser.last_fix().valid);
+        assert!(!parser.take_new_fix());
+        for &byte in &sentence[19..] {
+            parser.feed_byte(byte);
+        }
+        assert_eq!(parser.rmc_timing().sequence, seq);
+        for &byte in sentence {
+            parser.feed_byte(byte);
+        }
+        assert_eq!(parser.rmc_timing().sequence, seq + 1);
+        assert!(parser.take_new_fix());
+        assert!(parser.is_warmed_up());
+    }
 
     #[test]
     fn invalid_rmc_cannot_reuse_previous_motion_or_advance_warmup() {

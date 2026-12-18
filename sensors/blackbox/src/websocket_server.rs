@@ -528,9 +528,11 @@ impl TelemetryServer {
                     .and_then(|v| v.parse().ok())
                     .zip(param("after").and_then(|v| v.parse().ok()));
                 let diagnostics = param("diag") == Some("1");
+                // Legacy clients requested both streams with just diag=1.
+                let crossings = param("crossings").map_or(diagnostics, |v| v == "1");
                 let snapshot = gps_state.gps_log.lock().ok().map(|mut log| {
                     let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-                    let mut snapshot = log.snapshot_since(now_us, cursor, diagnostics);
+                    let mut snapshot = log.snapshot_since(now_us, cursor, diagnostics, crossings);
                     if param("startup") == Some("1") {
                         // Yaw has its own boot and cursor. A phone can persist the
                         // entire retained history before the first receiver fix.
@@ -571,7 +573,7 @@ impl TelemetryServer {
                     // one full tick even when called just before a tick boundary.
                     // Pause between chunks after 8 ms of work, with the
                     // GPS log lock already released. A yield alone can immediately
-                    // reschedule this higher-priority task.
+                    // reschedule HTTP ahead of lower priority work.
                     let mut slice_start = std::time::Instant::now();
                     snapshot.write_chunks(|chunk| {
                         response.write_all(chunk)?;

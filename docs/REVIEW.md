@@ -2,6 +2,12 @@
 
 This review covers the lap timer, coordinate maths and fusion, GPS/IMU ingestion, telemetry protocol, device dashboard, recording, browser installer, CI, public claims, and open issues. It is based on source inspection, deterministic host tests, browser checks, and ESP32-C3 cross-builds. No physical device was flashed and no instrumented drive was performed during the review.
 
+## Beta.10.1 independent sensor acquisition
+
+In the M9N dashboard configuration used for beta.10, two readers at priorities 8 and 7 now service the IMU and GPS UARTs. The estimator remains at 6 and HTTP at 5. Each reader takes up to 40 bytes per two ticks. The 128-slot queue carries host timestamps in publication order. Main processes at most 16 chunks per pass. Parsing, diagnostics and EKF updates stay outside the queue lock. Overflow or a head older than 200 ms discards the backlog and interrupts interpolation, prediction history and partial packets. Startup falls back to direct acquisition if task creation or queue reservation fails.
+
+Compare with the original beta.10 under matched load. First use a parked recording with EKF diagnostics alone. Check rx_split, queue depth and delay, drops, Wi-Fi response, receiver timestamps, IMU time, free heap, watchdog and both exports. Repeat with both switches off for ordinary logging. The new pacing trades smaller diagnostic responses for more requests. The single core and radio still share time. Synthetic queue results cannot establish on-board performance or accuracy.
+
 ## Beta.10 sensor scheduling trial
 
 On beta.9, 2,387 of 2,416 regularly spaced diagnostic snapshots had a sensor polling pause of at least 50 ms end in the next 220 ms. Moving the same windows 250 ms later gave 145. One-second probes covered 72.6% of elapsed time with measured IMU predictions. The association warrants a scheduling trial. Neither saturation nor UART overflow has been independently measured.

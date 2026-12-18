@@ -823,7 +823,7 @@ body.cluster-view .bbCaptureHealth{grid-row:2;min-height:44px}
  .bbDiagCard .bbRow{min-height:39px;gap:12px}
  .bbDiagCard label.bbRow{min-height:52px}
  .bbDiagCard .bbRow .bbLbl,.bbDiagCard .bbRow .bbVal{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
- #capture-fusion{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+ #capture-fusion,#capture-crossings{width:24px;height:24px;flex:none;accent-color:var(--ok)}
  .bbRecBtn{flex:1;text-align:center;display:flex;align-items:center;justify-content:center}
 }
 @media(max-width:380px){
@@ -1023,7 +1023,8 @@ body.cluster-view .bbCaptureHealth{grid-row:2;min-height:44px}
         <div class="bbCardHead">Recording</div>
         <div class="bbRow"><span class="bbLbl">Status</span><span class="bbVal" id="rec-status">Inactive</span></div>
         <div class="bbRow"><span class="bbLbl">Duration</span><span class="bbVal bbNum" id="rec-duration">--</span></div>
-        <label class="bbRow"><span class="bbLbl">Record EKF and crossing diagnostics</span><input type="checkbox" id="capture-fusion" checked></label>
+        <label class="bbRow"><span class="bbLbl">Record EKF diagnostics</span><input type="checkbox" id="capture-fusion"></label>
+        <label class="bbRow"><span class="bbLbl">Record crossing diagnostics</span><input type="checkbox" id="capture-crossings"></label>
         <div class="bbRow"><span class="bbLbl">Chunks Saved</span><span class="bbVal bbNum" id="rec-chunks">0</span></div>
         <div class="bbRow"><span class="bbLbl">Last Save</span><span class="bbVal bbNum" id="rec-lastsave">--</span></div>
         <div style="padding-top:12px;display:flex;gap:8px">
@@ -1506,7 +1507,7 @@ let rec=false,sessionId=null,chunkBuffer=[],chunkIndex=0,lastSaveMono=null,sessi
 let recordingContext=null,latestDriveRecording=null;
 let driveReadiness={at:null,gps:false,imu:false};
 let recoveredSessionCount=0;
-let recordFusionDiagnostics=true;
+let recordFusionDiagnostics=false,recordCrossingDiagnostics=false;
 let gpsCursor=null,gpsRequest=null,gpsLogStatus='GPS evidence is collected while recording.';
 let chunkWrite=null,recordingBusy=false,recordingError='';
 function commitStore(store,value){
@@ -1557,7 +1558,7 @@ async function startRecording(){
         if(!db)await openDB();
         await saveChunk();
         const started=Date.now(),metadata={status:'pending',requestedAt:started},id=await createRecordingSession(started,metadata);
-        const owner={sessionId:id,diagnostics:recordFusionDiagnostics,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
+        const owner={sessionId:id,diagnostics:recordFusionDiagnostics,crossings:recordCrossingDiagnostics,recordingMetadata:metadata,driveSession:new DriveSession(id)};recordingContext=owner;
         owner.driveSession.apply({owner:id,type:'start',...recordingClock()});latestDriveRecording=null;
         resetGpsLogHealth(id);if(typeof resetPerformanceRuns==='function')resetPerformanceRuns();gpsCursor=null;gpsLogStatus='Waiting for GPS timestamp log…';sessionId=id;sessionStart=started;chunkIndex=0;lastSaveMono=null;rec=true;recordingError='';
         void collectGpsLog();
@@ -1739,9 +1740,10 @@ async function collectGpsLog(){
     gpsRequest=(async()=>{
         try{
             const owner=recordingContext;
+            if(owner)owner.gpsStartedAt=performance.now();
             const cursor=gpsCursor?'&boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
             const yawCursor=owner?.yawBoot!=null?'&yaw_boot='+owner.yawBoot+'&yaw_after='+(owner.startupYaw?.[owner.yawBoot]?.length??0):'&yaw_after='+(gpsCursor?.yawAfter??0);
-            const response=await requestDevice('/api/gps-log?diag='+(recordingContext?.diagnostics===false?'0':'1')+cursor+'&startup=1'+yawCursor,{maxBytes:128*1024});
+            const response=await requestDevice('/api/gps-log?diag='+(owner?.diagnostics?'1':'0')+'&crossings='+(owner?.crossings?'1':'0')+cursor+'&startup=1'+yawCursor,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
@@ -1756,7 +1758,10 @@ async function collectGpsLog(){
             gpsLogStatus=result.rows.length?'GPS timestamps captured with this recording. Export GPS CSV from Saved data.':'GPS log connected; waiting for new receiver timestamps.';
             if(chunkBuffer.length&&recordingSaveDue()&&!chunkWrite)await saveChunk();
         }catch(error){if(recording===sessionId&&(rec||recordingBusy)){noteGpsLogHealth(recording,'unavailable',false);gpsLogStatus='GPS timestamp log unavailable. Dashboard recording continues; check connection and firmware.'}console.warn(error)}
-        finally{updateRecUI()}
+        finally{
+            if(recording===sessionId&&recordingContext)recordingContext.gpsFinishedAt=performance.now();
+            updateRecUI();
+        }
     })();
     try{await gpsRequest}finally{gpsRequest=null}
 }
@@ -1799,7 +1804,7 @@ function imuStageSchema(){
 }
 function shadowFields(){return ['anchor_seq','age_us','checkpoint_ms','ready','hold','trend','guard','imu','blend','measured_s','ekf_mps','braking_trial_mps','braking_active','gravity_mps2','gravity_speed_mps']}
 function predictionColumns(){
-    return {yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',max_poll_end_us:'imu_max_poll_end_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',gyro_yaw_delta_rad:'imu_gyro_yaw_delta_rad',yaw_correction_rad:'ekf_yaw_correction_rad',yaw_offset_rad:'wt901_yaw_offset_rad',yaw_withheld:'wt901_yaw_withheld',guidance_yaw_rad:'guidance_yaw_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',rejected_long_us:'imu_rejected_long_us',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading',forward_cal_dv:'imu_forward_cal_dv_mps',forward_tilt_dv:'imu_forward_tilt_dv_mps',forward_net_dv:'imu_forward_net_dv_mps',batch_forward_delta:'imu_batch_mean_minus_last_dv_mps',batch_integrated_s:'imu_batch_integrated_s'};
+    return {rx_split:'rx_split',rx_depth:'rx_depth',rx_delay_us:'rx_delay_us',rx_dropped:'rx_dropped',yaw_accepted:'yaw_window_accepted',yaw_rejected:'yaw_window_rejected',packets:'imu_accel_packets',max_batch:'imu_max_batch',max_poll_gap_us:'imu_max_poll_gap_us',max_poll_end_us:'imu_max_poll_end_us',gps_checksum_rejects_total:'gps_checksum_rejects_total',gps_gga_total:'gps_gga_total',gps_gst_total:'gps_gst_total',predictions:'imu_predictions',integrated_s:'imu_integrated_s',coasted_s:'ekf_position_coasted_s',gyro_pitch_delta_rad:'imu_gyro_pitch_delta_rad',gyro_yaw_delta_rad:'imu_gyro_yaw_delta_rad',yaw_correction_rad:'ekf_yaw_correction_rad',yaw_offset_rad:'wt901_yaw_offset_rad',yaw_withheld:'wt901_yaw_withheld',guidance_yaw_rad:'guidance_yaw_rad',dv_e:'imu_dv_east_mps',dv_n:'imu_dv_north_mps',bad_dt:'imu_skip_dt',rejected_long_us:'imu_rejected_long_us',no_evidence:'imu_skip_evidence',no_heading:'imu_skip_heading',forward_cal_dv:'imu_forward_cal_dv_mps',forward_tilt_dv:'imu_forward_tilt_dv_mps',forward_net_dv:'imu_forward_net_dv_mps',batch_forward_delta:'imu_batch_mean_minus_last_dv_mps',batch_integrated_s:'imu_batch_integrated_s'};
 }
 function crossingColumns(){return ['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']}
 function driveDuration(ms){
@@ -1876,6 +1881,7 @@ function updateRecUI(){
     $('gps-log-status').textContent=gpsLogStatus+(savedYaw?' Startup yaw saved on phone ('+savedYaw+').':'')+(recordingContext?.yawSaveFailed?' Latest startup yaw could not be saved. Check phone storage.':'');
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
     $('capture-fusion').disabled=rec||recordingBusy;
+    $('capture-crossings').disabled=rec||recordingBusy;
     const dot=$('recDot'),txt=$('recTxt'),btn=$('menu-rec'),dbtn=$('diag-rec'),stat=$('rec-status');
     if(rec){
         dot.classList.add('rec');txt.textContent='REC';btn.textContent='Stop recording';dbtn.textContent='Stop recording';dbtn.classList.add('recording');
@@ -4282,7 +4288,7 @@ async function updateDiag(){
         if(d.error){renderFusionPanel();return}
         if(captureRates&&requestedAt<captureRates.at)return;
         renderFusionPanel(d.fusion||{});fusionRendered=true;
-        if(!captureRates||requestedAt>=captureRates.at)captureRates={at:requestedAt,gps:d.sensor_rates?.gps_hz,imu:d.sensor_rates?.imu_hz,fix:d.gps?.fix};
+        if(!captureRates||requestedAt>=captureRates.at)captureRates={at:requestedAt,expected:d.sensor_rates?.gps_expected,gps:d.sensor_rates?.gps_hz,imu:d.sensor_rates?.imu_hz,fix:d.gps?.fix};
         $('wifi-mode').textContent=d.wifi.mode;
         $('wifi-ssid').textContent=d.wifi.ssid;
         $('telem-hz').textContent=d.config.telemetry_hz+' Hz';
@@ -5180,6 +5186,7 @@ $('expand-g').onclick=()=>{const expanded=$('g-card').classList.toggle('expanded
 $('capture-health').onclick=()=>$('link-diag').click();
 $('quick-tracks').onclick=openTrackModal;
 $('capture-fusion').onchange=event=>{recordFusionDiagnostics=event.target.checked};
+$('capture-crossings').onchange=event=>{recordCrossingDiagnostics=event.target.checked};
 $('quick-record').onclick=()=>$('menu-rec').click();
 $('run-record').onclick=()=>$('menu-rec').click();
 $('drive-record').onclick=()=>$('menu-rec').click();
@@ -5218,9 +5225,16 @@ setInterval(()=>{
 },1000);
 
 setInterval(updateDiag,1000);
-// Offset recording reads from the diagnostics poll; timestamps remain receiver-owned.
-function pollRecordingGps(){if(rec)collectGpsLog()}
-setTimeout(()=>{pollRecordingGps();setInterval(pollRecordingGps,500)},250);
+// Offset GPS reads from the 1 Hz status poll. Target 6–7 diagnostic fixes
+// per request at 25 Hz. Skip late ticks instead of sending catch-up bursts.
+function pollRecordingGps(){
+    if(!rec||gpsRequest)return;
+    const owner=recordingContext,now=performance.now();
+    const light=!owner?.diagnostics||captureRates?.expected<=5;
+    if(now-owner?.gpsStartedAt<(light?450:200)||now-owner?.gpsFinishedAt<75)return;
+    void collectGpsLog();
+}
+setTimeout(()=>{pollRecordingGps();setInterval(pollRecordingGps,250)},125);
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){checkpointDrive();if(recordingContext)saveChunk().catch(console.error)}});
 window.addEventListener('pagehide',()=>{checkpointDrive();if(recordingContext||chunkBuffer.length)saveChunk().catch(console.error)});

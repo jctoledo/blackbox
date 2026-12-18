@@ -23,6 +23,11 @@ pub struct YawReference {
 }
 
 impl YawReference {
+    pub fn interrupt(&mut self) {
+        self.previous = None;
+        self.reset_window();
+    }
+
     pub fn reset_window(&mut self) {
         self.elapsed_us = 0;
         self.residual = 0.;
@@ -42,7 +47,7 @@ impl YawReference {
         }
         let Some((then, angle, last_rate)) = self.previous else {
             self.previous = Some((at_us, raw, rate));
-            return Some(raw);
+            return (!self.settling).then(|| wrap(raw - self.offset));
         };
         if at_us <= then {
             return None;
@@ -84,6 +89,20 @@ impl YawReference {
 mod tests {
     use super::*;
     use sensor_fusion::ekf::Ekf;
+
+    #[test]
+    fn queue_gap_does_not_clear_a_learned_offset_or_end_quarantine() {
+        let mut reference = YawReference {
+            offset: 0.5,
+            settling: true,
+            ..Default::default()
+        };
+        reference.interrupt();
+        assert_eq!(reference.observe(12, 0.8, 0., 0.), None);
+        reference.settling = false;
+        reference.interrupt();
+        assert!((reference.observe(13, 0.8, 0., 0.).unwrap() - 0.3).abs() < 1e-6);
+    }
 
     #[test]
     fn sensor_reference_shift_does_not_create_a_turn() {

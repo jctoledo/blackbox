@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.10.1] - 2026-12-17
+
+- The M9N 25 Hz dashboard trial gives the IMU and GPS their own UART reader tasks. A bounded queue passes timestamped reads to the estimator. Check the new queue counters before interpreting timing results. The 6M and station configurations keep direct reads.
+- EKF and crossing diagnostics are separate options, both off by default. GPS recording and lap timing remain available. For the timing test turn on **Record EKF diagnostics** only. Keep the dashboard in the foreground and export both CSVs after parking.
+- Detailed 25 Hz GPS recording now targets smaller batches every 250 ms, staggered with the status request. Slow responses skip ticks. Hardware performance remains to be measured.
+
 ## [0.0.9-beta.10] - 2026-12-17
 
 - On NEO-M9N / 25 Hz with the web dashboard running, the ESP32-C3 now gives sensor reads priority over HTTP requests. Each pass ends with a short pause so the dashboard can respond. This trial targets gaps in IMU integration during GPS diagnostic downloads.

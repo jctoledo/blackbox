@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 /// System-level architecture for telemetry system
 /// Implements proper separation of concerns and dependency inversion
-use esp_idf_hal::uart::UartDriver;
+use crate::uart_tasks::Read;
 // Import from framework crate
 use sensor_fusion::ekf::{Ekf, EkfConfig};
 use sensor_fusion::velocity::{select_best_velocity_with_source, VelocitySource};
@@ -36,8 +36,6 @@ pub enum SystemError {
 pub struct SensorManager {
     pub imu_parser: Wt901Parser,
     pub gps_parser: NmeaParser,
-    imu_uart: UartDriver<'static>,
-    gps_uart: UartDriver<'static>,
     last_imu_us: u64,
     last_gyro_us: u64,
     last_angle_us: u64,
@@ -51,16 +49,10 @@ pub struct SensorManager {
 }
 
 impl SensorManager {
-    pub fn new(
-        imu_uart: UartDriver<'static>,
-        gps_uart: UartDriver<'static>,
-        warmup_fixes: u8,
-    ) -> Self {
+    pub fn new(warmup_fixes: u8) -> Self {
         Self {
             imu_parser: Wt901Parser::new(),
             gps_parser: NmeaParser::with_warmup_fixes(warmup_fixes),
-            imu_uart,
-            gps_uart,
             last_imu_us: 0,
             last_gyro_us: 0,
             last_angle_us: 0,
@@ -191,25 +183,42 @@ impl SensorManager {
         )
     }
 
-    /// Poll IMU and return dt if new accel data available
-    ///
-    /// Reads ALL available bytes from UART buffer to prevent overflow.
-    /// At 115200 baud / 200 Hz, IMU sends ~6600 bytes/sec.
-    /// Reading multiple bytes per call keeps up with the data rate.
-    ///
-    /// Returns one receive interval per nonempty accelerometer drain.
+    /// Drop incomplete frames and all evidence of continuity. Preserve
+    /// the calibrated bias, GPS origin and monotonic receiver counters.
+    pub fn interrupt(&mut self) {
+        let bias = self.imu_parser.bias();
+        self.imu_parser = Wt901Parser::new();
+        self.imu_parser.set_bias(bias);
+        self.gps_parser.interrupt_input();
+        self.gps_altitude = GpsAltitude::default();
+        self.gps_timing = GpsTimingQueue::new();
+        self.stationary = Default::default();
+        self.bias_interrupted = true;
+        self.last_imu_us = 0;
+        self.last_angle_us = 0;
+        self.last_gyro_us = 0;
+    }
+
+    /// One receive interval per nonempty accelerometer drain.
     pub fn poll_imu(
         &mut self,
+        read: Read<'_>,
         window: &mut crate::gps_log::PredictionWindow,
         diagnostics: &crate::diagnostics::DiagnosticsState,
     ) -> Option<(crate::imu_evidence::AccelInterval, Option<[f32; 3]>)> {
-        let now_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
-        let poll_gap_us = self.last_poll_us.replace(now_us).map_or(0, |previous| {
-            u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX)
-        });
+        let now_us = read.time();
+        let (poll_gap_us, end_us) = match &read {
+            Read::Queued(chunk) => (chunk.poll_gap_us, chunk.poll_end_us),
+            Read::Direct(_) => (
+                self.last_poll_us.replace(now_us).map_or(0, |previous| {
+                    u32::try_from(now_us.saturating_sub(previous)).unwrap_or(u32::MAX)
+                }),
+                now_us,
+            ),
+        };
         if poll_gap_us > window.max_poll_gap_us {
             window.max_poll_gap_us = poll_gap_us;
-            window.max_poll_end_us = now_us;
+            window.max_poll_end_us = end_us;
         }
         let capture =
             window.drain.is_none() && now_us.saturating_sub(self.last_trace_us) >= 2_000_000;
@@ -218,24 +227,18 @@ impl SensorManager {
             poll_gap_us,
             ..Default::default()
         };
-        let mut buf = [0u8; 64];
         let mut accel_count: u32 = 0;
         let mut accel_sum = [0.0; 3];
 
-        // Read all available bytes to prevent buffer overflow
-        while let Ok(n) = self.imu_uart.read(&mut buf, 0) {
-            if n == 0 {
-                break;
-            }
-
+        read.visit(|buf| {
             // Packets completed by one read share its host read-completion time.
             let read_offset = if capture && (trace.total as usize) < trace.samples.len() {
-                let read_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                let read_us = read.time();
                 u32::try_from(read_us.saturating_sub(now_us)).unwrap_or(u32::MAX)
             } else {
                 0
             };
-            for &byte in buf.iter().take(n) {
+            for &byte in buf {
                 if let Some(packet_type) = self.imu_parser.feed_byte(byte, now_us) {
                     if capture {
                         if let Some(slot) = trace.samples.get_mut(trace.total as usize) {
@@ -262,11 +265,11 @@ impl SensorManager {
                     }
                 }
             }
-        }
+        });
 
         if capture && trace.total > 0 && (accel_count > 1 || poll_gap_us >= 50_000) {
             trace.accel = accel_count;
-            let end = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+            let end = read.time();
             trace.elapsed_us = u32::try_from(end.saturating_sub(now_us)).unwrap_or(u32::MAX);
             window.drain = Some(Box::new(trace));
             self.last_trace_us = now_us;
@@ -278,7 +281,7 @@ impl SensorManager {
         });
 
         // Neither GPS nor IMU gaps may reuse earlier parked fixes on recovery.
-        // poll_imu runs even when no packets arrived, so stale gaps clear the count.
+        // Recovery after a backlog also invalidates the collection.
         let now_ms = (now_us / 1000) as u32;
         if !self.has_stationary_evidence(now_ms) {
             self.stationary.invalidate();
@@ -306,30 +309,25 @@ impl SensorManager {
         }
     }
 
-    /// Poll GPS and return true if new fix available
-    ///
-    /// Reads all available bytes from UART buffer to prevent overflow.
+    /// Parse only the bytes available at this point on the receive timeline.
     pub fn poll_gps(
         &mut self,
+        read: &Read<'_>,
         server: Option<&TelemetryServerState>,
         diagnostics: &crate::diagnostics::DiagnosticsState,
         ekf: &mut Ekf,
     ) -> bool {
-        let mut buf = [0u8; 64];
         let mut new_fix = false;
 
-        while let Ok(n) = self.gps_uart.read(&mut buf, 0) {
-            if n == 0 {
-                break;
-            }
-            for &byte in buf.iter().take(n) {
+        read.visit(|buf| {
+            for &byte in buf {
                 let before = self.gps_parser.rmc_timing().sequence;
                 let previous_altitude = self.gps_parser.last_fix().altitude_fix;
                 if crate::gps_ingest::feed_byte(&mut self.gps_parser, byte, diagnostics) {
                     new_fix = true;
                     let timing = self.gps_parser.rmc_timing();
                     if timing.sequence != before {
-                        let host_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                        let host_us = read.time();
                         self.gps_altitude.observe(&self.gps_parser, host_us, ekf);
                         let fix = *self.gps_parser.last_fix();
                         let seq = server.map_or(0, |s| s.record_gps_event(timing, &fix, host_us));
@@ -351,7 +349,7 @@ impl SensorManager {
                         .altitude_fix
                         .filter(|altitude| previous_altitude != Some(*altitude))
                     {
-                        let host_us = unsafe { esp_idf_svc::sys::esp_timer_get_time() as u64 };
+                        let host_us = read.time();
                         self.gps_altitude.observe(&self.gps_parser, host_us, ekf);
                         if let Some(server) = server {
                             server.record_gps_altitude(altitude);
@@ -359,8 +357,15 @@ impl SensorManager {
                     }
                 }
             }
-        }
+        });
         new_fix
+    }
+
+    pub fn idle_at(&mut self, now_us: u64, ekf: &mut Ekf) {
+        self.flush_gps_altitude(now_us, ekf);
+        if !self.has_stationary_evidence((now_us / 1000) as u32) {
+            self.stationary.invalidate();
+        }
     }
 
     pub fn flush_gps_altitude(&mut self, now_us: u64, ekf: &mut Ekf) {
