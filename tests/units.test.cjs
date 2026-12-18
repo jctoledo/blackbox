@@ -34,3 +34,18 @@ test('unit switches preserve a startup, expired or offline dash and fresh statio
  p.c.updateLiveSpeed(0);assert.equal(speed.innerHTML,digits('00','0'));assert.equal(compact.innerHTML,digits('00','0'));assert.equal(status.textContent,'');
  p.c.updateLiveSpeed(null,'Offline');switchUnits();assert.equal(speed.innerHTML,'—');assert.equal(compact.innerHTML,'—');assert.equal(status.textContent,'Offline');
 });
+
+test('speed scale changes its labels and fill with units and leaves overscale digits intact',()=>{
+ const p=setup('mph'),ticks=Array.from({length:5},()=>({}));
+ const scale=p.fields.get('speed-scale');
+ Object.assign(scale,{dataset:{},querySelectorAll:()=>ticks,style:{setProperty(key,value){this[key]=value}}});
+ p.c.updateLiveSpeed(96.56064);p.c.renderSpeedUnits();
+ assert.deepEqual(ticks.map(t=>t.textContent),[0,40,80,120,160]);
+ assert.equal(scale.style['--reading'],'37.5%');
+ p.fields.get('menu-units').onclick();
+ assert.deepEqual(ticks.map(t=>t.textContent),[0,60,120,180,240]);
+ p.c.renderSpeedValue(265);
+ assert.equal(scale.style['--reading'],'100%');
+ assert.equal(p.fields.get('speed').innerHTML,'265');
+ p.c.updateLiveSpeed(null);assert.equal(scale.hidden,true);assert.equal(scale.style['--reading'],'0%');
+});
