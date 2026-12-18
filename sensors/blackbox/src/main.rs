@@ -285,7 +285,7 @@ fn main() {
         peripherals.pins.gpio19,
         Option::<esp_idf_hal::gpio::Gpio0>::None,
         Option::<esp_idf_hal::gpio::Gpio1>::None,
-        &Config::new().baudrate(115200.into()),
+        &Config::new().baudrate(115200.into()).queue_size(64),
     )
     .unwrap();
 
@@ -509,6 +509,19 @@ fn main() {
         config.gps.update_rate_hz,
         esp_idf_hal::delay::TICK_RATE_HZ,
     );
+    // Probe and calibration traffic predates the runtime receive timeline.
+    if schedule.is_some() {
+        if let Some(queue) = imu_uart.event_queue() {
+            for _ in 0..64 {
+                if queue.recv_front(0).is_none() {
+                    break;
+                }
+            }
+        }
+        if imu_uart.clear_rx().is_err() {
+            log::warn!("IMU startup backlog could not be cleared");
+        }
+    }
     let acquisition = Acquisition::start(imu_uart, gps_uart, schedule.is_some());
     let mut recalibration: Option<imu_bias_collection::BiasCollection> = None;
     let mut window = gps_log::EkfSample::default();

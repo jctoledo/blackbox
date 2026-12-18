@@ -127,6 +127,16 @@ impl GpsLog {
     }
     pub fn note_loss(&mut self, count: u32) {
         self.dropped = self.dropped.saturating_add(count);
+        // A direct drain can discover an overrun after staging fixes. Keep
+        // the raw records, but never use this suspect batch for interpolation.
+        for row in self
+            .events
+            .iter_mut()
+            .rev()
+            .take_while(|r| r.seq > self.published)
+        {
+            row.accepted = false;
+        }
     }
 
     #[cfg(test)]
@@ -246,6 +256,24 @@ impl GpsLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn late_direct_loss_invalidates_unpublished_fixes_and_marks_recovery() {
+        let mut log = GpsLog::new(4);
+        let fix = GpsFix {
+            valid: true,
+            ..Default::default()
+        };
+        log.push(Default::default(), &fix, 1000);
+        log.stage(Default::default(), &fix, 2000);
+        log.note_loss(1);
+        log.finish(None);
+        log.push(Default::default(), &fix, 3000);
+        let rows = log.snapshot_since(None).events;
+        assert!(rows[0].accepted && !rows[1].accepted && rows[2].accepted);
+        assert_eq!(rows[1].rx_dropped, 0);
+        assert_eq!(rows[2].rx_dropped, 1);
+    }
+
     #[test]
     fn detail_flags_are_independent_and_pending_updates_stay_private() {
         let mut log = GpsLog::new(9);

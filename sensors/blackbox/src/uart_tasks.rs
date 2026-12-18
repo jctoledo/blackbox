@@ -43,18 +43,10 @@ fn reader(port: Port, shared: Shared) -> std::io::Result<mpsc::SyncSender<Uart>>
             let mut clock = PollClock::default();
             loop {
                 let mut bytes = [0; READ_BYTES];
-                // This HAL reports ESP_ERR_TIMEOUT on an empty nonblocking read.
-                let result = match port {
-                    Port::Gps => crate::gps_rx::read_chunk(
-                        &mut crate::gps_setup::Receiver(&uart),
-                        &mut bytes,
-                    ),
-                    Port::Imu => match uart.read(&mut bytes, 0) {
-                        Ok(len) => Ok(len),
-                        Err(e) if e.code() == sys::ESP_ERR_TIMEOUT => Ok(0),
-                        Err(_) => Err(Default::default()),
-                    },
-                };
+                // Both UARTs report overflow and framing events independently
+                // of the byte count. Validate the whole read before enqueueing.
+                let result =
+                    crate::gps_rx::read_chunk(&mut crate::gps_setup::Receiver(&uart), &mut bytes);
                 {
                     // Timestamp publication inside the short lock. A preemption
                     // between UART return and publication cannot reverse EKF time.
@@ -65,7 +57,7 @@ fn reader(port: Port, shared: Shared) -> std::io::Result<mpsc::SyncSender<Uart>>
                                 inbox.push(chunk);
                             }
                         }
-                        Err(fault) => inbox.interrupt(fault),
+                        Err(fault) => inbox.interrupt(port, fault),
                     }
                 }
                 // At 115200 baud, two 1 ms ticks bring at most 24 more bytes.

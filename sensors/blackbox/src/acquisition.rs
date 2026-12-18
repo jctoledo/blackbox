@@ -95,9 +95,14 @@ impl Inbox {
 
     /// Invalidate both histories as for a queue overrun. Keep hardware
     /// error counts even if the consumer misses several service cycles.
-    pub fn interrupt(&mut self, fault: GpsTransportHealth) {
+    pub fn interrupt(&mut self, port: Port, fault: GpsTransportHealth) {
         self.discard();
         self.lost = self.lost.saturating_add(1);
+        // A failed IMU read is a discontinuity but must never appear as a
+        // receiver FIFO, framing or parity error.
+        if port == Port::Imu {
+            return;
+        }
         let total = &mut self.faults;
         total.rx_bytes = total.rx_bytes.saturating_add(fault.rx_bytes);
         total.read_errors = total.read_errors.saturating_add(fault.read_errors);
@@ -243,13 +248,23 @@ mod tests {
         let mut clock = PollClock::default();
         insert(&mut q, &mut clock, Port::Gps, 1000);
         for _ in 0..2 {
-            q.interrupt(GpsTransportHealth {
+            q.interrupt(
+                Port::Gps,
+                GpsTransportHealth {
+                    fifo_overflows: 1,
+                    ..Default::default()
+                },
+            );
+        }
+        q.interrupt(
+            Port::Imu,
+            GpsTransportHealth {
                 fifo_overflows: 1,
                 ..Default::default()
-            });
-        }
+            },
+        );
         insert(&mut q, &mut clock, Port::Imu, 3000);
-        assert!(matches!(q.pop(4000),Some(Event::Gap(3,h)) if h.fifo_overflows==2));
+        assert!(matches!(q.pop(4000),Some(Event::Gap(4,h)) if h.fifo_overflows==2));
         assert!(matches!(q.pop(4000),Some(Event::Data(d)) if d.chunk.port==Port::Imu));
     }
 

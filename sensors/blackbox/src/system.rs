@@ -354,6 +354,9 @@ impl SensorManager {
             }
         };
         if outcome.loss {
+            if let Some(server) = server {
+                server.record_rx_loss(1);
+            }
             gps_continuity.invalidate();
             gps_parser.invalidate_stream();
             gps_timing.invalidate();
