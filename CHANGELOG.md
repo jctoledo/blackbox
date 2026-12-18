@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.10] - 2026-12-17
+
+- On NEO-M9N / 25 Hz with the web dashboard running, the ESP32-C3 now gives sensor reads priority over HTTP requests. Each pass ends with a short pause so the dashboard can respond. This trial targets gaps in IMU integration during GPS diagnostic downloads.
+- The beta.9 dashboard, heading protection, speed calculations and lap timing rules are unchanged. The NEO-6M build retains its previous scheduling.
+- For a field check, enable **Record EKF and crossing diagnostics** and keep the dashboard in the foreground. Check recording and export while parked. Save both CSVs to compare sensor coverage and GPS delivery with beta.9. Hardware results are pending.
+
 ## [0.0.9-beta.9] - 2026-12-17
 
 - The dashboard checks WT901 heading changes against the gyro. During a reference shift the guidance filter follows measured rotation and waits for stable angle readings. The velocity EKF and its prediction logs remain the comparison baseline.

@@ -2,6 +2,12 @@
 
 This review covers the lap timer, coordinate maths and fusion, GPS/IMU ingestion, telemetry protocol, device dashboard, recording, browser installer, CI, public claims, and open issues. It is based on source inspection, deterministic host tests, browser checks, and ESP32-C3 cross-builds. No physical device was flashed and no instrumented drive was performed during the review.
 
+## Beta.10 sensor scheduling trial
+
+On beta.9, 2,387 of 2,416 regularly spaced diagnostic snapshots had a sensor polling pause of at least 50 ms end in the next 220 ms. Moving the same windows 250 ms later gave 145. One-second probes covered 72.6% of elapsed time with measured IMU predictions. The association warrants a scheduling trial. Neither saturation nor UART overflow has been independently measured.
+
+For the 25 Hz M9N dashboard with a 1 kHz tick, the main loop runs at priority 6 above the pinned HTTP task at 5. Every completed pass blocks for two ticks. Check IMU integration time, rejected intervals, GPS sequence continuity, receiver timestamps, checksum rejects, dashboard response and both exports together. The field goal is over 90% measured time across one-second probes with no regression in GPS delivery or recording. Synthetic checks alone cannot validate timing on the board.
+
 ## Heading evidence for beta.8
 
 The live estimator rotates acceleration with device yaw. GPS-referenced display alignment leaves that rotation unchanged. A changing WT901 angle reference can therefore project a longitudinal impulse in the wrong direction, even with a fixed mount. The diagonal velocity update cannot correct yaw. Compare integrated gyro motion and applied yaw corrections with course changes on continuous, well-covered intervals before tuning gains. Check parked drift, steady driving and both turn directions. The new diagnostics leave estimation unchanged.
