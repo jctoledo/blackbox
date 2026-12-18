@@ -128,7 +128,7 @@ impl GpsLog {
     pub fn note_loss(&mut self, count: u32) {
         self.dropped = self.dropped.saturating_add(count);
         // A direct drain can discover an overrun after staging fixes. Keep
-        // the raw records, but never use this suspect batch for interpolation.
+        // timing evidence only, as with any other rejected GPS fix.
         for row in self
             .events
             .iter_mut()
@@ -136,6 +136,11 @@ impl GpsLog {
             .take_while(|r| r.seq > self.published)
         {
             row.accepted = false;
+            row.lat = None;
+            row.lon = None;
+            row.speed_mps = None;
+            row.course_rad = None;
+            row.altitude_msl_m = None;
         }
     }
 
@@ -260,6 +265,7 @@ mod tests {
     fn late_direct_loss_invalidates_unpublished_fixes_and_marks_recovery() {
         let mut log = GpsLog::new(4);
         let fix = GpsFix {
+            altitude_valid: true,
             valid: true,
             ..Default::default()
         };
@@ -270,6 +276,11 @@ mod tests {
         log.push(Default::default(), &fix, 3000);
         let rows = log.snapshot_since(None).events;
         assert!(rows[0].accepted && !rows[1].accepted && rows[2].accepted);
+        assert!(rows[0].altitude_msl_m.is_some() && rows[2].altitude_msl_m.is_some());
+        assert_eq!(rows[1].host_us, 2000);
+        assert!(rows[1].lat.is_none() && rows[1].lon.is_none());
+        assert!(rows[1].speed_mps.is_none() && rows[1].course_rad.is_none());
+        assert!(rows[1].altitude_msl_m.is_none());
         assert_eq!(rows[1].rx_dropped, 0);
         assert_eq!(rows[2].rx_dropped, 1);
     }

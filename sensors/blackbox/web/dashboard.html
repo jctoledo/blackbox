@@ -673,11 +673,11 @@ body.cluster-view .bbDriveBody{overflow:auto}
 body.cluster-view:has(.bbLapCard.inactive) .bbApp{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
 body.cluster-view .bbDriveMetrics{flex:0 0 auto}
 body.cluster-view .bbDrivePanel{gap:6px}
-body:not(.analysis-view):not(.cluster-peaks):not(.cluster-runs):not(.cluster-forces) .bbApp .bbGReadoutRow{display:flex!important;flex:none;width:100%;margin:0;padding:10px 8px;border-top:1px solid var(--divider)}
+body:not(.drive-view):not(.analysis-view):not(.cluster-peaks):not(.cluster-runs):not(.cluster-forces) .bbApp .bbGReadoutRow{display:flex!important;flex:none;width:100%;margin:0;padding:10px 8px;border-top:1px solid var(--divider)}
 body:not(.analysis-view) .bbGReadoutVal{font:500 22px/1.2 var(--mono)}
 .bbGReadoutVal .bbVal{font:inherit}
 body:not(.analysis-view) .bbGReadoutLbl{font:11px/1.2 Inter,sans-serif;color:var(--text-secondary)}
-body:not(.cluster-view):not(.analysis-view) .bbClusterTabs{display:flex;min-height:44px;border-block:1px solid var(--divider);background:var(--surface)}
+body:not(.drive-view):not(.cluster-view):not(.analysis-view) .bbClusterTabs{display:flex;min-height:44px;border-block:1px solid var(--divider);background:var(--surface)}
 body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button{font-size:13px;color:var(--text-secondary)}
 body:not(.cluster-view):not(.analysis-view) .bbClusterTabs button[aria-pressed=true]{color:var(--text);border-bottom:3px solid currentColor}
 body:not(.cluster-view):not(.analysis-view).cluster-runs .bbClusterRuns,
@@ -4093,6 +4093,7 @@ $('g-card').addEventListener('touchstart',event=>{
 $('g-card').addEventListener('touchcancel',()=>{clusterSwipe=null},{passive:true});
 $('g-card').addEventListener('touchend',event=>{
     const start=clusterSwipe;clusterSwipe=null;if(!start||!event.changedTouches.length)return;
+    if(document.body.classList.contains('drive-view')&&!document.body.classList.contains('cluster-view'))return;
     const t=event.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
     if(Math.abs(dx)<60||Math.abs(dx)<1.5*Math.abs(dy)||performance.now()-start.at>800)return;
     const modes=['speed','forces','peaks','runs'];selectClusterInstrument(modes[(modes.indexOf(clusterInstrument)+(dx<0?1:3))%4]);
@@ -5458,6 +5459,7 @@ function syncDrivingLayout(){
     const driving=manualDrive||cluster;
     if(!cluster&&typeof closeRunChooser==='function')closeRunChooser(false);
     document.body.classList.toggle('cluster-view',cluster);document.body.classList.toggle('drive-view',driving);
+    if(driving&&!cluster)selectClusterInstrument('speed');
     $('drive-mode').setAttribute('aria-pressed',String(driving));$('drive-mode').textContent=cluster?'Dashboard':driving?'Exit drive view':'Drive view';
     requestAnimationFrame(resize);
 }

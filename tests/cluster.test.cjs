@@ -7,7 +7,7 @@ const code=html.slice(html.indexOf('// Responsive driving layout.'),html.indexOf
 function context(landscape){
  const classes=new Set(),elements=new Map();let changed;
  const media={matches:landscape,addEventListener:(_,f)=>{changed=f}};
- const c={document:{body:{classList:{contains:v=>classes.has(v),remove:v=>classes.delete(v),toggle(v,on){if(on===undefined)on=!classes.has(v);if(on)classes.add(v);else classes.delete(v);return on}}}},matchMedia:()=>media,$:id=>{if(!elements.has(id))elements.set(id,{classList:{remove(){}},setAttribute(k,v){this[k]=v}});return elements.get(id)},requestAnimationFrame:fn=>fn(),resize(){},startRecording(){throw Error('Orientation started recording')},deactivateTrack(){throw Error('Orientation stopped timing')}};
+ const c={document:{body:{classList:{contains:v=>classes.has(v),remove:v=>classes.delete(v),toggle(v,on){if(on===undefined)on=!classes.has(v);if(on)classes.add(v);else classes.delete(v);return on}}}},matchMedia:()=>media,$:id=>{if(!elements.has(id))elements.set(id,{classList:{remove(){}},setAttribute(k,v){this[k]=v}});return elements.get(id)},requestAnimationFrame:fn=>fn(),resize(){},selectClusterInstrument(name){c.$('instrument-reveal').textContent=name},startRecording(){throw Error('Orientation started recording')},deactivateTrack(){throw Error('Orientation stopped timing')}};
  vm.createContext(c);vm.runInContext(code,c);return {classes,elements,rotate:landscape=>{media.matches=landscape;changed()}};
 }
 test('landscape automatically enters cluster and portrait restores ordinary dashboard',()=>{
@@ -17,7 +17,7 @@ test('Dashboard gives an explicit escape from automatic cluster without changing
  const p=context(true);p.elements.get('drive-mode').onclick();assert.equal(p.classes.has('cluster-view'),false);assert.equal(p.classes.has('drive-view'),false);p.elements.get('drive-mode').onclick();assert.equal(p.classes.has('cluster-view'),true);
 });
 test('portrait manual Drive view and parked Analysis remain independently usable',()=>{
- const p=context(false);p.elements.get('drive-mode').onclick();assert.equal(p.classes.has('drive-view'),true);assert.equal(p.classes.has('cluster-view'),false);p.elements.get('analysis-mode').onclick();assert.equal(p.classes.has('analysis-view'),true);assert.equal(p.classes.has('drive-view'),false);p.rotate(true);assert.equal(p.classes.has('cluster-view'),false);p.elements.get('analysis-mode').onclick();assert.equal(p.classes.has('cluster-view'),true);
+ const p=context(false);p.elements.get('drive-mode').onclick();assert.equal(p.elements.get('instrument-reveal').textContent,'speed');assert.equal(p.classes.has('drive-view'),true);assert.equal(p.classes.has('cluster-view'),false);p.elements.get('analysis-mode').onclick();assert.equal(p.classes.has('analysis-view'),true);assert.equal(p.classes.has('drive-view'),false);p.rotate(true);assert.equal(p.classes.has('cluster-view'),false);p.elements.get('analysis-mode').onclick();assert.equal(p.classes.has('cluster-view'),true);
 });
 function peaks(){const c={Number,Math};vm.createContext(c);vm.runInContext(html.slice(html.indexOf('class EffortPeaks{'),html.indexOf('const effortPeaks='))+';this.Peaks=EffortPeaks;',c);return new c.Peaks();}
 test('sustained peaks use time-weighted windows and distinguish braking from acceleration',()=>{
@@ -63,6 +63,9 @@ test('horizontal swipes cycle instrument tabs without changing timing or recordi
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
  events.touchstart(start);events.touchend({changedTouches:[{clientX:60,clientY:240}]});
  assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
+ classes.add('drive-view');
+ events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
+ classes.delete('drive-view');
  classes.add('analysis-view');
  events.touchstart(start);events.touchend(end);assert.equal(elements.get('cluster-forces')['aria-pressed'],'true');
 });
