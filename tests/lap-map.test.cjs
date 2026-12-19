@@ -243,3 +243,14 @@ test('three curved passes improve a separate concentric line on loops and stages
         assert.deepEqual(line(passes)[12],track.centerline[12]);
     }
 });
+
+test('velocity study pins endpoints and rejects incomplete or interrupted histories',()=>{
+    const c=fixture(),word=angle=>((100<<25)|(2000<<12)|Math.round(angle*650))>>>0;
+    const a={seq:1,x:0,y:0,t:0},b={seq:3,x:4,y:0,t:200,speed:20,course:Math.PI/2-.1,
+        rates:[word(Math.PI/2),word(Math.PI/2+.1)]};
+    assert.ok(Math.abs(c.rateBend(a,b,.5)+.1)<.002);
+    for(const f of [0,1])assert.ok(Math.abs(c.rateBend(a,b,f))<1e-8);
+    for(const patch of [{gap:true},{rates:[1]},{rates:[0,0]},{t:800}]){
+        assert.equal(c.rateBend(a,{...b,...patch},.5),null);
+    }
+});

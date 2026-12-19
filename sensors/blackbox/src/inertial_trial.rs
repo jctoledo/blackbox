@@ -41,6 +41,9 @@ fn wrap(angle: f32) -> f32 {
 
 #[derive(Default)]
 pub struct Trial {
+    pub trailing: [u32; 4],
+    pub baud: u32,
+    shadow: crate::shadow::Shadow,
     last_sample: Option<u64>,
     pitch: Option<f32>,
     heading: Option<f32>,
@@ -53,6 +56,7 @@ pub struct Trial {
 
 impl Trial {
     pub fn reset(&mut self) {
+        self.shadow.clear();
         self.history.clear();
         self.probes.fill(None);
         self.total = 0.0;
@@ -81,7 +85,7 @@ impl Trial {
         }
         let dt = elapsed as f32 * 1e-6 / samples.len() as f32;
         let (s, c) = mount.sin_cos();
-        for v in samples {
+        for (i, v) in samples.iter().enumerate() {
             let Some(rate) =
                 body_angular_rates(v.wx, v.wy, v.wz, v.roll, v.pitch).and_then(|r| r.heading)
             else {
@@ -95,6 +99,20 @@ impl Trial {
             let pitch = self.pitch.get_or_insert(measured);
             *pitch += delta;
             *pitch += (measured - *pitch) * dt / (5.0 + dt);
+            // 8N1. Time of the packet checksum relative to the end of this
+            // read, not a claim about the WT901 internal sampling clock.
+            if self.baud > 0 {
+                let back = self.trailing[i] * 10_000_000 / self.baud;
+                out.packet_back_us = out.packet_back_us.max(back);
+                self.shadow.packet(
+                    host.saturating_sub(u64::from(back)),
+                    v,
+                    mount,
+                    *pitch,
+                    rate,
+                    out,
+                );
+            }
             let forward = v.ax * c + v.ay * s;
             let (x, y) = body_to_earth(v.ax, v.ay, v.az, v.roll, pitch.to_degrees(), -mount);
             out.trial_packets = out.trial_packets.saturating_add(1);
@@ -199,6 +217,18 @@ impl Trial {
                 }
             }
         }
+    }
+
+    pub fn fix(
+        &mut self,
+        host: u64,
+        utc: Option<u64>,
+        speed: f32,
+        slope: Option<f32>,
+        out: &mut EkfSample,
+    ) {
+        let delayed = self.delayed(host);
+        self.shadow.fix(host, utc, speed, slope, delayed, out);
     }
 
     pub fn observe(&mut self, host: u64, east: f32, north: f32, slope: Option<f32>) {

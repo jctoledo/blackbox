@@ -251,6 +251,7 @@ impl TelemetryServerState {
             timing.gps_event = event;
             if timing.state == "timing" {
                 timing.map_motion = log.map_motion();
+                timing.map_rates = log.map_rates();
             }
         }
         let fusion = self.diagnostics_state.as_ref().map(|_| fusion);
@@ -499,6 +500,7 @@ impl TelemetryServer {
                     })
                 };
                 let compact = match parameter("compact") {
+                    Some("3") => 3,
                     Some("2") => 2,
                     Some("1") => 1,
                     _ => 0,

@@ -20,6 +20,8 @@ pub struct TimingTelemetry {
     pub display_speed_source: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub map_motion: Option<(f32, f32)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub map_rates: Option<[u32; 16]>,
     pub lap_offset: Option<(f32, f32)>,
 }
 

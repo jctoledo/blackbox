@@ -271,14 +271,14 @@ impl SensorManager {
     pub fn poll_imu(
         &mut self,
         read: Read<'_>,
-        mut on_accel: impl FnMut(wt901::ImuData, bool),
+        mut on_accel: impl FnMut(wt901::ImuData, bool, usize),
     ) -> Option<(f32, u64, u32)> {
         let now_us = read.time();
         let previous_us = self.last_imu_us;
         let mut accel_count: u32 = 0;
 
         read.visit(|buf| {
-            for &byte in buf {
+            for (i, &byte) in buf.iter().enumerate() {
                 if let Some(packet_type) = self.imu_parser.feed_byte(byte, now_us) {
                     if packet_type == PacketType::Gyro {
                         self.last_gyro_us = now_us;
@@ -292,7 +292,7 @@ impl SensorManager {
                         let fresh = [self.last_gyro_us, self.last_angle_us]
                             .iter()
                             .all(|&t| t > 0 && now_us.saturating_sub(t) <= 25_000);
-                        on_accel(sample, fresh);
+                        on_accel(sample, fresh, buf.len() - 1 - i);
                         accel_count += 1;
                         self.last_imu_us = now_us;
                     }
@@ -701,6 +701,7 @@ impl TelemetryPublisher {
                 ekf_speed_mps: ekf_speed.is_finite().then_some(ekf_speed),
                 display_speed_source: Some(speed_source as u8),
                 map_motion: None,
+                map_rates: None,
                 lap_offset: sensors.prediction_anchor.and_then(|(t, x, y)| {
                     let age = now_ms.wrapping_sub((t / 1000) as u32);
                     let (px, py) = estimator.ekf.position();

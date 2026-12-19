@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.15] - 2026-12-19
+
+### Added
+- M9N recording trials measure relative GPS arrival delay, packet timing, gyro-supported leveling and turning, adaptive acceleration and braking, and withheld forecasts. Enable Record EKF diagnostics.
+- Timed passes save an independent velocity-based map comparison. Live estimation, timing and map votes retain beta.14 behavior.
+
 ## [0.0.9-beta.14] - 2026-12-19
 
 ### Changed
