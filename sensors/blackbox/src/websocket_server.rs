@@ -520,6 +520,7 @@ impl TelemetryServer {
                     })
                 };
                 let compact = match parameter("compact") {
+                    Some("5") => 5,
                     Some("4") => 4,
                     Some("3") => 3,
                     Some("2") => 2,

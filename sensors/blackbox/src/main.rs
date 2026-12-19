@@ -24,6 +24,7 @@ mod recording_metadata;
 mod recording_metadata_device;
 mod rgb_led;
 mod shadow;
+mod speed_trust;
 mod system;
 mod telemetry_http;
 mod uart_tasks;

@@ -33,3 +33,5 @@ pub mod imu_interval;
 pub mod inertial_trial;
 #[path = "../../../sensors/blackbox/src/shadow.rs"]
 pub mod shadow;
+#[path = "../../../sensors/blackbox/src/speed_trust.rs"]
+pub mod speed_trust;
