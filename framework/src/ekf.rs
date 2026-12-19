@@ -94,6 +94,7 @@ pub struct Ekf {
     pub accepted_velocity: u32,
     pub accepted_yaw: u32,
     prediction_count: u32,
+    m9n_25hz: bool,
 
     // Issue 3: Innovation tracking for uncertainty estimation
     /// Sum of normalized innovation squared (NIS) for position updates
@@ -132,6 +133,7 @@ impl Ekf {
             accepted_velocity: 0,
             accepted_yaw: 0,
             prediction_count: 0,
+            m9n_25hz: false,
             // Issue 3: Innovation tracking
             nis_position_sum: 0.0,
             nis_position_count: 0,
@@ -141,6 +143,22 @@ impl Ekf {
             // Issue 4: Yaw stabilization
             last_moving_yaw: 0.0,
             has_last_moving_yaw: false,
+        }
+    }
+
+    /// Field profile for the 25 Hz M9N. Retain the ordinary observation
+    /// variance on large vector disagreements, including course reversals.
+    pub fn enable_m9n_25hz(&mut self) {
+        self.m9n_25hz = true;
+    }
+
+    pub fn velocity_variance(&self, east: f32, north: f32) -> f32 {
+        let dx = east - self.x[3];
+        let dy = north - self.x[4];
+        if self.m9n_25hz && dx * dx + dy * dy <= 9.0 {
+            0.02
+        } else {
+            self.config.r_vel
         }
     }
 
@@ -487,6 +505,7 @@ impl Ekf {
                 dt,
                 self.config.q_acc,
                 self.config.q_bias,
+                if self.m9n_25hz { 0.20 } else { 0.0 },
             );
             self.set_axis_covariance(axis, covariance);
         }
@@ -592,9 +611,10 @@ impl Ekf {
             self.rejected_velocity += 1;
             return;
         }
+        let noise = self.velocity_variance(z_vx, z_vy);
         let updates = (
-            self.axis_update(0, [0.0, 1.0, 0.0], z_vx - self.x[3], self.config.r_vel),
-            self.axis_update(1, [0.0, 1.0, 0.0], z_vy - self.x[4], self.config.r_vel),
+            self.axis_update(0, [0.0, 1.0, 0.0], z_vx - self.x[3], noise),
+            self.axis_update(1, [0.0, 1.0, 0.0], z_vy - self.x[4], noise),
         );
         let (Some(east), Some(north)) = updates else {
             self.rejected_velocity += 1;

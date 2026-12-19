@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.9-beta.12] - 2026-12-19
+
+### Drive test
+- The 25 Hz M9N EKF now accounts for elapsed-time motion uncertainty and gives consistent GPS velocity fixes more weight. Large changes in direction retain the ordinary correction. The 6M keeps its previous estimator.
+- Recording uses compact GPS batches to reduce contention with the live instruments. Freshness limits and GPS timing remain unchanged.
+- The GPS diagnostic export includes velocity gain, measurement variance, bias, yaw and integrated acceleration for comparing predictions before GPS corrections.
+
+## [Earlier unreleased changes]
+
 ### Fixed
 - Live speed shows a dash and a GPS or connection status when data is unavailable, including after changing units. A fresh stationary sample shows zero.
 - Signed timing deltas keep the sign, zero and decimal point at full contrast.

@@ -102,3 +102,17 @@ test('optional GPS details stay with their own sequence through CSV export',()=>
  }
  b.details[0].seq=12;assert.throws(()=>c.gpsRows(b,null,1300),/sequence/);
 });
+test('compact recording maps timing, prediction, bias and optional correction through CSV',()=>{
+ const c=context(),b=batch([7]);b.compact=1;
+ b.events=[[3,7,280000,280000,201126,2,true,true,37,-122,10,1,0]];
+ const motion=[1,2,3,4,281000,-.125,.1,.2,.3,.4,.5,null,.02];
+ b.details=[[7,[[1,2,3,4000,5000,8,.04],motion],null]];
+ const {rows}=c.gpsRows(b,null,1000);
+ assert.equal(rows[0].imu_forward_cal_dv_mps,-.125);
+ assert.equal(rows[0].ekf_gain_east,undefined);
+ assert.equal(rows[0].ekf_r_vel,.02);
+ assert.equal(rows[0].gpsElevationM,0);
+ assert.equal(rows[0].ekf_pred_east_mps,1);
+ assert.match(c.gpsSamplesToCSV(rows),/imu_forward_cal_dv_mps/);
+ motion.pop();assert.throws(()=>c.gpsRows(b,null,1000),/compact/);
+});

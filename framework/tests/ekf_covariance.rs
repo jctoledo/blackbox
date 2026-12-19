@@ -347,3 +347,51 @@ fn warmup_motion_reset_discards_prior_velocity_confidence_with_its_mean() {
     assert!((ekf.velocity().0 - 12.0).abs() < 0.03 && (ekf.velocity().1 + 3.0).abs() < 0.03);
     assert_psd(&ekf);
 }
+
+#[test]
+fn receiver_model_noise_retains_position_cross_terms_across_poll_rates() {
+    for steps in [1, 25, 200, 500] {
+        let mut filter = Ekf::with_config(EkfConfig {
+            q_acc: 0.0,
+            q_bias: 0.0,
+            ..EkfConfig::default()
+        });
+        filter.enable_m9n_25hz();
+        assert!(filter.reset_covariance([0.0; 7]));
+        for _ in 0..steps {
+            filter.predict(0.0, 0.0, 0.0, 1.0 / steps as f32);
+        }
+        let p = filter.covariance();
+        for (x, v) in [(0, 3), (1, 4)] {
+            assert!((p[x][x] - 0.2 / 3.0).abs() < 1e-5);
+            assert!((p[x][v] - 0.1).abs() < 1e-5);
+            assert!((p[v][v] - 0.2).abs() < 1e-5);
+        }
+        assert_psd(&filter);
+    }
+}
+
+#[test]
+fn m9n_recovers_from_course_jump_and_tracks_sustained_braking() {
+    let mut filter = Ekf::new();
+    assert_eq!(filter.velocity_variance(0.0, 0.0), 0.2);
+    filter.enable_m9n_25hz();
+    assert_eq!(filter.velocity_variance(3.0, 0.0), 0.02);
+    assert_eq!(filter.velocity_variance(2.2, 2.2), 0.2);
+    for step in 0..250 {
+        for _ in 0..8 {
+            filter.predict(0.0, 0.0, 0.0, 0.005);
+        }
+        let speed = 20.0 - (step - 150).max(0) as f32 * 0.08;
+        if step == 120 {
+            filter.update_velocity(-12.0, 16.0);
+            assert!(filter.velocity().0 > 16.0);
+        } else {
+            if step >= 140 {
+                assert!((filter.velocity().0 - speed).abs() < 0.25);
+            }
+            filter.update_velocity(speed, 0.0);
+        }
+        assert_psd(&filter);
+    }
+}
