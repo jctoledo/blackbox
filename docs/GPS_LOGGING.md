@@ -138,7 +138,7 @@ Compare calibrated forward velocity change with the parallel gyro-supported tilt
 
 A timed track session requests EKF detail even when the optional diagnostics checkbox is off. Record crossing diagnostics for the original geometric fraction and whether EKF speed changed interpolation. The fields `pred_dx_m` and `pred_dy_m` contain displacement from the anchor before the new correction. Up to twelve `lap_us_N` and `lap_mps_N` pairs describe the previous corrected speed at offset zero and subsequent prediction steps. Pair them by boot, sequence and timing revision. Do not bridge gaps or treat missing detail as zero. Use the first fresh session to check recording throughput with the larger log.
 
-### Beta.16 candidate · recording reliability
+### Beta.16 · recording reliability
 
 Diagnostic choices persist in the browser when storage is available. Before a drive check that the GPS log reports EKF rows received. If it stays waiting, the CSV can contain GPS fixes with blank estimator fields. Recordings include the numeric IDF reset reason and minimum free heap in the session CSV even without EKF diagnostics. The minimum spans the current boot.
 
