@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.17] - 2026-12-19
+
+### Added
+- The performance monitor runs in the visible tab even with recording off. Diagnostics compares dashboard refresh for recording off, ordinary recording and EKF recording.
+- Export one performance CSV with update intervals, stalls, device publication and sensor rates, trial workload, queue losses, memory and restart evidence. It excludes route and driving data.
+- Keep the same tab open and return to Dashboard for at least 60 seconds in each mode. Export before reloading or closing the tab.
+
 ## [0.0.9-beta.16] - 2026-12-19
 
 ### Changed

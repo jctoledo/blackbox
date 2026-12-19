@@ -259,6 +259,9 @@ impl TelemetryServerState {
             let (boot_id, event) = log.latest();
             timing.gps_boot_id = Some(boot_id);
             timing.gps_event = event;
+            if let Some(perf) = &mut timing.perf {
+                perf[5] = log.discarded();
+            }
             if timing.state == "timing" {
                 timing.map_motion = log.map_motion();
                 timing.map_rates = log.map_rates();

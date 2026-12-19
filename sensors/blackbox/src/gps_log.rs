@@ -420,6 +420,10 @@ impl GpsLog {
         (words[0] != 0).then_some(words)
     }
 
+    pub fn discarded(&self) -> u32 {
+        self.dropped
+    }
+
     pub fn latest(&self) -> (u32, Option<GpsEvent>) {
         (self.boot_id, self.events.back().copied())
     }
@@ -567,6 +571,7 @@ mod tests {
         let mut log = GpsLog::new(9);
         log.push(Default::default(), &GpsFix::default(), 5);
         log.note_loss(128);
+        assert_eq!(log.discarded(), 128);
         let seq = log.stage(Default::default(), &GpsFix::default(), 10);
         assert_eq!(log.snapshot(None, true, true).latest_seq, 1);
         log.crossing(
