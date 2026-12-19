@@ -521,18 +521,21 @@ impl TelemetryServer {
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));
-                if parameter("diag") == Some("1") {
+                let ekf = parameter("diag") == Some("1");
+                let crossings = parameter("crossings") == Some("1");
+                if ekf {
                     let now = (crate::uart_tasks::now_us() / 1000) as u32;
                     gps_state
                         .trial_until_ms
                         .store(now.wrapping_add(5000), Ordering::Relaxed);
                 }
                 let snapshot = gps_state.gps_log.lock().ok().map(|log| {
-                    log.snapshot(
-                        cursor,
-                        parameter("diag") == Some("1"),
-                        parameter("crossings") == Some("1"),
-                    )
+                    if compact == 3 && (ekf || crossings) {
+                        if let Some(page) = log.catchup(cursor) {
+                            return (page, true);
+                        }
+                    }
+                    (log.snapshot(cursor, ekf, crossings), false)
                 });
                 let mut response = req.into_response(
                     200,
@@ -542,8 +545,15 @@ impl TelemetryServer {
                         ("Cache-Control", "no-store"),
                     ],
                 )?;
-                if let Some(page) = snapshot {
-                    page.write_chunks(compact, |bytes| response.write_all(bytes))?;
+                if let Some((page, stream)) = snapshot {
+                    if stream {
+                        page.write_catchup(
+                            |seq| gps_state.gps_log.lock().ok()?.detail(seq, ekf, crossings),
+                            |bytes| response.write_all(bytes),
+                        )?;
+                    } else {
+                        page.write_chunks(compact, |bytes| response.write_all(bytes))?;
+                    }
                 } else {
                     response.write_all(b"null")?;
                 }
