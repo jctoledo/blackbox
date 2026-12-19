@@ -28,13 +28,7 @@ fn symmetric(mut p: Covariance) -> Covariance {
     p
 }
 
-pub(super) fn predict(
-    p: Covariance,
-    dt: f32,
-    q_acc: f32,
-    q_bias: f32,
-    q_model: f32,
-) -> Covariance {
+pub(super) fn predict(p: Covariance, dt: f32, q_acc: f32, q_bias: f32, q_model: f32) -> Covariance {
     let dt2 = dt * dt;
     let dt3 = dt2 * dt;
     let dt4 = dt3 * dt;
