@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 /// HTTP telemetry server for dashboard and settings
-/// Uses HTTP polling for reliable updates without thread blocking
+/// WebSocket snapshots and HTTP polling share the same encoder.
 use esp_idf_svc::http::server::{Configuration, EspHttpServer};
 use esp_idf_svc::io::Write;
 use log::info;
@@ -273,6 +273,13 @@ impl TelemetryServerState {
         }
     }
 
+    fn telemetry_json(&self) -> String {
+        match self.telemetry_snapshot() {
+            Some(snapshot) => snapshot.to_json(),
+            None => r#"{"seq":0,"data":null}"#.to_string(),
+        }
+    }
+
     fn telemetry_snapshot(&self) -> Option<EncodedTelemetrySnapshot> {
         self.telemetry_data.lock().ok()?.encode()
     }
@@ -465,7 +472,7 @@ impl TelemetryServer {
 
         let server_config = Configuration {
             http_port: port,
-            max_uri_handlers: 12,
+            max_uri_handlers: 13,
             max_open_sockets: 8,
             stack_size: 14336,
             ..Default::default()
@@ -591,16 +598,28 @@ impl TelemetryServer {
         )?;
 
         // HTTP polling endpoint - includes fusion data for synchronized CSV export
+        // One request, one latest sample. No background sender, per-client log,
+        // or telemetry mutex held while the network is writing.
+        let live = state.clone();
+        server.ws_handler("/api/live", move |ws| {
+            use esp_idf_svc::ws::FrameType;
+            if ws.is_new() || ws.is_closed() {
+                return Ok(());
+            }
+            let mut request = [0u8; 1];
+            let frame = ws.recv(&mut request)?;
+            if !matches!(frame, (FrameType::Binary(false), 1)) || request != [1] {
+                return ws.send(FrameType::Close, &[]);
+            }
+            ws.send(FrameType::Text(false), live.telemetry_json().as_bytes())
+        })?;
+
         let state_poll = state.clone();
         server.fn_handler(
             "/api/telemetry",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
-                let json = if let Some(snapshot) = state_poll.telemetry_snapshot() {
-                    snapshot.to_json()
-                } else {
-                    r#"{"seq":0,"data":null}"#.to_string()
-                };
+                let json = state_poll.telemetry_json();
 
                 let mut response = req.into_response(
                     200,

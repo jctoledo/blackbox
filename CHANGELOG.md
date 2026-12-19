@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.18] - 2026-12-19
+
+### Changed
+- The dashboard requests fresh samples over a persistent WebSocket with HTTP fallback. The performance CSV counts accepted socket samples in each mode. The C3 test target is 10 Hz with EKF diagnostics active.
+- Diagnostic recording can catch up by up to 32 fixes per request while keeping the same history size. Missing details remain blank.
+
 ## [0.0.9-beta.17] - 2026-12-19
 
 ### Added
