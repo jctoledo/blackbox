@@ -158,7 +158,9 @@ impl AlignedEkf {
         if !good || elapsed < 20_000 || (age - dt).abs() > 0.03 {
             return None;
         }
-        let (lag, error, _acc) = self.delay.align(epoch.utc_us, age, impulse / dt, observed)?;
+        let (lag, error, _acc) = self
+            .delay
+            .align(epoch.utc_us, age, impulse / dt, observed)?;
         let surprise = ((error.abs() - 0.20) / 0.40).clamp(0.0, 1.0);
         let scale = if settled {
             1.0 + 15.0 * surprise * surprise
