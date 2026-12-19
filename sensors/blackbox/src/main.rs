@@ -1047,6 +1047,13 @@ fn main() {
                     // Freeze the velocity before either position or velocity corrections.
                     let prior = estimator.ekf.velocity();
                     if window.rx_split == 1 {
+                        if let Some((t, x, y)) = sensors.prediction_anchor {
+                            if gps_now_us.saturating_sub(t) <= 80_000 {
+                                let (px, py) = estimator.ekf.position();
+                                window.pred_dx_m = Some(px - x);
+                                window.pred_dy_m = Some(py - y);
+                            }
+                        }
                         trial.predict(gps_now_us, &mut window);
                     }
                     // Always update position from GPS first (even when stationary)

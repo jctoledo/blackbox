@@ -413,6 +413,8 @@ impl SensorManager {
                         seq,
                         crate::gps_log::LapEvent {
                             from_seq,
+                            gps_fraction: e.gps_fraction,
+                            motion_used: u8::from(e.motion_used),
                             fraction: e.fraction,
                             speed_mps,
                             timestamp_ms: e.timestamp_ms,

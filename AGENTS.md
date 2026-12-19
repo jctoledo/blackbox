@@ -12,6 +12,15 @@ Before analyzing the next beta.3 drive, read [the prospective expectations and b
 
 See `CLAUDE.md` for repository build and validation conventions.
 
+## Measure every proposed drive improvement
+
+Start with [the beta.13 baseline](docs/agents/drive-baseline.md). Before tuning, record a falsifiable target and the current baseline. In every drive PR record how the candidate was measured locally, before/after scores on identical inputs, sample counts, gaps, regressions and the flash decision. Keep route data local. Distinguish measured device output, reconstructed replay, synthetic checks and unmeasured claims. Preserve failed trials. Confirm on a fresh drive before calling a gain repeatable.
+
+- Score speed before correction and without intermediate corrections at 200, 500 and 1000 ms. Compare installed, previous beta, GPS hold, frozen guarded trend, unmodified GPS slope and the identical candidate without IMU. Include acceleration, launches, braking, approaches to stops, steady driving, turns and intermediate motion. Report coverage, RMSE, p95, misses over 0.3 km/h and worst cases by drive.
+- Score withheld positions against holding position and constant GPS velocity using the same clock. Report median and p95 horizontal, along-track and cross-track error, including turns and rejected intervals. Report receiver-time sensitivity separately. Report actual IMU, loop, predict, fresh, held and coast rates, GPS cadence, and browser intervals over 300 ms with and without recording.
+- For timing compare crossings on the same GPS brackets with and without EKF motion. Count missed, additional and wrong-direction crossings and quantify timing changes. Measure physical timing error and repeatability against an independent gate when available. Track 50 ms p95 absolute timing error as a first goal, 10 ms as a stretch. Do not equate prediction cadence with physical accuracy.
+- Compare frozen maps on a held-out lap by matched distance, direction, lateral median and p95, checking nearby parallel sections. Count independent laps, never interpolated points as independent observations. Mark unavailable metrics explicitly and name the evidence needed.
+
 ## Firmware releases
 
 Start firmware work from current `origin/main`. Merge the implementation, tests and release notes into `main` and wait for CI on that commit before tagging, including for drive betas and release candidates. Installer changes alone do not integrate firmware.

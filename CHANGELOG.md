@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.13] - 2026-12-19
+
+### M9N drive and lap test
+- Use bounded EKF motion for moving speed, track capture, lap progress and reference matching between fresh GPS fixes. Preserve receiver evidence, direction checks and low-speed GPS display.
+- Time confirmed loop and stage crossings using the EKF speed history inside a GPS bracket when eligible. Save the prediction steps, lap count and timing revision with recorded GPS details.
+- Measure fresh, held and coasting predictions. Test per-packet acceleration, gyro-supported tilt, course alignment and four inertial forecast horizons in parallel with the live estimator.
+- Preserve the 6M estimator. The trial remains experimental. More prediction points do not establish better absolute position or crossing accuracy.
+
 ## [0.0.9-beta.12] - 2026-12-19
 
 ### Drive test

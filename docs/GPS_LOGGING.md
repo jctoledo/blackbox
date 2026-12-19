@@ -41,7 +41,7 @@ Keep manual phone/OS/browser, antenna, mounting and reception notes, plus the fl
 | `receiver_date_ddmmyy` | The receiver's two-digit-year date as a numeric code. Pad to six digits when displaying it. No century/Unix-epoch inference is made. |
 | `utc_fractional_digits` | Number of decimal digits supplied by the receiver. Finer than microsecond fractions are truncated. More digits do not mean greater accuracy. |
 | `rmc_active`, `fix_accepted` | Receiver status A and parser acceptance after coordinate/speed validation and warmup, respectively. Neither proves absolute accuracy or a lap crossing. |
-| `gps_lat`, `gps_lon`, `speed_mps`, `course_rad` | Accepted RMC position, speed in metres/second and course clockwise from north. Blank for unaccepted fixes. Ordinary telemetry has its own units and sampling cadence; older firmware preferred EKF speed, while the updated source prefers fresh GPS velocity. |
+| `gps_lat`, `gps_lon`, `speed_mps`, `course_rad` | Accepted RMC position, speed in metres/second and course clockwise from north. Blank for unaccepted fixes. Ordinary telemetry has its own units and sampling cadence; older firmware preferred EKF speed, while the split M9N can use bounded EKF velocity. |
 | `missing_before` | Missing parsed events since the preceding saved event in the same boot; blank at an initial/restart boundary. Does not count receiver output or UART bytes lost before parsing. |
 | `boundary` | 0: continuation, 1: initial capture, 2: changed boot, 3: acquisition loss. |
 | `synthetic` | 0: device logger; 1: synthetic website demo. Never mix demo rows with driving evidence. |
@@ -126,6 +126,14 @@ A second ring retains optional details for the latest 64 fixes by sequence. Miss
 
 ### Recording bandwidth and prediction evidence
 
-The dashboard requests compact GPS pages with `compact=1`. The default endpoint keeps named JSON fields. The compact encoding sends ordered arrays, expands them before the usual row validation and preserves the named CSV format. With the receiver rate known, recording pauses hidden Diagnostics status requests. The GPS log cursor continues and the 300 ms instrument watchdog stays active.
+The dashboard requests compact GPS pages with `compact=2` (beta.12 used `compact=1`). The default endpoint keeps named JSON fields. The compact encoding sends ordered arrays, expands them before the usual row validation and preserves the named CSV format. With the receiver rate known, recording pauses hidden Diagnostics status requests. The GPS log cursor continues and the 300 ms instrument watchdog stays active.
 
 With EKF diagnostics enabled, `ekf_gain_east` and `ekf_r_vel` describe the velocity correction after position processing. Blank values mean no velocity observation was attempted. The exported bias and yaw are post-update. The `imu_east_dv_mps` and `imu_north_dv_mps` columns integrate earth-frame acceleration before trend blending and EKF bias removal. `imu_forward_cal_dv_mps` uses calibrated body acceleration projected along the saved mount, or body X without alignment. It includes gravity. Compare the prediction with the incoming receiver speed before using any correction on that row.
+
+### Beta.13 paired forecasts
+
+The split M9N trial gives each accelerometer packet an equal share of the interval between nonempty acceleration reads. This approximates sampling time within a read. Stale attitude, loss or a gap over 25 ms clears the trial. Clocks are host receive clocks. The EKF integration path remains separate. Check `loop_passes`, `ekf_predictions`, `ekf_fresh`, `ekf_held`, `ekf_coasts` and `trial_packets` per fix. A fresh prediction has at least one newly processed acceleration packet.
+
+Compare calibrated forward velocity change with the parallel gyro-supported tilt result. Pitch follows integrated gyro with a five-second return toward reported pitch. The separate ENU trial acquires a course from three consistent moving fixes and propagates gyro between corrections. A single large heading jump does not rotate the frame. Forward speed probes use the calibrated channel. Check `trial_next_mps`, `trial_200_mps`, `trial_500_mps` and `trial_1000_mps` against incoming speed. Subtract their age in microseconds from host time to recover the exact anchor. Empty values mean no forecast. Intermediate velocity corrections do not update the probes.
+
+A timed track session requests EKF detail even when the optional diagnostics checkbox is off. Record crossing diagnostics for the original geometric fraction and whether EKF speed changed interpolation. The fields `pred_dx_m` and `pred_dy_m` contain displacement from the anchor before the new correction. Up to twelve `lap_us_N` and `lap_mps_N` pairs describe the previous corrected speed at offset zero and subsequent prediction steps. Pair them by boot, sequence and timing revision. Do not bridge gaps or treat missing detail as zero. Use the first fresh session to check recording throughput with the larger log.

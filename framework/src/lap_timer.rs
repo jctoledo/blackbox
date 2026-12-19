@@ -128,6 +128,8 @@ pub const DEFAULT_DIRECTION_TOLERANCE: f32 = PI / 2.0;
 /// Last geometric crossing tested by the timer, with its existing decision.
 #[derive(Clone, Copy, Debug)]
 pub struct CrossingObservation {
+    pub gps_fraction: f64,
+    pub motion_used: bool,
     pub fraction: f64,
     pub timestamp_ms: u32,
     pub line: u8,
@@ -258,10 +260,13 @@ impl TimingState {
 
         // Check if movement segment crosses timing line
         if let Some(t) = line_segment_intersection_f64(prev_local, pos_local, line_p1, line_p2) {
+            let gps_fraction = t;
             let t = self.motion.time_fraction(t);
             let timestamp_ms = crossing_time(prev_ms, timestamp_ms, t);
             // Validate direction
             let observation = self.crossing.insert(CrossingObservation {
+                gps_fraction,
+                motion_used: self.motion.count > 1,
                 fraction: t,
                 timestamp_ms,
                 line: 1,
@@ -343,9 +348,12 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_start, pos_start, start_p1, start_p2)
             {
+                let gps_fraction = t;
                 let t = self.motion.time_fraction(t);
                 let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 let observation = self.crossing.insert(CrossingObservation {
+                    gps_fraction,
+                    motion_used: self.motion.count > 1,
                     fraction: t,
                     timestamp_ms: crossing_ms,
                     line: 2,
@@ -373,9 +381,12 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_finish, pos_finish, finish_p1, finish_p2)
             {
+                let gps_fraction = t;
                 let t = self.motion.time_fraction(t);
                 let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 let observation = self.crossing.insert(CrossingObservation {
+                    gps_fraction,
+                    motion_used: self.motion.count > 1,
                     fraction: t,
                     timestamp_ms: crossing_ms,
                     line: 3,

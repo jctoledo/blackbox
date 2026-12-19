@@ -2,14 +2,13 @@
 
 Blackbox uses GPS and a WT901 IMU to estimate position and velocity in the earth frame. A separate acceleration calculation supplies the force display and driving modes. Lap timing uses receiver fixes directly, so a lag in the estimator’s heading cannot veto a crossing.
 
-Dashboard velocity and the scalar speed supplied to the force display now prefer
-fresh, warmed, accepted GPS ENU velocity, including a valid zero. When that source
-is unavailable, the internal packet can fall back to a finite EKF velocity above
-0.1 m/s; both sources are bounded below 100 m/s. The browser still suppresses
-speed when GPS freshness is unavailable. Components and magnitude always share
-one source. This replaces the older EKF-first display policy; it does not correct
-the estimator's internal position, velocity or yaw, validate mounting, or make GPS
-physical ground truth. Older saved recordings retain their original speed values.
+On split 25 Hz M9N builds, the display can use EKF velocity within 80 ms
+of an accepted moving fix above 2 m/s when the vector disagreement stays
+within 0.75 m/s. Coasting and acquisition loss clear the anchor. The normal
+selector otherwise prefers fresh GPS, including a valid zero. The browser
+still hides stale readings. The 6M retains its prior selection. The optional
+beta.13 inertial trial does not feed the live EKF. See the
+[baseline and acceptance tests](agents/drive-baseline.md).
 
 ## Frames and units
 

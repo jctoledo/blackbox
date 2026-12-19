@@ -1853,9 +1853,9 @@ function gpsRows(batch,cursor,receivedAt){
             const ekf={...unpack(keys.slice(0,7),timing),...unpack(keys.slice(7,20),motion)};
             if(v2){
                 const {counts,signals,speeds,ages,lap}=unpack(['counts','signals','speeds','ages','lap'],trial);
-                const {lap_index,lap_revision,steps}=unpack(['lap_index','lap_revision','steps'],lap);
+                const {lap_index,lap_revision,steps,pred_dx_m,pred_dy_m}=unpack(['lap_index','lap_revision','steps','pred_dx_m','pred_dy_m'],lap);
                 if(!Array.isArray(steps)||steps.length!==12||steps.some(v=>!integer(v)||v>4294967295))throw Error('Invalid EKF trace');
-                Object.assign(ekf,{lap_index,lap_revision});
+                Object.assign(ekf,{lap_index,lap_revision,pred_dx_m,pred_dy_m});
                 steps.forEach((v,i)=>{
                     if(v){ekf['lap_us_'+i]=v>>>16;ekf['lap_mps_'+i]=(v&65535)/100}
                 });
@@ -1966,8 +1966,8 @@ function gpsSamplesToCSV(samples,includeHeader=true){
 function gpsDetailColumns(){
     return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us','imu_forward_cal_dv_mps','imu_east_dv_mps','imu_north_dv_mps','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_gain_east','ekf_r_vel',
         'loop_passes','ekf_predictions','ekf_fresh','ekf_held','ekf_coasts','trial_packets','trial_gaps','trial_time_s','trial_cal_dv','trial_level_dv','trial_pitch_rad','trial_pitch_gyro_rad','trial_yaw_gyro_rad','trial_heading_rad','trial_east_dv','trial_north_dv','trial_next_mps','trial_200_mps','trial_500_mps','trial_1000_mps','trial_next_age_us','trial_200_age_us','trial_500_age_us','trial_1000_age_us',
-        'lap_index','lap_revision',...Array.from({length:12},(_,i)=>['lap_us_'+i,'lap_mps_'+i]).flat()],
-        crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']};
+        'lap_index','lap_revision','pred_dx_m','pred_dy_m',...Array.from({length:12},(_,i)=>['lap_us_'+i,'lap_mps_'+i]).flat()],
+        crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision','gps_fraction','motion_used']};
 }
 
 function driveDuration(ms){
@@ -3365,11 +3365,12 @@ async function beginCapturedTrackRecording(trackType='loop',anchor=null){
     const markFinishBtn=$('btn-mark-finish');if(markFinishBtn)markFinishBtn.style.display=trackType==='point_to_point'?'flex':'none';
     closeTrackModal();return true;
 }
-function updateTrackRecording(){
+function updateTrackRecording(timing=null){
     if(!trackRecorder||!trackRecorder.recording||routeCapture?.frozen||!currentPos||!currentPos.valid)return;
     // Use GPS course when valid, otherwise EKF yaw (heading used for corner detection, not loop closure)
     const heading=currentPos.validGpsCourse?currentPos.gpsCourse:currentPos.yaw;
-    const pos={x:currentPos.x,y:currentPos.y,lat:currentPos.lat,lon:currentPos.lon,heading:heading,speed:currentPos.speed/3.6,valid:true,sigma:currentPos.sigma||3.0};
+    const trackPos=timing?.lap_offset?lapPrediction(currentPos,timing):currentPos;
+    const pos={x:trackPos.x,y:trackPos.y,lat:trackPos.lat,lon:trackPos.lon,heading:heading,speed:trackPos.speed/3.6,valid:true,sigma:trackPos.sigma||3.0};
     const result=trackRecorder.addSample(pos);
     const stats=trackRecorder.getStats();
     const distVal=Math.round(stats.totalDistance);
@@ -4437,7 +4438,7 @@ function process(buf,timing=null){
     const ref=getGpsRef();if(ref&&gpsOk===1){const local=gpsToLocal(lat,lon,ref);if(local){localX=local.x;localY=local.y;coordinateOrigin={lat:ref.lat,lon:ref.lon}}}
     const validGpsCourse=Number.isFinite(gpsCourse)&&sp>2.0;
     currentPos={coordinateOrigin,receivedAtMs:performance.now(),gpsAgeMs:timing?.gps_age_ms,x:localX,y:localY,yaw:ekfYaw,gpsCourse:gpsCourse,validGpsCourse:validGpsCourse,speed:sp,valid:gpsOk===1,sigma:posSigma,lat:lat,lon:lon};
-    updateTrackRecording();
+    updateTrackRecording(timing);
     updateStartLineIndicator();
     updateFinishLineIndicator();
 

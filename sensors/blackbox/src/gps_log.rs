@@ -45,6 +45,8 @@ pub struct EkfSample {
     pub trial_north_dv: f32,
     pub trial_speed: [Option<f32>; 4],
     pub trial_age_us: [u32; 4],
+    pub pred_dx_m: Option<f32>,
+    pub pred_dy_m: Option<f32>,
     pub lap_index: u16,
     pub lap_revision: u32,
     pub lap_steps: [u32; 12],
@@ -52,6 +54,8 @@ pub struct EkfSample {
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 pub struct LapEvent {
+    pub gps_fraction: f64,
+    pub motion_used: u8,
     pub from_seq: u64,
     pub fraction: f64,
     pub speed_mps: f32,
@@ -207,7 +211,13 @@ impl GpsLogSnapshot {
                             e.trial_east_dv,
                             e.trial_north_dv,
                         );
-                        let lap = (e.lap_index, e.lap_revision, e.lap_steps);
+                        let lap = (
+                            e.lap_index,
+                            e.lap_revision,
+                            e.lap_steps,
+                            e.pred_dx_m,
+                            e.pred_dy_m,
+                        );
                         (counters, signals, e.trial_speed, e.trial_age_us, lap)
                     });
                     append(&mut bytes, &(d.seq, sample, d.crossing, trial))
@@ -416,6 +426,8 @@ mod tests {
         log.crossing(
             seq,
             LapEvent {
+                gps_fraction: 0.5,
+                motion_used: 0,
                 from_seq: 1,
                 fraction: 0.5,
                 speed_mps: 5.,
