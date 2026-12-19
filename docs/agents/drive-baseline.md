@@ -218,3 +218,7 @@ Paired fault screen on 1,350 moving archive starts every 25 fixes within continu
 Keep beta.19 installed. Require fresh boots, review rapid onsets, sustained braking and turns, measure trial coverage and compare with independent wheel speed or another receiver before using trust in live corrections. Retest the 10 Hz dashboard target with diagnostics.
 
 Timing sensitivity for D on 1,938 paired ±8 m/s² ramps lasting 400 ms, with at least 800 ms of prehistory. At IMU leads of 0/80/160/200/400/600 ms the warning counts were 2/2/733/817/1,366/1,428. The same velocity ramp without a corresponding IMU change generated 1,428 warnings. No speed adjustments triggered in this stress test. A retrospective same-direction acceleration check using earlier four-step blocks appeared to reduce the 600 ms count to 135, but retaining only continuous history yielded 1,422. Keep that check out of firmware. Never infer that a disagreement proves GPS failure.
+
+### 2026-12-19 · dynamic alignment and velocity covariance
+
+[Matched beta.20 alignment replay, four maneuvers, thresholds and failed designs](beta20-alignment.md). Hold. Keep the live estimator and beta.19 flash recommendation. The parallel estimator varies GPS velocity covariance during EKF diagnostics. Dynamic lag reduced impulse disagreement but failed to improve next-fix speed. Keep the preceding scalar trust experiment separate.
