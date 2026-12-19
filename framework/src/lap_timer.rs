@@ -134,8 +134,67 @@ pub struct CrossingObservation {
     pub outcome: u8,
 }
 
+/// Short EKF speed trace for a single, GPS-bracketed crossing.
+/// Each word packs elapsed microseconds and speed in cm/s. Never extrapolate.
+#[derive(Default, Clone, Copy, Debug)]
+pub struct LapMotion {
+    pub steps: [u32; 12],
+    count: usize,
+}
+
+impl LapMotion {
+    pub fn push(&mut self, elapsed_us: u64, speed: f32) {
+        if self.count >= self.steps.len()
+            || elapsed_us > 65_535
+            || !speed.is_finite()
+            || !(0.5..100.0).contains(&speed)
+            || (self.count == 0 && elapsed_us != 0)
+            || (self.count > 0 && elapsed_us <= u64::from(self.steps[self.count - 1] >> 16))
+        {
+            self.count = self.steps.len() + 1;
+            return;
+        }
+        self.steps[self.count] = ((elapsed_us as u32) << 16) | (speed * 100.0).round() as u32;
+        self.count += 1;
+    }
+
+    pub fn matches(&self, dt_us: u64, start: f32, end: f32) -> bool {
+        (2..=self.steps.len()).contains(&self.count)
+            && u64::from(self.steps[self.count - 1] >> 16) == dt_us
+            && (self.speed(0) - start).abs() <= 0.75
+            && (self.speed(self.count - 1) - end).abs() <= 0.75
+    }
+
+    fn speed(&self, i: usize) -> f32 {
+        (self.steps[i] & 0xffff) as f32 * 0.01
+    }
+
+    fn time_fraction(&self, distance_fraction: f64) -> f64 {
+        if !(2..=self.steps.len()).contains(&self.count) {
+            return distance_fraction;
+        }
+        let time = |i: usize| f64::from(self.steps[i] >> 16);
+        let area = |i: usize| {
+            (time(i) - time(i - 1)) * f64::from(self.speed(i) + self.speed(i - 1)) * 0.5
+        };
+        let mut left = distance_fraction * (1..self.count).map(area).sum::<f64>();
+        for i in 1..self.count {
+            if left <= area(i) {
+                let dt = time(i) - time(i - 1);
+                let v = f64::from(self.speed(i - 1));
+                let a = (f64::from(self.speed(i)) - v) / dt;
+                let offset = 2.0 * left / (v + (v * v + 2.0 * a * left).max(0.0).sqrt());
+                return (time(i - 1) + offset.clamp(0.0, dt)) / time(self.count - 1);
+            }
+            left -= area(i);
+        }
+        distance_fraction
+    }
+}
+
 /// Mutable timing state (separate from track config to avoid borrow conflicts)
 struct TimingState {
+    motion: LapMotion,
     state: LapTimerState,
     lap_start_ms: u32,
     current_lap_ms: u32,
@@ -154,6 +213,7 @@ struct TimingState {
 impl TimingState {
     fn new() -> Self {
         Self {
+            motion: LapMotion::default(),
             state: LapTimerState::Idle,
             lap_start_ms: 0,
             current_lap_ms: 0,
@@ -199,6 +259,7 @@ impl TimingState {
 
         // Check if movement segment crosses timing line
         if let Some(t) = line_segment_intersection_f64(prev_local, pos_local, line_p1, line_p2) {
+            let t = self.motion.time_fraction(t);
             let timestamp_ms = crossing_time(prev_ms, timestamp_ms, t);
             // Validate direction
             let observation = self.crossing.insert(CrossingObservation {
@@ -283,6 +344,7 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_start, pos_start, start_p1, start_p2)
             {
+                let t = self.motion.time_fraction(t);
                 let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 let observation = self.crossing.insert(CrossingObservation {
                     fraction: t,
@@ -312,6 +374,7 @@ impl TimingState {
             if let Some(t) =
                 line_segment_intersection_f64(prev_finish, pos_finish, finish_p1, finish_p2)
             {
+                let t = self.motion.time_fraction(t);
                 let crossing_ms = crossing_time(prev_ms, timestamp_ms, t);
                 let observation = self.crossing.insert(CrossingObservation {
                     fraction: t,
@@ -387,6 +450,21 @@ impl LapTimer {
         self.timing.state = LapTimerState::Idle;
         self.timing.reset();
         self.prev_pos = None;
+    }
+
+    /// Apply motion only inside this one observed GPS segment.
+    pub fn update_with_motion(
+        &mut self,
+        position: (f64, f64),
+        velocity: (f32, f32),
+        timestamp_ms: u32,
+        speed_mps: f32,
+        motion: LapMotion,
+    ) -> u8 {
+        self.timing.motion = motion;
+        let flags = self.update(position.0, position.1, velocity, timestamp_ms, speed_mps);
+        self.timing.motion = LapMotion::default();
+        flags
     }
 
     /// Update with new GPS position. Returns flags for this frame.
@@ -1080,6 +1158,26 @@ mod tests {
         timer.update(0.00003, 0.0, (0.0, 10.0), 1200, 10.0);
         assert_eq!(timer.timing.lap_start_ms, 1050);
         assert_eq!(timer.current_lap_ms(), 150);
+    }
+
+    #[test]
+    fn bounded_motion_refines_only_a_bracketed_crossing() {
+        let mut motion = LapMotion::default();
+        motion.push(0, 2.0);
+        motion.push(20_000, 3.0);
+        motion.push(40_000, 4.0);
+        assert!(motion.matches(40_000, 2.0, 4.0));
+        assert!(!motion.matches(50_000, 2.0, 4.0));
+        assert!(!motion.matches(40_000, 2.0, 6.0));
+        let mut timer = LapTimer::new();
+        timer.configure_loop(test_line());
+        timer.update(-0.00001, 0.0, (0.0, 2.0), 1000, 2.0);
+        timer.update_with_motion((0.00001, 0.0), (0.0, 4.0), 1040, 4.0, motion);
+        assert_eq!(timer.timing.lap_start_ms, 1023);
+        assert_eq!(timer.current_lap_ms(), 17);
+        motion.push(40_000, 4.0);
+        assert!(!motion.matches(40_000, 2.0, 4.0));
+        assert_eq!(motion.time_fraction(0.5), 0.5);
     }
 
     #[test]

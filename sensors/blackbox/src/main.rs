@@ -16,6 +16,7 @@ mod imu;
 mod imu_bias_collection;
 mod imu_evidence;
 mod imu_interval;
+mod inertial_trial;
 mod mode;
 mod mqtt;
 mod nvs_storage;
@@ -533,6 +534,9 @@ fn main() {
     let mut origin_ready = false;
     let mut coast_after_loss = false;
     let mut yaw_pending = false;
+    let mut trial = inertial_trial::Trial::default();
+    let mut profile = sensor_fusion::lap_timer::LapMotion::default();
+    let mut fresh_accel = false;
     if let Some((priority, _)) = schedule {
         // SAFETY: IDF's null handle targets the current application task.
         unsafe { esp_idf_svc::sys::vTaskPrioritySet(core::ptr::null_mut(), priority) };
@@ -546,6 +550,7 @@ fn main() {
         let now_ms = unsafe { (esp_idf_svc::sys::esp_timer_get_time() / 1000) as u32 };
         loop_count += 1;
         diagnostics.record_loop();
+        window.loop_passes = window.loop_passes.saturating_add(1);
 
         mount_calibrator.tick(now_ms);
         mount_calibrator.status.parked = sensors.gps_is_fresh(now_ms)
@@ -805,6 +810,10 @@ fn main() {
                 Input::Idle(at) => (None, None, Some(*at)),
                 Input::Queued(Event::Gap(lost, errors)) => {
                     motion = Default::default();
+                    trial.reset();
+                    fresh_accel = false;
+                    sensors.prediction_anchor = None;
+                    profile = Default::default();
                     sensors.interrupt(*errors, &diagnostics);
                     lap_timer.invalidate_fix();
                     mount_calibrator.invalidate();
@@ -834,7 +843,29 @@ fn main() {
                     }
                 }
             };
-            let imu_batch = imu_read.and_then(|read| sensors.poll_imu(read));
+            let mut batch = [wt901::ImuData::default(); 4];
+            let mut count = 0;
+            let mut usable = true;
+            let imu_batch = imu_read.and_then(|read| {
+                sensors.poll_imu(read, |sample, fresh| {
+                    if received.is_some() {
+                        usable &= fresh;
+                        batch[count] = sample;
+                        count += 1;
+                    }
+                    fresh_accel = true;
+                })
+            });
+            if let Some(host) = received.filter(|_| count > 0) {
+                if usable {
+                    let mount = mount_calibrator.status.saved;
+                    let angle = if mount.is_calibrated { mount.yaw_offset } else { 0.0 };
+                    trial.integrate(host, &batch[..count], angle, &mut window);
+                } else {
+                    window.trial_gaps = window.trial_gaps.saturating_add(1);
+                    trial.reset();
+                }
+            }
             if let Some((_, _, accel_count)) = imu_batch {
                 window.imu_accel_packets = window.imu_accel_packets.saturating_add(accel_count);
                 yaw_pending = true;
@@ -862,6 +893,9 @@ fn main() {
                 sensors.poll_gps(read, telemetry_state.as_deref(), &diagnostics)
             });
             if sensors.take_gps_discontinuity() {
+                sensors.prediction_anchor = None;
+                profile = Default::default();
+                trial.reset();
                 motion = Default::default();
                 sensor_fusion.process_gps_epoch(f32::NAN, None, None);
                 estimator.invalidate_position_recovery();
@@ -877,6 +911,9 @@ fn main() {
                 .prediction_interval(predict_at_us, gps_updated || coast_after_loss)
                 .filter(|_| origin_ready)
             {
+                let fresh = core::mem::take(&mut fresh_accel);
+                let mut coast = true;
+                window.ekf_predictions = window.ekf_predictions.saturating_add(1);
                 if core::mem::take(&mut coast_after_loss) {
                     estimator.ekf.coast(dt);
                 } else if let Some(evidence) =
@@ -896,6 +933,12 @@ fn main() {
                         let (east, north) = motion.input(predict_at_us, ax_e, ay_e);
                         estimator.predict(east, north, heading_rate, dt);
                         if dt <= 0.2 {
+                            coast = false;
+                            if fresh {
+                                window.ekf_fresh = window.ekf_fresh.saturating_add(1);
+                            } else {
+                                window.ekf_held = window.ekf_held.saturating_add(1);
+                            }
                             window.imu_integrated_s += dt;
                             let mount = mount_calibrator.status.saved;
                             let (x, y, _) = sensors.imu_parser.get_accel_corrected();
@@ -921,8 +964,16 @@ fn main() {
                 } else {
                     estimator.ekf.coast(dt);
                 }
+                if coast {
+                    sensors.prediction_anchor = None;
+                    profile = Default::default();
+                    window.ekf_coasts = window.ekf_coasts.saturating_add(1);
+                } else if let Some((t, _, _)) = sensors.prediction_anchor {
+                    profile.push(predict_at_us.saturating_sub(t), estimator.ekf.speed());
+                }
             }
 
+            sensors.timing_motion(profile);
             pending_lap_flags |= sensors.replay_gps_timing(
                 &mut lap_timer,
                 gps_now_us,
@@ -991,6 +1042,9 @@ fn main() {
 
                     // Freeze the velocity before either position or velocity corrections.
                     let prior = estimator.ekf.velocity();
+                    if window.rx_split == 1 {
+                        trial.predict(gps_now_us, &mut window);
+                    }
                     // Always update position from GPS first (even when stationary)
                     // This prevents EKF from diverging during extended stops
                     if let (Some((x, y)), Some((vx, vy))) = (
@@ -1074,10 +1128,27 @@ fn main() {
                             if m9n {
                                 let utc = sensors.gps_parser.rmc_timing().utc_us;
                                 motion.observe(gps_now_us, utc, vx, vy);
+                                if window.rx_split == 1 {
+                                    trial.observe(gps_now_us, vx, vy, motion.slope());
+                                }
                             }
                         }
                     }
                     let post = estimator.ekf.velocity();
+                    window.lap_steps = profile.steps;
+                    window.lap_index = lap_timer.lap_count();
+                    window.lap_revision = lap_revision;
+                    profile = Default::default();
+                    sensors.prediction_anchor = None;
+                    if window.rx_split == 1 && window.ekf_r_vel.is_some() {
+                        if let Some(gps) = sensors.gps_parser.get_velocity_enu() {
+                            if let Some((_, _, speed)) = imu_interval::trusted_velocity(post, gps) {
+                                let (x, y) = estimator.ekf.position();
+                                sensors.prediction_anchor = Some((gps_now_us, x, y));
+                                profile.push(0, speed);
+                            }
+                        }
+                    }
                     window.ekf_pred_east_mps = prior.0;
                     window.ekf_pred_north_mps = prior.1;
                     window.ekf_post_east_mps = post.0;
@@ -1092,6 +1163,7 @@ fn main() {
                 // GGA and GSA also complete sentences. Only a new fix can
                 // withdraw motion evidence here. Stream loss resets it above.
                 if is_new_fix && update.is_none_or(|w| w.ekf_r_vel.is_none()) {
+                    trial.reset();
                     motion = Default::default();
                 }
                 if let Some(server) = &telemetry_state {

@@ -1,7 +1,7 @@
 //! Bounded receiver evidence for timing, independent of latest-fix display state.
 //! Times are host sentence-completion times, not receiver epochs or PPS times.
 
-use sensor_fusion::LapTimer;
+use sensor_fusion::{lap_timer::LapMotion, LapTimer};
 use ublox_gps::GpsFix;
 
 const CAPACITY: usize = 16;
@@ -24,6 +24,7 @@ pub struct GpsTimingQueue {
     discontinuity: bool,
     previous: Option<Evidence>,
     armed_us: u64,
+    motion: LapMotion,
 }
 
 impl GpsTimingQueue {
@@ -34,6 +35,7 @@ impl GpsTimingQueue {
             discontinuity: false,
             previous: None,
             armed_us: 0,
+            motion: LapMotion::default(),
         }
     }
 
@@ -43,7 +45,12 @@ impl GpsTimingQueue {
         self.invalidate();
     }
 
+    pub fn motion(&mut self, profile: LapMotion) {
+        self.motion = profile;
+    }
+
     pub fn invalidate(&mut self) {
+        self.motion = LapMotion::default();
         self.samples.fill(None);
         self.len = 0;
         self.previous = None;
@@ -83,6 +90,8 @@ impl GpsTimingQueue {
             self.previous = None;
             self.discontinuity = false;
         }
+        let profile = core::mem::take(&mut self.motion);
+        let single = self.len == 1;
         let mut flags = 0;
         for sample in self.samples[..self.len].iter_mut() {
             let Evidence { fix, host_us, seq } = sample.take().expect("queued evidence");
@@ -126,12 +135,15 @@ impl GpsTimingQueue {
             let previous = self.previous;
             self.previous = Some(Evidence { fix, host_us, seq });
             let velocity = (fix.speed * fix.course.sin(), fix.speed * fix.course.cos());
-            let frame = timer.update(
-                fix.lat,
-                fix.lon,
+            let motion = previous
+                .filter(|p| single && profile.matches(host_us.saturating_sub(p.host_us), p.fix.speed, fix.speed))
+                .map_or_else(LapMotion::default, |_| profile);
+            let frame = timer.update_with_motion(
+                (fix.lat, fix.lon),
                 velocity,
                 (host_us / 1000) as u32,
                 fix.speed,
+                motion,
             );
             flags |= frame;
             if let (Some(previous), Some(event)) = (previous, timer.crossing_observation()) {

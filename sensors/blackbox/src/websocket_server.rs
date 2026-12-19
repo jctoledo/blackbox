@@ -495,7 +495,11 @@ impl TelemetryServer {
                         (key == name).then_some(value)
                     })
                 };
-                let compact = parameter("compact") == Some("1");
+                let compact = match parameter("compact") {
+                    Some("2") => 2,
+                    Some("1") => 1,
+                    _ => 0,
+                };
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));

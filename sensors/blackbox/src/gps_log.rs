@@ -27,6 +27,27 @@ pub struct EkfSample {
     pub ekf_yaw_rad: f32,
     pub ekf_gain_east: Option<f32>,
     pub ekf_r_vel: Option<f32>,
+    pub loop_passes: u16,
+    pub ekf_predictions: u16,
+    pub ekf_fresh: u16,
+    pub ekf_held: u16,
+    pub ekf_coasts: u16,
+    pub trial_packets: u16,
+    pub trial_gaps: u16,
+    pub trial_time_s: f32,
+    pub trial_cal_dv: f32,
+    pub trial_level_dv: f32,
+    pub trial_pitch_rad: Option<f32>,
+    pub trial_pitch_gyro_rad: f32,
+    pub trial_yaw_gyro_rad: f32,
+    pub trial_heading_rad: Option<f32>,
+    pub trial_east_dv: f32,
+    pub trial_north_dv: f32,
+    pub trial_speed: [Option<f32>; 4],
+    pub trial_age_us: [u32; 4],
+    pub lap_index: u16,
+    pub lap_revision: u32,
+    pub lap_steps: [u32; 12],
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -84,7 +105,7 @@ impl GpsLogSnapshot {
     /// contiguous 64-event history plus optional details on the device.
     pub fn write_chunks<E>(
         &self,
-        compact: bool,
+        compact: u8,
         mut write: impl FnMut(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
         let mut bytes=format!(
@@ -100,7 +121,7 @@ impl GpsLogSnapshot {
             if i > 0 {
                 bytes.push(b',');
             }
-            if compact {
+            if compact != 0 {
                 let row = (
                     e.rx_dropped,
                     e.seq,
@@ -125,7 +146,9 @@ impl GpsLogSnapshot {
                 bytes.clear();
             }
         }
-        if compact {
+        if compact == 2 {
+            bytes.extend_from_slice(b"],\"compact\":2,\"details\":[");
+        } else if compact == 1 {
             bytes.extend_from_slice(b"],\"compact\":1,\"details\":[");
         } else if !self.details.is_empty() {
             bytes.extend_from_slice(b"],\"details\":[");
@@ -134,7 +157,7 @@ impl GpsLogSnapshot {
             if i > 0 {
                 bytes.push(b',');
             }
-            if compact {
+            if compact != 0 {
                 let sample = d.ekf.map(|e| {
                     let timing = (
                         e.rx_split,
@@ -162,7 +185,35 @@ impl GpsLogSnapshot {
                     );
                     (timing, motion)
                 });
-                append(&mut bytes, &(d.seq, sample, d.crossing))
+                if compact == 2 {
+                    let trial = d.ekf.map(|e| {
+                        let counters = (
+                            e.loop_passes,
+                            e.ekf_predictions,
+                            e.ekf_fresh,
+                            e.ekf_held,
+                            e.ekf_coasts,
+                            e.trial_packets,
+                            e.trial_gaps,
+                        );
+                        let signals = (
+                            e.trial_time_s,
+                            e.trial_cal_dv,
+                            e.trial_level_dv,
+                            e.trial_pitch_rad,
+                            e.trial_pitch_gyro_rad,
+                            e.trial_yaw_gyro_rad,
+                            e.trial_heading_rad,
+                            e.trial_east_dv,
+                            e.trial_north_dv,
+                        );
+                        let lap = (e.lap_index, e.lap_revision, e.lap_steps);
+                        (counters, signals, e.trial_speed, e.trial_age_us, lap)
+                    });
+                    append(&mut bytes, &(d.seq, sample, d.crossing, trial))
+                } else {
+                    append(&mut bytes, &(d.seq, sample, d.crossing))
+                }
             } else {
                 append(&mut bytes, d)
             }
@@ -382,7 +433,7 @@ mod tests {
         for (ekf, crossings) in [(true, false), (false, true), (true, true), (false, false)] {
             let page = log.snapshot(Some((9, 1)), ekf, crossings);
             let mut wire = Vec::new();
-            page.write_chunks(false, |data| {
+            page.write_chunks(0, |data| {
                 wire.extend_from_slice(data);
                 Ok::<_, ()>(())
             })
@@ -415,7 +466,7 @@ mod tests {
         }
         let page = log.snapshot(None, true, true);
         let mut writes = Vec::new();
-        page.write_chunks(true, |data| {
+        page.write_chunks(1, |data| {
             writes.push(data.to_vec());
             Ok::<_, ()>(())
         })

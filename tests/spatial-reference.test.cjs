@@ -50,3 +50,12 @@ test('fresh stationary fixes preserve local continuity without inventing a stati
  for(let t=600;t<=5600;t+=100)assert.equal(m.match(position(5,0,{speed:0,validGpsCourse:false}),t).valid,false);
  const r=m.match(position(6),5700);assert.equal(r.valid,true);assert.ok(Math.abs(r.deltaMs-5100)<.001);
 });
+test('lap progress advances by bounded EKF displacement without changing the GPS map observation',()=>{
+ const c=context();vm.runInContext(html.slice(html.indexOf('function lapPrediction('),html.indexOf('function referencePosition(')),c);
+ const p=position(2,0,{x:2,y:0,gpsAgeMs:40}),t={lap_offset:[.4,0],gps_valid:true,display_speed_source:1};
+ const q=c.lapPrediction(p,t);
+ assert.ok(Math.abs(c.referencePosition(q,origin).x-2.4)<1e-6);
+ assert.equal(q.gpsAgeMs,0);assert.equal(p.gpsAgeMs,40);assert.equal(p.x,2);
+ assert.equal(c.lapPrediction(p,{...t,lap_offset:[5,0]}),p);
+ assert.equal(c.lapPrediction(p,{...t,display_speed_source:2}),p);
+});
