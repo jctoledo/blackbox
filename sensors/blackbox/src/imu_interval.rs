@@ -27,6 +27,111 @@ impl PredictionClock {
     }
 }
 
+/// Causal longitudinal control for the 25 Hz M9N. Fit only corrected fixes,
+/// then freeze the direction and slope until the next correction. The EKF
+/// retains the transverse IMU input and applies its own earth-frame bias.
+#[derive(Default)]
+pub struct MotionHistory {
+    samples: [(u64, f32); 9],
+    count: usize,
+    host: u64,
+    control: Option<(f32, f32, f32)>,
+}
+
+impl MotionHistory {
+    pub fn observe(&mut self, host: u64, utc: Option<u64>, east: f32, north: f32) {
+        let speed = east.hypot(north);
+        let Some(epoch) = utc.filter(|_| speed.is_finite() && speed > 2.0 && speed < 100.0) else {
+            *self = Self::default();
+            return;
+        };
+        if self.count > 0 {
+            let last = self.samples[self.count - 1].0;
+            if !(1..=160_000).contains(&epoch.saturating_sub(last))
+                || !(1..=200_000).contains(&host.saturating_sub(self.host))
+            {
+                self.count = 0;
+            }
+        }
+        self.control = None;
+        self.host = host;
+        if self.count == self.samples.len() {
+            self.samples.rotate_left(1);
+            self.count -= 1;
+        }
+        self.samples[self.count] = (epoch, speed);
+        self.count += 1;
+        if self.count < self.samples.len() || epoch - self.samples[0].0 >= 550_000 {
+            return;
+        }
+        // Relative seconds avoid f32 loss of precision late in the UTC day.
+        let time = |t| -((epoch - t) as f32) * 1e-6;
+        let mean = self.samples.iter().map(|s| time(s.0)).sum::<f32>() / 9.0;
+        let mut cross = 0.0;
+        let mut variance = 0.0;
+        for (t, v) in self.samples {
+            let dt = time(t) - mean;
+            cross += dt * (v - speed);
+            variance += dt * dt;
+        }
+        if variance > 0.01 {
+            let slope = (cross / variance).clamp(-5.0, 5.0);
+            let a = if slope.abs() < 0.35 { 0.0 } else { slope };
+            self.control = Some((east / speed, north / speed, a));
+        }
+    }
+
+    pub fn input(&self, host: u64, east: f32, north: f32) -> (f32, f32) {
+        let Some((x, y, slope)) = self.control else {
+            return (east, north);
+        };
+        if host < self.host || host - self.host > 1_000_000 {
+            return (east, north);
+        }
+        let correction = 0.85 * (slope - (east * x + north * y));
+        (east + x * correction, north + y * correction)
+    }
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::MotionHistory;
+
+    #[test]
+    fn trend_uses_receiver_time_and_preserves_transverse_imu() {
+        let mut h = MotionHistory::default();
+        for i in 0..9 {
+            let t = 80_000_000_000 + i * 40_000;
+            let speed = 12.0 - 0.08 * i as f32;
+            assert_eq!(h.input(t, 1.0, 2.0), (1.0, 2.0));
+            h.observe(t, Some(t), 0.0, speed);
+        }
+        let t = h.host;
+        let (x, y) = h.input(t + 40_000, 1.0, 2.0);
+        assert_eq!(x, 1.0);
+        assert!((y + 1.4).abs() < 0.001);
+        assert_eq!(h.input(t + 1_000_001, 1.0, 2.0), (1.0, 2.0));
+        h.observe(t + 220_000, Some(t + 220_000), 0.0, 12.0);
+        assert_eq!(h.count, 1);
+        assert_eq!(h.input(t + 260_000, 1.0, 2.0), (1.0, 2.0));
+    }
+
+    #[test]
+    fn steady_motion_rejects_small_trends_and_resets_at_stops_and_clock_breaks() {
+        let mut h = MotionHistory::default();
+        for i in 1..=9 {
+            h.observe(i * 40_000, Some(i * 40_000), 10.0, 0.0);
+        }
+        assert!((h.input(370_000, 1.0, 2.0).0 - 0.15).abs() < 1e-5);
+        h.observe(400_000, Some(360_000), 10.0, 0.0);
+        assert_eq!(h.count, 1);
+        h.observe(440_000, Some(400_000), 0.0, 0.0);
+        assert_eq!(h.count, 0);
+        h.observe(480_000, None, 10.0, 0.0);
+        assert_eq!(h.count, 0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

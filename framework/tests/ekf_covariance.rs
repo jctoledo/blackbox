@@ -376,7 +376,7 @@ fn m9n_recovers_from_course_jump_and_tracks_sustained_braking() {
     let mut filter = Ekf::new();
     assert_eq!(filter.velocity_variance(0.0, 0.0), 0.2);
     filter.enable_m9n_25hz();
-    assert_eq!(filter.velocity_variance(3.0, 0.0), 0.02);
+    assert_eq!(filter.velocity_variance(3.0, 0.0), 0.0025);
     assert_eq!(filter.velocity_variance(2.2, 2.2), 0.2);
     for step in 0..250 {
         for _ in 0..8 {
@@ -385,7 +385,8 @@ fn m9n_recovers_from_course_jump_and_tracks_sustained_braking() {
         let speed = 20.0 - (step - 150).max(0) as f32 * 0.08;
         if step == 120 {
             filter.update_velocity(-12.0, 16.0);
-            assert!(filter.velocity().0 > 16.0);
+            assert!(filter.velocity().0 > 19.9);
+            assert_eq!(filter.velocity_variance(-12.0, 16.0), 0.2);
         } else {
             if step >= 140 {
                 assert!((filter.velocity().0 - speed).abs() < 0.25);
@@ -394,4 +395,21 @@ fn m9n_recovers_from_course_jump_and_tracks_sustained_braking() {
         }
         assert_psd(&filter);
     }
+}
+
+#[test]
+fn persistent_change_of_direction_is_never_gated_out() {
+    let mut filter = Ekf::new();
+    filter.enable_m9n_25hz();
+    for step in 0..200 {
+        filter.predict(0.0, 0.0, 0.0, 0.04);
+        let speed = if step < 100 { 15.0 } else { -15.0 };
+        if step == 100 {
+            assert_eq!(filter.velocity_variance(speed, 0.0), 10.0);
+        }
+        filter.update_velocity(speed, 0.0);
+        assert_psd(&filter);
+    }
+    assert!((filter.velocity().0 + 15.0).abs() < 0.1);
+    assert_eq!(filter.accepted_velocity, 200);
 }

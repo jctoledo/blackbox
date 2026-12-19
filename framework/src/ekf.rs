@@ -95,6 +95,7 @@ pub struct Ekf {
     pub accepted_yaw: u32,
     prediction_count: u32,
     m9n_25hz: bool,
+    reversal_pending: bool,
 
     // Issue 3: Innovation tracking for uncertainty estimation
     /// Sum of normalized innovation squared (NIS) for position updates
@@ -134,6 +135,7 @@ impl Ekf {
             accepted_yaw: 0,
             prediction_count: 0,
             m9n_25hz: false,
+            reversal_pending: false,
             // Issue 3: Innovation tracking
             nis_position_sum: 0.0,
             nis_position_count: 0,
@@ -147,16 +149,27 @@ impl Ekf {
     }
 
     /// Field profile for the 25 Hz M9N. Retain the ordinary observation
-    /// variance on large vector disagreements, including course reversals.
+    /// variance on large discrepancies after limiting a first course reversal.
     pub fn enable_m9n_25hz(&mut self) {
         self.m9n_25hz = true;
+    }
+
+    fn reversal(&self, east: f32, north: f32) -> bool {
+        let (x, y) = self.velocity();
+        self.m9n_25hz
+            && x * east + y * north < 0.0
+            && x * x + y * y > 25.0
+            && east * east + north * north > 25.0
     }
 
     pub fn velocity_variance(&self, east: f32, north: f32) -> f32 {
         let dx = east - self.x[3];
         let dy = north - self.x[4];
-        if self.m9n_25hz && dx * dx + dy * dy <= 9.0 {
-            0.02
+        if !self.reversal_pending && self.reversal(east, north) {
+            // Limit a single opposing course. Never lock out persistent turns.
+            10.0
+        } else if self.m9n_25hz && dx * dx + dy * dy <= 9.0 {
+            0.0025
         } else {
             self.config.r_vel
         }
@@ -234,6 +247,7 @@ impl Ekf {
     /// A discarded velocity mean must not retain confidence from an earlier fix.
     /// Keep the yaw/bias estimates and their marginal variances unchanged.
     pub fn reset_motion_origin(&mut self) {
+        self.reversal_pending = false;
         for [position, velocity, _] in AXES {
             for index in [position, velocity] {
                 self.x[index] = 0.0;
@@ -620,6 +634,7 @@ impl Ekf {
             self.rejected_velocity += 1;
             return;
         };
+        self.reversal_pending = self.reversal(z_vx, z_vy);
         self.apply_axis_update(0, east);
         self.apply_axis_update(1, north);
 
@@ -724,6 +739,7 @@ impl Ekf {
     /// Zero velocity, retain the existing variance preset, and clear correlations
     /// involving the reset velocity. This does not introduce a velocity gate.
     pub fn zupt(&mut self) {
+        self.reversal_pending = false;
         // Force velocity to zero without gating
         // This is intentional - ZUPT is a recovery mechanism
         self.x[3] = 0.0;

@@ -84,9 +84,21 @@ The 25 Hz M9N drive profile adds continuous velocity model uncertainty at
 0.20 (m/s)²/s. For each ENU axis its position and velocity covariance increment
 is 0.20 times [[dt³/3, dt²/2], [dt²/2, dt]]. This term accounts for unmodeled
 motion even at very short IMU intervals. It supplements the held-sample noise.
-The velocity observation variance is 0.02 (m/s)² within a 3 m/s ENU residual
-and the ordinary 0.2 above it. Both cases allow recovery. Other receiver
-configurations retain the base model.
+The velocity observation variance is 0.0025 (m/s)² within a 3 m/s ENU residual
+and the ordinary 0.2 above it. A first opposing course (negative dot product,
+both speeds over 5 m/s) uses 10 to limit one-fix direction jumps. Further
+opposing fixes immediately return to ordinary weighting to allow recovery.
+
+The same profile fits a line to nine previous moving receiver speeds over
+less than 550 ms of receiver time. It zeroes slopes under 0.35 m/s² and
+limits the prediction to ±5 m/s² of trend. Along the previous GPS course,
+prediction uses 85% trend and 15% measured acceleration before earth bias
+subtraction. Transverse acceleration remains inertial. Prediction requires
+the usual fresh IMU evidence. Stops, invalid fixes and acquisition breaks
+clear history. The last trend expires after one second of host time.
+The logged east/north impulses preserve the unblended inputs. GPS history
+and filter errors are correlated, so these weights are empirical. Other
+receiver configurations retain the base model.
 
 This remains an approximation: yaw uncertainty is not propagated through the
 externally rotated acceleration input, and ENU cross-axis correlations are not
