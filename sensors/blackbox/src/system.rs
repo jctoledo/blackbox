@@ -705,6 +705,10 @@ impl TelemetryPublisher {
                 // Invalid IMU evidence hides forces without blocking healthy GPS/timing.
                 imu_age_ms: sensors.motion_evidence(now_ms).map(|e| e.age_ms),
                 gps_boot_id: None,
+                // SAFETY: read-only IDF system queries. Capture even on short
+                // boots that never reach the periodic diagnostics refresh.
+                reset_reason: unsafe { esp_idf_svc::sys::esp_reset_reason() as u32 },
+                heap_min: unsafe { esp_idf_svc::sys::esp_get_minimum_free_heap_size() },
                 gps_event: None,
                 gps_speed_mps: (sensors.gps_is_fresh(now_ms) && fix.speed.is_finite())
                     .then_some(fix.speed),

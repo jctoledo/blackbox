@@ -14,6 +14,8 @@ pub struct TimingTelemetry {
     pub gps_age_ms: Option<u32>,
     pub imu_age_ms: Option<u32>,
     pub gps_boot_id: Option<u32>,
+    pub reset_reason: u32,
+    pub heap_min: u32,
     pub gps_event: Option<crate::gps_log::GpsEvent>,
     pub gps_speed_mps: Option<f32>,
     pub ekf_speed_mps: Option<f32>,

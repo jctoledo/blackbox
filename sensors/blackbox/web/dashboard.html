@@ -2065,7 +2065,7 @@ function updateRecUI(){
 function samplesToCSV(samples,includeHeader=true){
     const keys=['t', 'sp', 'ax', 'ay', 'wz', 'mo', 'latg', 'lng', 'lat', 'lon', 'gpsOk', 'ekfX', 'ekfY', 'ekfYaw', 'gpsCourse', 'lon_imu', 'lon_gps', 'gps_wt', 'pitch_c', 'pitch_cf', 'roll_c', 'roll_cf', 'tilt_x', 'tilt_y', 'deviceTimeMs', 'lapTimeMs', 'lapCnt', 'lapFlags', 'lastLapMs', 'bestLapMs', 'gpsAgeMs', 'imuAgeMs', 'timingRevision', 'gpsBootId', 'gpsSeq', 'gpsHostUs', 'gpsUtcUs', 'gpsDate', 'gpsFractionDigits', 'gpsSynthetic', 'gpsElevationM', 'gpsSpeedMps', 'ekfSpeedMps'];
     const sources=['unavailable','ekf','gps'];
-    return (includeHeader?'time,speed,ax,ay,wz,mode,lat_g,lon_g,gps_lat,gps_lon,gps_valid,ekf_x,ekf_y,ekf_yaw,gps_course,lon_imu,lon_gps,gps_weight,pitch_corr,pitch_conf,roll_corr,roll_conf,tilt_x,tilt_y,device_time_ms,lap_time_ms,lap_count,lap_flags,last_lap_ms,best_lap_ms,gps_age_ms,imu_age_ms,timing_revision,gps_boot_id,gps_rmc_seq,gps_host_parse_us,gps_receiver_utc_us_of_day,gps_receiver_date_ddmmyy,gps_utc_fractional_digits,synthetic,gps_elevation_m,gps_speed_mps,ekf_speed_mps,display_speed_source\n':'')+samples.filter(r=>r.rowType!==1).map(r=>[...keys.map(k=>Number.isFinite(r[k])?r[k]:''),Number.isInteger(r.displaySpeedSource)?sources[r.displaySpeedSource]??'':''].join(',')).join('\n')+'\n';
+    return (includeHeader?'time,speed,ax,ay,wz,mode,lat_g,lon_g,gps_lat,gps_lon,gps_valid,ekf_x,ekf_y,ekf_yaw,gps_course,lon_imu,lon_gps,gps_weight,pitch_corr,pitch_conf,roll_corr,roll_conf,tilt_x,tilt_y,device_time_ms,lap_time_ms,lap_count,lap_flags,last_lap_ms,best_lap_ms,gps_age_ms,imu_age_ms,timing_revision,gps_boot_id,gps_rmc_seq,gps_host_parse_us,gps_receiver_utc_us_of_day,gps_receiver_date_ddmmyy,gps_utc_fractional_digits,synthetic,gps_elevation_m,gps_speed_mps,ekf_speed_mps,display_speed_source,reset_reason,minimum_free_heap_bytes\n':'')+samples.filter(r=>r.rowType!==1).map(r=>[...keys.map(k=>Number.isFinite(r[k])?r[k]:''),Number.isInteger(r.displaySpeedSource)?sources[r.displaySpeedSource]??'':'',Number.isInteger(r.resetReason)?r.resetReason:'',Number.isInteger(r.minHeap)?r.minHeap:''].join(',')).join('\n')+'\n';
 }
 
 async function exportCSV(){
@@ -4263,7 +4263,11 @@ function renderLiveSpeed(){
     // The retained number is display-only. Never refresh the sample clock,
     // peak, CSV, force evidence or track position on a watchdog tick.
     const delayed=liveSpeed!==null&&(slowLink||age>300);
-    if(delayed)speedStatus='Last reading · slow link';
+    if(delayed){
+        speedStatus='Last reading · slow link';
+        if($('stxt')?.textContent==='LIVE')$('stxt').textContent='Delayed';
+        if($('cluster-link')?.textContent==='LIVE')$('cluster-link').textContent='Delayed';
+    }
     for(const id of ['speed','cluster-speed-value']){
         const el=$(id);
         if(el.dataset)el.dataset.delayed=String(delayed);
@@ -4610,6 +4614,7 @@ function process(buf,timing=null){
         const gpsSpeedMps=timing?.gps_speed_mps,ekfSpeedMps=timing?.ekf_speed_mps;
         const displaySpeedSource=timing?.display_speed_source;
         chunkBuffer.push({t:now,
+            resetReason:timing?.reset_reason??null,minHeap:timing?.heap_min??null,
             gpsSpeedMps:Number.isFinite(gpsSpeedMps)&&gpsSpeedMps>=0?gpsSpeedMps:null,
             ekfSpeedMps:Number.isFinite(ekfSpeedMps)&&ekfSpeedMps>=0?ekfSpeedMps:null,
             displaySpeedSource:Number.isInteger(displaySpeedSource)&&displaySpeedSource>=0&&displaySpeedSource<=2?(freshGps?displaySpeedSource:0):null,
@@ -4688,8 +4693,9 @@ async function poll(){
             document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
             $('liveDot').classList.add('on');
             const linkStatus=$('stxt'),clusterLink=$('cluster-link');
-            if(linkStatus.textContent!=='LIVE')linkStatus.textContent='LIVE';
-            if(clusterLink.textContent!=='LIVE')clusterLink.textContent='LIVE';
+            const label=typeof slowLink!=='undefined'&&slowLink?'Delayed':'LIVE';
+            if(linkStatus.textContent!==label)linkStatus.textContent=label;
+            if(clusterLink.textContent!==label)clusterLink.textContent=label;
         }
         setTimeout(poll,Math.max(0,33-(performance.now()-started)));
     }catch(e){markTelemetryUnavailable('Offline');setTimeout(poll,500)}

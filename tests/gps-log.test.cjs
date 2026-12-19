@@ -168,3 +168,11 @@ test('diagnostic choices survive reloads and do not silently re-enable after opt
  const box=b.boxes['capture-fusion'];box.checked=false;box.onchange();
  assert.equal(load().c.recordFusionDiagnostics,false);
 });
+
+test('session CSV retains boot health without EKF details or invented legacy values',()=>{
+ const c=context();
+ const [header,first,legacy]=c.samplesToCSV([{t:10,resetReason:5,minHeap:16000},{t:20}]).trimEnd().split('\n').map(line=>line.split(','));
+ for(const [key,value] of [['reset_reason','5'],['minimum_free_heap_bytes','16000']]){
+  assert.equal(first[header.indexOf(key)],value);assert.equal(legacy[header.indexOf(key)],'');
+ }
+});

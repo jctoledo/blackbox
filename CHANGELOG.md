@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Beta.16 candidate
+- Reduce dashboard and diagnostic processing under load. Mark a delayed speed explicitly, expire stale readings, persist capture settings and export restart evidence.
+
 ### Fixed
 - Live speed shows a dash and a GPS or connection status when data is unavailable, including after changing units. A fresh stationary sample shows zero.
 - Signed timing deltas keep the sign, zero and decimal point at full contrast.

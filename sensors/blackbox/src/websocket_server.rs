@@ -74,7 +74,7 @@ pub struct TelemetryServerState {
     gps_log: Mutex<crate::gps_log::GpsLog>,
     recording_metadata: Mutex<Option<crate::recording_metadata::RecordingMetadata>>,
     mount_command: AtomicU8,
-    mount_status: Mutex<String>,
+    mount_status: Mutex<Option<crate::calibration::CalibrationStatus>>,
     /// Latest telemetry packet with timing and fusion from the same sample
     telemetry_data: Mutex<TelemetrySnapshot>,
     /// Calibration requested flag
@@ -100,7 +100,7 @@ impl TelemetryServerState {
             })),
             recording_metadata: Mutex::new(None),
             mount_command: AtomicU8::new(0),
-            mount_status: Mutex::new(String::from("{}")),
+            mount_status: Mutex::new(None),
             telemetry_data: Mutex::new(TelemetrySnapshot::default()),
             calibration_requested: AtomicBool::new(false),
             trial_until_ms: AtomicU32::new(0),
@@ -120,7 +120,7 @@ impl TelemetryServerState {
             })),
             recording_metadata: Mutex::new(None),
             mount_command: AtomicU8::new(0),
-            mount_status: Mutex::new(String::from("{}")),
+            mount_status: Mutex::new(None),
             telemetry_data: Mutex::new(TelemetrySnapshot::default()),
             calibration_requested: AtomicBool::new(false),
             trial_until_ms: AtomicU32::new(0),
@@ -151,9 +151,8 @@ impl TelemetryServerState {
         self.mount_command.swap(0, Ordering::SeqCst)
     }
     pub fn publish_mount_status(&self, status: &crate::calibration::CalibrationStatus) {
-        if let (Ok(json), Ok(mut guard)) = (serde_json::to_string(status), self.mount_status.lock())
-        {
-            *guard = json;
+        if let Ok(mut guard) = self.mount_status.lock() {
+            *guard = Some(status.clone());
         }
     }
 
@@ -637,8 +636,10 @@ impl TelemetryServer {
                 let body = mount_get
                     .mount_status
                     .lock()
-                    .map(|s| s.clone())
-                    .unwrap_or_else(|_| String::from("{}"));
+                    .ok()
+                    .and_then(|s| s.clone())
+                    .and_then(|s| serde_json::to_string(&s).ok())
+                    .unwrap_or_else(|| String::from("{}"));
                 let mut response = req.into_response(
                     200,
                     None,
