@@ -435,7 +435,11 @@ impl GpsLog {
     ) -> GpsLogSnapshot {
         // Bound the temporary copy on the HTTP task. Keep the full history
         // and cursor so catch-up clients can drain successive smaller pages.
-        let limit = if ekf || crossings { 12 } else { GPS_LOG_CAPACITY };
+        let limit = if ekf || crossings {
+            12
+        } else {
+            GPS_LOG_CAPACITY
+        };
         let after = cursor
             .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.published)
             .map_or(

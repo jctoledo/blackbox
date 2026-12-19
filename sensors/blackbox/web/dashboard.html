@@ -4286,7 +4286,7 @@ function renderLiveSpeed(){
 }
 function updateLiveSpeed(speed,status=''){
     const now=performance.now();
-    slowLink=speed!==null&&liveSpeedAt!==null&&now-liveSpeedAt>300;
+    slowLink=speed!==null&&liveSpeed!==null&&liveSpeedAt!==null&&now-liveSpeedAt>300;
     liveSpeed=speed===null||liveSpeed===null||now-liveSpeedAt>300?speed:0.7*speed+0.3*liveSpeed;
     liveSpeedAt=now;
     speedStatus=status;
