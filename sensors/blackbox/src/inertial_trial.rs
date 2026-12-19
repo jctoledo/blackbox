@@ -275,6 +275,21 @@ mod tests {
     }
 
     #[test]
+    fn byte_offsets_recover_packet_order_inside_one_read() {
+        let mut t = Trial {
+            baud: 115_200,
+            trailing: [11, 0, 0, 0],
+            ..Default::default()
+        };
+        let mut out = EkfSample::default();
+        t.integrate(1000, &[sample(0.0)], 0.0, &mut out);
+        t.integrate(11000, &[sample(1.0), sample(2.0)], 0.0, &mut out);
+        assert_eq!(out.packet_back_us, 954);
+        assert_eq!(out.packet_span_us, 954);
+        assert_eq!(out.trial_packets, 2);
+    }
+
+    #[test]
     fn course_requires_confirmation_and_pitch_resists_false_acceleration_tilt() {
         let mut t = Trial::default();
         for i in 1..=3 {

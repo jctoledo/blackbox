@@ -145,9 +145,9 @@ Values are absolute lateral median / p95 in metres. Curvature applied to 1,015 s
 | Braking |117|3.8184|2.6338|2.7811|3.1585|2.4374|2.5030|Pass|
 | Cornering |47|2.1952|2.0268|2.0622|2.0241|1.7965|1.8560|Pass|
 | Steady |938|.2498|.2490|.4009|.2609|.2622|.2490|Miss|
-| Launch |16|2.1175|.2710|.6723|1.4639|.3399|.2710|Miss|
-| Approach to stop |19|1.7659|.3824|1.2759|2.0189|.6356|.3824|Miss|
-| Intermediate |1003|.9803|.6972|.7212|.8085|.5241|.6491|Pass|
+| Launch |16|2.1175|.2710|.6723|1.4950|.3542|.2710|Miss|
+| Approach to stop |19|1.7659|.3824|1.2759|2.0610|.6595|.3824|Miss|
+| Intermediate |1003|.9803|.6972|.7212|.8157|.5408|.6491|Pass|
 
 Launch, approach and intermediate are extra checks. The four primary gates are unchanged. Local scorecard v1 replay used Dec 15, 16 and 17 morning GPS diagnostics. Reconstruct beta.14 with the unchanged beta.12 estimator. Freeze anchor speed, trend, biases and heading control, skip discontinuities and use the first host-time fix at each horizon. Compare the same disjoint windows per horizon. Returning velocity is held out. Device attitude and packet timing cannot be reproduced exactly. Use recorded calibrated impulses, sampled pitch with gyro correction where available and interpolation within the recorded interval for relative timing. Packet timing estimates, roll and correction replay require a beta.15 export. Dec 15 has no session. Dec 17 afternoon has no GPS diagnostics.
 

@@ -608,6 +608,33 @@ mod tests {
     }
 
     #[test]
+    fn compact_three_keeps_empty_horizons_and_signed_gyro_separate() {
+        let mut log = GpsLog::new(7);
+        log.stage(Default::default(), &GpsFix::default(), 100_000);
+        let mut sample = EkfSample {
+            relative_delay_us: Some(5000),
+            ..Default::default()
+        };
+        sample.shadow_age[2] = 520_000;
+        sample.shadow[2][8] = -130;
+        log.finish(Some(sample));
+        let mut bytes = Vec::new();
+        log.snapshot(None, true, false)
+            .write_chunks(3, |data| {
+                bytes.extend_from_slice(data);
+                Ok::<_, ()>(())
+            })
+            .unwrap();
+        let page: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let study = &page["details"][0][4];
+        assert_eq!(page["compact"], 3);
+        assert_eq!(study[0][0], 5000);
+        assert!(study[1][0].is_null());
+        assert_eq!(study[1][2][0], 520_000);
+        assert_eq!(study[1][2][1][8], -130);
+    }
+
+    #[test]
     fn compact_recording_preserves_sequences_and_fits_one_normal_write() {
         let mut log = GpsLog::new(1);
         for i in 0..7 {
