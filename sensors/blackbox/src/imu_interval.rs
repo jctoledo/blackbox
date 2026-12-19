@@ -27,6 +27,15 @@ impl PredictionClock {
     }
 }
 
+/// Bound display extrapolation against the most recent fresh receiver vector.
+pub fn trusted_velocity(v: (f32, f32), gps: (f32, f32)) -> Option<(f32, f32, f32)> {
+    let speed = v.0.hypot(v.1);
+    (gps.0.hypot(gps.1) > 2.0
+        && (0.5..100.0).contains(&speed)
+        && (v.0 - gps.0).hypot(v.1 - gps.1) <= 0.75)
+        .then_some((v.0, v.1, speed))
+}
+
 /// Causal longitudinal control for the 25 Hz M9N. Fit only corrected fixes,
 /// then freeze the direction and slope until the next correction. The EKF
 /// retains the transverse IMU input and applies its own earth-frame bias.
@@ -81,6 +90,10 @@ impl MotionHistory {
         }
     }
 
+    pub fn slope(&self) -> Option<f32> {
+        self.control.map(|(_, _, slope)| slope)
+    }
+
     pub fn input(&self, host: u64, east: f32, north: f32) -> (f32, f32) {
         let Some((x, y, slope)) = self.control else {
             return (east, north);
@@ -96,6 +109,18 @@ impl MotionHistory {
 #[cfg(test)]
 mod motion_tests {
     use super::MotionHistory;
+
+    #[test]
+    fn display_requires_consistent_moving_evidence() {
+        use super::trusted_velocity;
+        assert_eq!(
+            trusted_velocity((4.0, 3.0), (4.1, 3.0)),
+            Some((4.0, 3.0, 5.0))
+        );
+        assert!(trusted_velocity((0.1, 0.0), (0.0, 0.0)).is_none());
+        assert!(trusted_velocity((-8.0, 0.0), (8.0, 0.0)).is_none());
+        assert!(trusted_velocity((f32::NAN, 0.0), (8.0, 0.0)).is_none());
+    }
 
     #[test]
     fn trend_uses_receiver_time_and_preserves_transverse_imu() {

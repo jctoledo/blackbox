@@ -42,6 +42,7 @@ pub struct SensorManager {
     last_angle_us: u64,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
+    pub prediction_anchor: Option<(u64, f32, f32)>,
     gps_continuity: crate::gps_ingest::Continuity,
 }
 
@@ -55,6 +56,7 @@ impl SensorManager {
             last_angle_us: 0,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
+            prediction_anchor: None,
             gps_continuity: Default::default(),
         }
     }
@@ -112,7 +114,7 @@ impl SensorManager {
     /// Get best available velocity estimate as (vx, vy, speed) tuple
     ///
     /// Returns consistent values from the same source:
-    /// - Prefers fresh, warmed, valid GPS velocity (including zero)
+    /// - Prefer recent, receiver-consistent EKF motion on the split M9N
     /// - Falls back to bounded EKF velocity when GPS is unavailable
     /// - Returns zeros if no valid source available
     fn get_velocity(&self, ekf: Option<&Ekf>, now_ms: u32) -> ((f32, f32, f32), VelocitySource) {
@@ -121,6 +123,15 @@ impl SensorManager {
             .gps_parser
             .get_velocity_enu()
             .filter(|_| self.gps_parser.is_warmed_up() && self.gps_is_fresh(now_ms));
+        if let Some((t, _, _)) = self.prediction_anchor {
+            if now_ms.wrapping_sub((t / 1000) as u32) <= 80 {
+                if let (Some(v), Some(gps)) = (ekf_velocity, gps_velocity) {
+                    if let Some(motion) = crate::imu_interval::trusted_velocity(v, gps) {
+                        return (motion, VelocitySource::Ekf);
+                    }
+                }
+            }
+        }
         select_best_velocity_with_source(ekf_velocity, gps_velocity)
     }
 
@@ -257,7 +268,11 @@ impl SensorManager {
         );
     }
 
-    pub fn poll_imu(&mut self, read: Read<'_>) -> Option<(f32, u64, u32)> {
+    pub fn poll_imu(
+        &mut self,
+        read: Read<'_>,
+        mut on_accel: impl FnMut(wt901::ImuData, bool),
+    ) -> Option<(f32, u64, u32)> {
         let now_us = read.time();
         let previous_us = self.last_imu_us;
         let mut accel_count: u32 = 0;
@@ -272,6 +287,12 @@ impl SensorManager {
                         self.last_angle_us = now_us;
                     }
                     if packet_type == PacketType::Accel {
+                        let mut sample = *self.imu_parser.data();
+                        (sample.ax, sample.ay, sample.az) = self.imu_parser.get_accel_corrected();
+                        let fresh = [self.last_gyro_us, self.last_angle_us]
+                            .iter()
+                            .all(|&t| t > 0 && now_us.saturating_sub(t) <= 25_000);
+                        on_accel(sample, fresh);
                         accel_count += 1;
                         self.last_imu_us = now_us;
                     }
@@ -370,6 +391,10 @@ impl SensorManager {
         new_fix
     }
 
+    pub fn timing_motion(&mut self, profile: sensor_fusion::lap_timer::LapMotion) {
+        self.gps_timing.motion(profile);
+    }
+
     pub fn arm_gps_timing(&mut self, at_us: u64) {
         self.gps_timing.arm(at_us);
     }
@@ -388,6 +413,8 @@ impl SensorManager {
                         seq,
                         crate::gps_log::LapEvent {
                             from_seq,
+                            gps_fraction: e.gps_fraction,
+                            motion_used: u8::from(e.motion_used),
                             fraction: e.fraction,
                             speed_mps,
                             timestamp_ms: e.timestamp_ms,
@@ -673,6 +700,15 @@ impl TelemetryPublisher {
                     .then_some(fix.speed),
                 ekf_speed_mps: ekf_speed.is_finite().then_some(ekf_speed),
                 display_speed_source: Some(speed_source as u8),
+                lap_offset: sensors.prediction_anchor.and_then(|(t, x, y)| {
+                    let age = now_ms.wrapping_sub((t / 1000) as u32);
+                    let (px, py) = estimator.ekf.position();
+                    let delta = (px - x, py - y);
+                    (speed_source == VelocitySource::Ekf
+                        && age <= 80
+                        && delta.0.hypot(delta.1) <= speed_ms * age as f32 * 0.001 + 0.25)
+                        .then_some(delta)
+                }),
             };
             http_state.update_telemetry(bytes, status, fusion_diagnostics);
             sent = true;

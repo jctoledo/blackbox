@@ -28,3 +28,6 @@ pub mod imu_bias_collection;
 
 #[path = "../../../sensors/blackbox/src/imu_interval.rs"]
 pub mod imu_interval;
+
+#[path = "../../../sensors/blackbox/src/inertial_trial.rs"]
+pub mod inertial_trial;

@@ -126,3 +126,16 @@ test('recording reserves bandwidth for instruments while hidden diagnostics have
  visible=true;await c.updateDiag();assert.equal(calls,2);
  visible=false;c.rec=false;await c.updateDiag();assert.equal(calls,3);
 });
+test('beta13 packet clocks, inertial probes and lap steps survive a compact page and CSV',()=>{
+ const c=context(),b=batch([3]);b.compact=2;
+ b.events=[[0,3,120000,120000,201126,2,true,true,37,-122,10,1,0]];
+ const steps=[1000,5000*65536+1010,...Array(10).fill(0)];
+ const trial=[[16,8,6,1,1,8,0],[.04,.2,.1,0,0,.05,.1,.2,.3],[10,null,null,9],[40000,0,0,1001000],[2,13,steps,.35,-.1]];
+ b.details=[[3,[Array(7).fill(0),Array(13).fill(0)],null,trial]];
+ const {rows}=c.gpsRows(b,null,1000);
+ const [header,line]=c.gpsSamplesToCSV(rows).trimEnd().split('\n').map(x=>x.split(','));
+ for(const [key,value] of Object.entries({pred_dx_m:.35,pred_dy_m:-.1,trial_packets:8,trial_next_mps:10,trial_200_mps:'',trial_1000_age_us:1001000,lap_index:2,lap_us_0:0,lap_us_1:5000,lap_mps_1:10.1,lap_us_2:''})){
+  assert.equal(line[header.indexOf(key)],String(value));
+ }
+ steps.pop();assert.throws(()=>c.gpsRows(b,null,1000),/trace/);
+});

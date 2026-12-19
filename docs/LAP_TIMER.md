@@ -305,3 +305,9 @@ An EKF fallback is a research option, not an implemented or validated replacemen
 ![Captured route retained after a synthetic browser storage failure](assets/track-save-recovery-v1.jpg)
 
 Synthetic recovery example: keep the tab open and retry Save or download the captured track. Download recovery JSON before closing an unsaved route. A saved track and confirmed arming are separate outcomes.
+
+## Beta.13 M9N interpolation
+
+Two consecutive valid GPS positions still have to cross the finite line. Direction, minimum speed, arming, continuity and debounce remain receiver checks. When a complete recent EKF speed trace agrees with the endpoint speeds within 0.75 m/s, the timer integrates the speed segments and solves for the time at the geometric distance fraction. Incomplete, low-speed, long or inconsistent traces retain linear interpolation. This does not add independent position fixes.
+
+The device can advance the live track position relative to its most recent GPS fix using the bounded EKF displacement. The dashboard uses this for track capture and lap reference matching. The map refinement path still counts independent GPS passes. Raw receiver positions remain available. Check the [field baseline](agents/drive-baseline.md) before claiming accuracy gains.

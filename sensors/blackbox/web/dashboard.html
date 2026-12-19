@@ -1837,7 +1837,7 @@ function gpsRows(batch,cursor,receivedAt){
     const integer=(v)=>Number.isSafeInteger(v)&&v>=0;
     if(!batch||batch.version!==1||typeof batch.simulated!=='boolean'||!integer(batch.boot_id)||batch.boot_id>0xffffffff||batch.capacity!==64||!integer(batch.latest_seq)||!Array.isArray(batch.events)||batch.events.length>64)throw Error('Invalid GPS log');
     if(batch.compact!==undefined){
-        if(batch.compact!==1||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
+        if(![1,2].includes(batch.compact)||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
         const unpack=(keys,row)=>{
             if(!Array.isArray(row)||keys.length!==row.length)throw Error('Invalid compact GPS row');
             return Object.fromEntries(keys.map((key,i)=>[key,row[i]]));
@@ -1845,11 +1845,24 @@ function gpsRows(batch,cursor,receivedAt){
         const fields=['rx_dropped','seq','host_us','utc_us','date_ddmmyy','fractional_digits','active','accepted','lat','lon','speed_mps','course_rad','altitude_msl_m'];
         const events=batch.events.map(row=>unpack(fields,row));
         const details=batch.details.map(row=>{
-            const {seq,sample,crossing}=unpack(['seq','sample','crossing'],row);
+            const v2=batch.compact===2;
+            const {seq,sample,crossing,trial}=unpack(v2?['seq','sample','crossing','trial']:['seq','sample','crossing'],row);
             if(sample===null)return {seq,crossing};
             const {timing,motion}=unpack(['timing','motion'],sample);
             const keys=gpsDetailColumns().ekf;
-            return {seq,crossing,ekf:{...unpack(keys.slice(0,7),timing),...unpack(keys.slice(7),motion)}};
+            const ekf={...unpack(keys.slice(0,7),timing),...unpack(keys.slice(7,20),motion)};
+            if(v2){
+                const {counts,signals,speeds,ages,lap}=unpack(['counts','signals','speeds','ages','lap'],trial);
+                const {lap_index,lap_revision,steps,pred_dx_m,pred_dy_m}=unpack(['lap_index','lap_revision','steps','pred_dx_m','pred_dy_m'],lap);
+                if(!Array.isArray(steps)||steps.length!==12||steps.some(v=>!integer(v)||v>4294967295))throw Error('Invalid EKF trace');
+                Object.assign(ekf,{lap_index,lap_revision,pred_dx_m,pred_dy_m});
+                steps.forEach((v,i)=>{
+                    if(v){ekf['lap_us_'+i]=v>>>16;ekf['lap_mps_'+i]=(v&65535)/100}
+                });
+                Object.assign(ekf,unpack(keys.slice(20,27),counts),unpack(keys.slice(27,36),signals),
+                    unpack(keys.slice(36,40),speeds),unpack(keys.slice(40,44),ages));
+            }
+            return {seq,crossing,ekf};
         });
         batch={...batch,events,details};
     }
@@ -1921,7 +1934,7 @@ async function collectGpsLog(){
           let missed=0;
           for(let page=0;page<8;page++){
             const suffix=gpsCursor?'?boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const flags=owner?(suffix?'&':'?')+'compact=1&diag='+(owner.diagnostics?1:0)+'&crossings='+(owner.crossings?1:0):'';
+            const flags=owner?(suffix?'&':'?')+'compact=2&diag='+(owner.diagnostics||(typeof activeTrack!=='undefined'&&activeTrack)?1:0)+'&crossings='+(owner.crossings?1:0):'';
             const response=await requestDevice('/api/gps-log'+suffix+flags,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
@@ -1951,8 +1964,10 @@ function gpsSamplesToCSV(samples,includeHeader=true){
 }
 
 function gpsDetailColumns(){
-    return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us','imu_forward_cal_dv_mps','imu_east_dv_mps','imu_north_dv_mps','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_gain_east','ekf_r_vel'],
-        crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']};
+    return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us','imu_forward_cal_dv_mps','imu_east_dv_mps','imu_north_dv_mps','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_gain_east','ekf_r_vel',
+        'loop_passes','ekf_predictions','ekf_fresh','ekf_held','ekf_coasts','trial_packets','trial_gaps','trial_time_s','trial_cal_dv','trial_level_dv','trial_pitch_rad','trial_pitch_gyro_rad','trial_yaw_gyro_rad','trial_heading_rad','trial_east_dv','trial_north_dv','trial_next_mps','trial_200_mps','trial_500_mps','trial_1000_mps','trial_next_age_us','trial_200_age_us','trial_500_age_us','trial_1000_age_us',
+        'lap_index','lap_revision','pred_dx_m','pred_dy_m',...Array.from({length:12},(_,i)=>['lap_us_'+i,'lap_mps_'+i]).flat()],
+        crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision','gps_fraction','motion_used']};
 }
 
 function driveDuration(ms){
@@ -2734,6 +2749,15 @@ async function clearAllLapHistory(){return clearLapHistory()}
 
 // LapTracker - tracks distance and samples during lap for delta calculation
 // Spatial references use a persistent geographic origin, never the reboot-local EKF frame.
+function lapPrediction(pos,timing){
+    const delta=timing?.lap_offset,age=pos?.gpsAgeMs;
+    if(!pos?.valid||!timing?.gps_valid||timing.display_speed_source!==1||!Array.isArray(delta)||delta.length!==2||
+       !delta.every(Number.isFinite)||!Number.isFinite(age)||age<0||age>80||!Number.isFinite(pos.speed)||
+       pos.speed<1||Math.abs(pos.lat)>85||Math.hypot(...delta)>pos.speed/3.6*age/1000+.3)return pos;
+    const [east,north]=delta;
+    return {...pos,x:pos.x+east,y:pos.y+north,lat:pos.lat+north/111320,
+        lon:pos.lon+east/(111320*Math.cos(pos.lat*Math.PI/180)),gpsAgeMs:0};
+}
 function referencePosition(pos,origin){
     if(!pos?.valid||!origin||![pos.lat,pos.lon,origin.lat,origin.lon].every(Number.isFinite)||Math.abs(origin.lat)>85)return null;
     return{x:(pos.lon-origin.lon)*111320*Math.cos(origin.lat*Math.PI/180),y:(pos.lat-origin.lat)*111320};
@@ -3341,11 +3365,12 @@ async function beginCapturedTrackRecording(trackType='loop',anchor=null){
     const markFinishBtn=$('btn-mark-finish');if(markFinishBtn)markFinishBtn.style.display=trackType==='point_to_point'?'flex':'none';
     closeTrackModal();return true;
 }
-function updateTrackRecording(){
+function updateTrackRecording(timing=null){
     if(!trackRecorder||!trackRecorder.recording||routeCapture?.frozen||!currentPos||!currentPos.valid)return;
     // Use GPS course when valid, otherwise EKF yaw (heading used for corner detection, not loop closure)
     const heading=currentPos.validGpsCourse?currentPos.gpsCourse:currentPos.yaw;
-    const pos={x:currentPos.x,y:currentPos.y,lat:currentPos.lat,lon:currentPos.lon,heading:heading,speed:currentPos.speed/3.6,valid:true,sigma:currentPos.sigma||3.0};
+    const trackPos=timing?.lap_offset?lapPrediction(currentPos,timing):currentPos;
+    const pos={x:trackPos.x,y:trackPos.y,lat:trackPos.lat,lon:trackPos.lon,heading:heading,speed:trackPos.speed/3.6,valid:true,sigma:trackPos.sigma||3.0};
     const result=trackRecorder.addSample(pos);
     const stats=trackRecorder.getStats();
     const distVal=Math.round(stats.totalDistance);
@@ -4318,11 +4343,12 @@ function updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing=null){
             lapTracker.mapCapture.add(timing,lapTimeMs,activeTrack.gpsOrigin,currentPos?.sigma);
         }
         if(lapTracker&&currentPos&&currentPos.valid){
-            lapTracker.update(currentPos.x,currentPos.y,lapTimeMs,currentPos,activeTrack.gpsOrigin);
+            const lapPos=timing?.lap_offset?lapPrediction(currentPos,timing):currentPos;
+            lapTracker.update(lapPos.x,lapPos.y,lapTimeMs,lapPos,activeTrack.gpsOrigin);
             const isP2P=activeTrack&&activeTrack.type==='point_to_point';
             if(referenceLap&&lapTracker.reliable!==false){
                 if(!lapTracker.matcher||lapTracker.matcher.ref!==referenceLap)lapTracker.matcher=new SpatialMatcher(referenceLap);
-                const delta=lapTracker.matcher.match(currentPos,lapTimeMs);lapTracker.match=delta;
+                const delta=lapTracker.matcher.match(lapPos,lapTimeMs);lapTracker.match=delta;
                 if(delta.valid){
                     deltaTrend=0.15*(delta.deltaMs-lastDeltaMs)+0.85*deltaTrend;lastDeltaMs=delta.deltaMs;
                     updateDeltaBar({deltaMs:delta.deltaMs,trend:deltaTrend,hasRef:true,isP2P});
@@ -4412,7 +4438,7 @@ function process(buf,timing=null){
     const ref=getGpsRef();if(ref&&gpsOk===1){const local=gpsToLocal(lat,lon,ref);if(local){localX=local.x;localY=local.y;coordinateOrigin={lat:ref.lat,lon:ref.lon}}}
     const validGpsCourse=Number.isFinite(gpsCourse)&&sp>2.0;
     currentPos={coordinateOrigin,receivedAtMs:performance.now(),gpsAgeMs:timing?.gps_age_ms,x:localX,y:localY,yaw:ekfYaw,gpsCourse:gpsCourse,validGpsCourse:validGpsCourse,speed:sp,valid:gpsOk===1,sigma:posSigma,lat:lat,lon:lon};
-    updateTrackRecording();
+    updateTrackRecording(timing);
     updateStartLineIndicator();
     updateFinishLineIndicator();
 

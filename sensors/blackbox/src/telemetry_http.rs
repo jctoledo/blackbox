@@ -18,6 +18,7 @@ pub struct TimingTelemetry {
     pub gps_speed_mps: Option<f32>,
     pub ekf_speed_mps: Option<f32>,
     pub display_speed_source: Option<u8>,
+    pub lap_offset: Option<(f32, f32)>,
 }
 
 /// Latest binary packet and the sidecars captured in its publication tick.
