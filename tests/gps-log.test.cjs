@@ -139,3 +139,17 @@ test('beta13 packet clocks, inertial probes and lap steps survive a compact page
  }
  steps.pop();assert.throws(()=>c.gpsRows(b,null,1000),/trace/);
 });
+
+test('beta15 trial columns keep missing horizons blank and preserve signed rotation',()=>{
+ const c=context(),b=batch([3]);b.compact=3;
+ b.events=[[0,3,120000,120000,201126,2,true,true,37,-122,10,1,0]];
+ const trial=[Array(7).fill(0),Array(9).fill(0),Array(4).fill(null),Array(4).fill(0),[2,13,Array(12).fill(0),null,null]];
+ const shadow=[[9000,10,10.2,40000,900,300,12000,-25,.05],[null,null,[520000,[999,1010,1000,1004,980,-120,996,-120,-130]],null]];
+ b.details=[[3,[Array(7).fill(0),Array(13).fill(0)],null,trial,shadow]];
+ const {rows}=c.gpsRows(b,null,1000);
+ const [header,line]=c.gpsSamplesToCSV(rows).trimEnd().split('\n').map(x=>x.split(','));
+ for(const [key,value] of Object.entries({relative_delay_us:9000,roll_mrad:-25,shadow_200_age_us:'',shadow_500_age_us:520000,shadow_500_combined_mps:10.04,shadow_500_yaw_rad:-.12,shadow_500_left_mps:-1.2,shadow_500_frozen_yaw_rad:-.13})){
+  assert.equal(line[header.indexOf(key)],String(value));
+ }
+ shadow[1][2][1].pop();assert.throws(()=>c.gpsRows(b,null,1000),/shadow/);
+});

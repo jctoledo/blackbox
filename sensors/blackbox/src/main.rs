@@ -23,6 +23,7 @@ mod nvs_storage;
 mod recording_metadata;
 mod recording_metadata_device;
 mod rgb_led;
+mod shadow;
 mod system;
 mod telemetry_http;
 mod uart_tasks;
@@ -534,7 +535,7 @@ fn main() {
     let mut origin_ready = false;
     let mut coast_after_loss = false;
     let mut yaw_pending = false;
-    let mut trial = inertial_trial::Trial::default();
+    let mut trial = Box::<inertial_trial::Trial>::default();
     let mut profile = sensor_fusion::lap_timer::LapMotion::default();
     let mut fresh_accel = false;
     if let Some((priority, _)) = schedule {
@@ -547,7 +548,8 @@ fn main() {
     );
 
     loop {
-        let now_ms = unsafe { (esp_idf_svc::sys::esp_timer_get_time() / 1000) as u32 };
+        let pass_start = uart_tasks::now_us();
+        let now_ms = (pass_start / 1000) as u32;
         loop_count += 1;
         diagnostics.record_loop();
         window.loop_passes = window.loop_passes.saturating_add(1);
@@ -847,10 +849,11 @@ fn main() {
             let mut count = 0;
             let mut usable = true;
             let imu_batch = imu_read.and_then(|read| {
-                sensors.poll_imu(read, |sample, fresh| {
+                sensors.poll_imu(read, |sample, fresh, trailing| {
                     if received.is_some() {
                         usable &= fresh;
                         batch[count] = sample;
+                        trial.trailing[count] = trailing as u32;
                         count += 1;
                     }
                     fresh_accel = true;
@@ -864,7 +867,10 @@ fn main() {
                     } else {
                         0.0
                     };
+                    let started = uart_tasks::now_us();
+                    trial.baud = configured_imu_baud.unwrap_or(0);
                     trial.integrate(host, &batch[..count], angle, &mut window);
+                    window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
                 } else {
                     window.trial_gaps = window.trial_gaps.saturating_add(1);
                     trial.reset();
@@ -1054,7 +1060,9 @@ fn main() {
                                 window.pred_dy_m = Some(py - y);
                             }
                         }
+                        let started = uart_tasks::now_us();
                         trial.predict(gps_now_us, &mut window);
+                        window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
                     }
                     // Always update position from GPS first (even when stationary)
                     // This prevents EKF from diverging during extended stops
@@ -1140,7 +1148,10 @@ fn main() {
                                 let utc = sensors.gps_parser.rmc_timing().utc_us;
                                 motion.observe(gps_now_us, utc, vx, vy);
                                 if window.rx_split == 1 {
+                                    let started = uart_tasks::now_us();
+                                    trial.fix(gps_now_us, utc, speed, motion.slope(), &mut window);
                                     trial.observe(gps_now_us, vx, vy, motion.slope());
+                                    window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
                                 }
                             }
                         }
@@ -1293,6 +1304,8 @@ fn main() {
 
         // Update LED status
         status_mgr.update_led(gps_locked, now_ms);
+        let busy = (uart_tasks::now_us() - pass_start) as u32;
+        window.loop_work_us = window.loop_work_us.saturating_add(busy);
         if let Some((_, ticks)) = schedule {
             // SAFETY: no locks held. Let HTTP and idle work run after a bounded batch.
             unsafe { esp_idf_svc::sys::vTaskDelay(ticks) };

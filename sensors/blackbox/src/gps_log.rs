@@ -50,6 +50,17 @@ pub struct EkfSample {
     pub lap_index: u16,
     pub lap_revision: u32,
     pub lap_steps: [u32; 12],
+    pub relative_delay_us: Option<u32>,
+    pub clock_prior: Option<f32>,
+    pub clock_replayed: Option<f32>,
+    pub packet_span_us: u32,
+    pub packet_back_us: u32,
+    pub trial_cost_us: u32,
+    pub loop_work_us: u32,
+    pub roll_mrad: i16,
+    pub left_dv: f32,
+    pub shadow_age: [u32; 4],
+    pub shadow: [[i16; 9]; 4],
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -150,7 +161,9 @@ impl GpsLogSnapshot {
                 bytes.clear();
             }
         }
-        if compact == 2 {
+        if compact == 3 {
+            bytes.extend_from_slice(b"],\"compact\":3,\"details\":[");
+        } else if compact == 2 {
             bytes.extend_from_slice(b"],\"compact\":2,\"details\":[");
         } else if compact == 1 {
             bytes.extend_from_slice(b"],\"compact\":1,\"details\":[");
@@ -189,7 +202,7 @@ impl GpsLogSnapshot {
                     );
                     (timing, motion)
                 });
-                if compact == 2 {
+                if compact >= 2 {
                     let trial = d.ekf.map(|e| {
                         let counters = (
                             e.loop_passes,
@@ -220,7 +233,28 @@ impl GpsLogSnapshot {
                         );
                         (counters, signals, e.trial_speed, e.trial_age_us, lap)
                     });
-                    append(&mut bytes, &(d.seq, sample, d.crossing, trial))
+                    if compact == 3 {
+                        let shadow = d.ekf.map(|e| {
+                            let meta = (
+                                e.relative_delay_us,
+                                e.clock_prior,
+                                e.clock_replayed,
+                                e.packet_span_us,
+                                e.packet_back_us,
+                                e.trial_cost_us,
+                                e.loop_work_us,
+                                e.roll_mrad,
+                                e.left_dv,
+                            );
+                            let probes = std::array::from_fn::<_, 4, _>(|i| {
+                                (e.shadow_age[i] > 0).then_some((e.shadow_age[i], e.shadow[i]))
+                            });
+                            (meta, probes)
+                        });
+                        append(&mut bytes, &(d.seq, sample, d.crossing, trial, shadow))
+                    } else {
+                        append(&mut bytes, &(d.seq, sample, d.crossing, trial))
+                    }
                 } else {
                     append(&mut bytes, &(d.seq, sample, d.crossing))
                 }
@@ -353,6 +387,39 @@ impl GpsLog {
         (0.05..=8.0).contains(&dx.hypot(dy)).then_some((dx, dy))
     }
 
+    // Recent incoming GPS intervals, newest first. Each word describes the
+    // PREVIOUS fix and its time to the following fix. Stop at any discontinuity.
+    pub fn map_rates(&self) -> Option<[u32; 16]> {
+        let mut newer = self.events.back()?;
+        if newer.seq != self.published || !newer.accepted || !newer.active {
+            return None;
+        }
+        let mut words = [0; 16];
+        for (word, prev) in words.iter_mut().zip(self.events.iter().rev().skip(1)) {
+            if !prev.active
+                || !prev.accepted
+                || prev.rx_dropped != newer.rx_dropped
+                || prev.date_ddmmyy != newer.date_ddmmyy
+                || newer.host_us.saturating_sub(prev.host_us) > 160_000
+            {
+                break;
+            }
+            let (Some(t), Some(u), Some(speed), Some(course)) =
+                (newer.utc_us, prev.utc_us, prev.speed_mps, prev.course_rad)
+            else {
+                break;
+            };
+            let ms = t.saturating_sub(u) / 1000;
+            if !(1..=127).contains(&ms) || !(2.0..81.92).contains(&speed) || !course.is_finite() {
+                break;
+            }
+            let angle = course.rem_euclid(std::f32::consts::TAU) * 650.0;
+            *word = (ms as u32) << 25 | ((speed * 100.0) as u32) << 12 | angle.round() as u32;
+            newer = prev;
+        }
+        (words[0] != 0).then_some(words)
+    }
+
     pub fn latest(&self) -> (u32, Option<GpsEvent>) {
         (self.boot_id, self.events.back().copied())
     }
@@ -436,6 +503,39 @@ mod tests {
     }
 
     #[test]
+    fn velocity_history_stops_at_loss_and_pending_fixes() {
+        let mut log = GpsLog::new(9);
+        let fix = GpsFix {
+            valid: true,
+            speed: 20.0,
+            course: 1.0,
+            ..Default::default()
+        };
+        for i in 1..=3 {
+            if i == 3 {
+                log.note_loss(1);
+            }
+            let timing = RmcTiming {
+                status_active: true,
+                utc_us: Some(i * 40_000),
+                ..Default::default()
+            };
+            log.stage(timing, &fix, i * 40_000);
+            assert!(log.map_rates().is_none());
+            log.finish(None);
+            if i == 2 {
+                let words = log.map_rates().unwrap();
+                assert_eq!(words[0] >> 25, 40);
+                assert_eq!((words[0] >> 12) & 8191, 2000);
+                assert_eq!(words[0] & 4095, 650);
+                assert_eq!(words[1], 0);
+            } else {
+                assert!(log.map_rates().is_none());
+            }
+        }
+    }
+
+    #[test]
     fn map_motion_belongs_to_one_complete_prediction_window() {
         let mut log = GpsLog::new(9);
         let mut sample = EkfSample {
@@ -505,6 +605,33 @@ mod tests {
                 assert_eq!(detail.crossing.is_some(), crossings);
             }
         }
+    }
+
+    #[test]
+    fn compact_three_keeps_empty_horizons_and_signed_gyro_separate() {
+        let mut log = GpsLog::new(7);
+        log.stage(Default::default(), &GpsFix::default(), 100_000);
+        let mut sample = EkfSample {
+            relative_delay_us: Some(5000),
+            ..Default::default()
+        };
+        sample.shadow_age[2] = 520_000;
+        sample.shadow[2][8] = -130;
+        log.finish(Some(sample));
+        let mut bytes = Vec::new();
+        log.snapshot(None, true, false)
+            .write_chunks(3, |data| {
+                bytes.extend_from_slice(data);
+                Ok::<_, ()>(())
+            })
+            .unwrap();
+        let page: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let study = &page["details"][0][4];
+        assert_eq!(page["compact"], 3);
+        assert_eq!(study[0][0], 5000);
+        assert!(study[1][0].is_null());
+        assert_eq!(study[1][2][0], 520_000);
+        assert_eq!(study[1][2][1][8], -130);
     }
 
     #[test]
