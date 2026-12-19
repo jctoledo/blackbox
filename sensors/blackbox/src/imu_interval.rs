@@ -9,6 +9,15 @@ pub fn elapsed_seconds(previous_us: u64, now_us: u64, accel_count: u32) -> Optio
 pub struct PredictionClock(Option<u64>);
 impl PredictionClock {
     pub fn advance(&mut self, now_us: u64, correction_pending: bool) -> Option<f32> {
+        self.advance_with_budget(now_us, correction_pending, false)
+    }
+
+    pub fn advance_with_budget(
+        &mut self,
+        now_us: u64,
+        correction_pending: bool,
+        busy: bool,
+    ) -> Option<f32> {
         let Some(previous) = self.0 else {
             self.0 = Some(now_us);
             return None;
@@ -19,7 +28,8 @@ impl PredictionClock {
         }
         // Avoid increasing prediction work/noise cadence to the busy-loop rate.
         // Flush a shorter interval before any GPS correction.
-        if !correction_pending && now_us - previous < 5_000 {
+        let minimum = if busy { 12_000 } else { 5_000 };
+        if !correction_pending && now_us - previous < minimum {
             return None;
         }
         self.0 = Some(now_us);
@@ -159,6 +169,16 @@ mod motion_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn catch_up_keeps_elapsed_time_and_flushes_for_gps() {
+        let mut clock = super::PredictionClock::default();
+        assert!(clock.advance(1, true).is_none());
+        assert!(clock.advance_with_budget(5001, false, true).is_none());
+        assert!(clock.advance_with_budget(10001, false, true).is_none());
+        assert!((clock.advance_with_budget(11001, true, true).unwrap() - 0.011).abs() < 1e-6);
+        assert!((clock.advance(16001, false).unwrap() - 0.005).abs() < 1e-6);
+    }
+
     use super::*;
     #[test]
     fn batching_and_short_stalls_preserve_all_elapsed_time() {

@@ -29,7 +29,8 @@ test('unit switches preserve a startup, expired or offline dash and fresh statio
  const switchUnits=()=>p.fields.get('menu-units').onclick();
  assert.equal(status.textContent,'Waiting for GPS');switchUnits();assert.equal(speed.textContent,'—');assert.equal(compact.textContent,'—');
  p.c.updateLiveSpeed(150);p.advance(300);switchUnits();assert.notEqual(speed.textContent,'—');
- p.advance(1);switchUnits();assert.equal(speed.textContent,'—');assert.equal(compact.textContent,'—');assert.equal(status.textContent,'No fresh data');
+ p.advance(1);switchUnits();assert.notEqual(speed.textContent,'—');assert.equal(status.textContent,'Last reading · slow link');
+ p.advance(1200);switchUnits();assert.equal(speed.textContent,'—');assert.equal(compact.textContent,'—');assert.equal(status.textContent,'No fresh data');
  p.c.updateLiveSpeed(0);assert.equal(speed.textContent,'0');assert.equal(compact.textContent,'0');assert.equal(status.textContent,'');
  p.c.updateLiveSpeed(null,'Offline');switchUnits();assert.equal(speed.textContent,'—');assert.equal(compact.textContent,'—');assert.equal(status.textContent,'Offline');
 });
@@ -47,4 +48,21 @@ test('speed scale changes its labels and fill with units and leaves overscale di
  assert.equal(scale.style['--reading'],'100%');
  assert.equal(p.fields.get('speed').textContent,'265');
  p.c.updateLiveSpeed(null);assert.equal(scale.hidden,true);assert.equal(scale.style['--reading'],'0%');
+});
+
+test('slow receipts keep an explicitly delayed speed in both views until stale or invalid',()=>{
+ const p=setup('km/h');
+ p.c.updateLiveSpeed(80);
+ for(const ms of [605,1060,1200]){
+  p.advance(ms);p.c.renderLiveSpeed();
+  assert.equal(p.fields.get('speed').textContent,'80');
+  assert.equal(p.fields.get('cluster-speed-value').textContent,'80');
+  assert.equal(p.fields.get('cluster-gps').textContent,'Last reading · slow link');
+  p.c.updateLiveSpeed(80);
+ }
+ p.advance(40);p.c.updateLiveSpeed(80);
+ assert.equal(p.fields.get('speed-status').textContent,'');
+ p.c.updateLiveSpeed(null,'GPS stale');assert.equal(p.fields.get('speed').textContent,'—');
+ p.c.updateLiveSpeed(30);p.advance(1501);p.c.renderLiveSpeed();
+ assert.equal(p.fields.get('speed').textContent,'—');
 });

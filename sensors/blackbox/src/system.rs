@@ -469,8 +469,18 @@ impl StateEstimator {
         }
     }
 
-    pub fn prediction_interval(&mut self, at_us: u64, correction_pending: bool) -> Option<f32> {
-        self.prediction_clock.advance(at_us, correction_pending)
+    pub fn prediction_interval(
+        &mut self,
+        at_us: u64,
+        correction_pending: bool,
+        busy: bool,
+    ) -> Option<f32> {
+        if busy {
+            self.prediction_clock
+                .advance_with_budget(at_us, correction_pending, true)
+        } else {
+            self.prediction_clock.advance(at_us, correction_pending)
+        }
     }
 
     /// Update EKF prediction with IMU data

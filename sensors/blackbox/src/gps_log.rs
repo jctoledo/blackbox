@@ -433,17 +433,20 @@ impl GpsLog {
         ekf: bool,
         crossings: bool,
     ) -> GpsLogSnapshot {
+        // Bound the temporary copy on the HTTP task. Keep the full history
+        // and cursor so catch-up clients can drain successive smaller pages.
+        let limit = if ekf || crossings { 12 } else { GPS_LOG_CAPACITY };
         let after = cursor
             .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.published)
             .map_or(
-                self.published.saturating_sub(GPS_LOG_CAPACITY as u64),
+                self.published.saturating_sub(limit as u64),
                 |(_, seq)| seq,
             );
         let events: Vec<_> = self
             .events
             .iter()
             .filter(|e| e.seq > after && e.seq <= self.published)
-            .take(GPS_LOG_CAPACITY)
+            .take(limit)
             .copied()
             .collect();
         let latest_seq = events.last().map_or(self.published, |e| e.seq);
@@ -660,6 +663,28 @@ mod tests {
         assert_eq!(j["details"][6][0], 7);
         assert_eq!(j["details"][6][1][1][5], -0.125);
         assert_eq!(j["details"][6][1][1][12], 0.02);
+    }
+
+    #[test]
+    fn diagnostic_pages_bound_heap_and_recover_every_sequence() {
+        let mut log = GpsLog::new(9);
+        for i in 1..=40 {
+            log.stage(Default::default(), &GpsFix::default(), i);
+            log.finish(Some(EkfSample::default()));
+        }
+        let mut seq = 0;
+        loop {
+            let page = log.snapshot(Some((9, seq)), true, true);
+            assert_eq!(page.events.len(), page.details.len());
+            assert!(page.details.len() <= 12);
+            assert_eq!(page.events[0].seq, seq + 1);
+            seq = page.latest_seq;
+            if !page.has_more {
+                break;
+            }
+        }
+        assert_eq!(seq, 40);
+        assert_eq!(log.snapshot(None, true, true).events.len(), 12);
     }
 
     #[test]
