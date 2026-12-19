@@ -1855,7 +1855,7 @@ function gpsRows(batch,cursor,receivedAt){
     const integer=(v)=>Number.isSafeInteger(v)&&v>=0;
     if(!batch||batch.version!==1||typeof batch.simulated!=='boolean'||!integer(batch.boot_id)||batch.boot_id>0xffffffff||batch.capacity!==64||!integer(batch.latest_seq)||!Array.isArray(batch.events)||batch.events.length>64)throw Error('Invalid GPS log');
     if(batch.compact!==undefined){
-        if(![1,2,3].includes(batch.compact)||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
+        if(![1,2,3,4].includes(batch.compact)||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
         const unpack=(keys,row)=>{
             if(!Array.isArray(row)||keys.length!==row.length)throw Error('Invalid compact GPS row');
             return Object.fromEntries(keys.map((key,i)=>[key,row[i]]));
@@ -1863,8 +1863,8 @@ function gpsRows(batch,cursor,receivedAt){
         const fields=['rx_dropped','seq','host_us','utc_us','date_ddmmyy','fractional_digits','active','accepted','lat','lon','speed_mps','course_rad','altitude_msl_m'];
         const events=batch.events.map(row=>unpack(fields,row));
         const details=batch.details.map(row=>{
-            const v2=batch.compact>=2,v3=batch.compact===3;
-            const {seq,sample,crossing,trial,shadow}=unpack(v3?['seq','sample','crossing','trial','shadow']:v2?['seq','sample','crossing','trial']:['seq','sample','crossing'],row);
+            const v2=batch.compact>=2,v3=batch.compact>=3,v4=batch.compact===4;
+            const {seq,sample,crossing,trial,shadow,pairs}=unpack(v4?['seq','sample','crossing','trial','shadow','pairs']:v3?['seq','sample','crossing','trial','shadow']:v2?['seq','sample','crossing','trial']:['seq','sample','crossing'],row);
             if(sample===null)return {seq,crossing};
             const {timing,motion}=unpack(['timing','motion'],sample);
             const keys=gpsDetailColumns().ekf;
@@ -1884,7 +1884,19 @@ function gpsRows(batch,cursor,receivedAt){
                 const {meta,probes}=unpack(['meta','probes'],shadow);
                 Object.assign(ekf,unpack(keys.slice(72,81),meta));
                 if(!Array.isArray(probes)||probes.length!==4)throw Error('Invalid shadow probes');
+                if(v4&&(!Array.isArray(pairs)||pairs.length!==4))throw Error('Invalid forecast list');
                 probes.forEach((probe,i)=>{
+                    if(v4){
+                        const pair=pairs[i];
+                        if(probe===null){
+                            if(pair!==null)throw Error('Unmatched forecast');
+                        }else{
+                            if(!Array.isArray(pair)||pair.length!==2||pair.some(x=>!integer(x)||x>4294967295))throw Error('Invalid forecast');
+                            const prefix='shadow_'+['next','200','500','1000'][i];
+                            ekf[prefix+'_g_mps']=pair[0]/1000;
+                            ekf[prefix+'_g_noimu_mps']=pair[1]/1000;
+                        }
+                    }
                     if(probe===null)return;
                     const {age,values}=unpack(['age','values'],probe);
                     if(!integer(age)||!age||!Array.isArray(values)||values.length!==9||
@@ -1966,7 +1978,7 @@ async function collectGpsLog(){
           let missed=0;
           for(let page=0;page<8;page++){
             const suffix=gpsCursor?'?boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const flags=owner?(suffix?'&':'?')+'compact=3&diag='+(owner.diagnostics||(typeof activeTrack!=='undefined'&&activeTrack)?1:0)+'&crossings='+(owner.crossings?1:0):'';
+            const flags=owner?(suffix?'&':'?')+'compact=4&diag='+(owner.diagnostics||(typeof activeTrack!=='undefined'&&activeTrack)?1:0)+'&crossings='+(owner.crossings?1:0):'';
             const response=await requestDevice('/api/gps-log'+suffix+flags,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
@@ -2001,7 +2013,8 @@ function gpsDetailColumns(){
         'loop_passes','ekf_predictions','ekf_fresh','ekf_held','ekf_coasts','trial_packets','trial_gaps','trial_time_s','trial_cal_dv','trial_level_dv','trial_pitch_rad','trial_pitch_gyro_rad','trial_yaw_gyro_rad','trial_heading_rad','trial_east_dv','trial_north_dv','trial_next_mps','trial_200_mps','trial_500_mps','trial_1000_mps','trial_next_age_us','trial_200_age_us','trial_500_age_us','trial_1000_age_us',
         'lap_index','lap_revision','pred_dx_m','pred_dy_m',...Array.from({length:12},(_,i)=>['lap_us_'+i,'lap_mps_'+i]).flat(),
         'relative_delay_us','clock_prior_mps','clock_replayed_mps','packet_span_us','packet_back_us','trial_cost_us','loop_work_us','roll_mrad','left_dv_mps',
-        ...['next','200','500','1000'].flatMap(h=>['age_us','time_mps','level_mps','gyro_mps','combined_mps','noimu_mps','yaw_rad','along_mps','left_mps','frozen_yaw_rad'].map(k=>'shadow_'+h+'_'+k))],
+        ...['next','200','500','1000'].flatMap(h=>['age_us','time_mps','level_mps','gyro_mps','combined_mps','noimu_mps','yaw_rad','along_mps','left_mps','frozen_yaw_rad'].map(k=>'shadow_'+h+'_'+k)),
+        ...['next','200','500','1000'].flatMap(h=>['shadow_'+h+'_g_mps','shadow_'+h+'_g_noimu_mps'])],
         crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision','gps_fraction','motion_used']};
 }
 

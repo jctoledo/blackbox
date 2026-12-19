@@ -176,3 +176,26 @@ The constant-turn C replay uses the last available session gyro within 120 ms, f
 The packed full-rate velocity reconstruction on 1,177 of 1,343 intermediate turn positions at 400 ms gave 6.06 / 35.14 mm median / p95 versus 10.60 / 49.72 for beta.14 and 9.72 / 48.64 for GPS course. At 200 ms on 767 of 830 positions the values were 5.98 / 44.09, 10.13 / 39.32 and 9.58 / 38.67. The 200 ms tail fails. Dec 17 at 400 ms regressed on 15 points. Limit the study to continuous spans of up to 16 velocity intervals with measurable timing. Positions are withheld from the curve only. This study uses GPS velocities. No saved-map or inertial accuracy claim follows. Require a 10% median gain against the strongest matched GPS control with no p95 regression, then confirm matched coverage and direction on an independent timed pass.
 
 **Flash decision** — beta.15 for M9N field evidence only. Keep live beta.14 estimation, map votes and crossing logic. Enable EKF and crossing diagnostics. Return both CSVs, Recording Details and original, learned and held-out tracks. Compare a recording-off interval, inspect heap, loop work, queue loss, prediction counters, phone stalls and clock resets. Repeat on two boots. Keep each new result separate from these historical approximations.
+
+## 2026-12-19 · beta.19 speed experiment G
+
+| 500 ms RMSE km/h | Windows | Live reconstruction | GPS hold | Best GPS | G without IMU | G | Limit | G p95 | >0.3 | Worst |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Acceleration|68|1.8471|2.8613|1.6869|2.1575|1.5219|1.6624|2.5013|30|9.3839|
+|Braking|117|2.7811|3.8184|2.5785|3.1601|2.4398|2.5030|1.2186|95|24.6777|
+|Cornering|47|2.0622|2.1952|2.0268|2.0257|1.8023|1.8560|3.1184|26|9.3839|
+|Steady|938|0.4009|0.2498|0.2490|0.2609|0.2633|0.2490|0.4922|141|2.3977|
+
+**Hold live promotion.** The steady row and one-second target miss. A diagnostic beta can collect paired measurements. G improves next-fix agreement over the previous D experiment (0.1586 to 0.1571 within 80 ms) but slightly regresses D at 500 ms (0.7540 to 0.7588). The 500 ms launch and stop-approach groups also favor GPS (16 and 19 windows, G 0.355 and 0.661 vs 0.271 and 0.378). Intermediate motion gives 0.552 vs live 0.721 over 1,003 windows.
+
+| Host target | n | Live | Hold | Best GPS | G without IMU | G | Live p95 | G p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|Next ≤80 ms|24415|0.1750|0.1817|0.1588|0.1603|0.1571|0.2935|0.2693|
+|80 ms|8091|0.2802|0.3250|0.2728|0.2630|0.2568|0.4484|0.4118|
+|200 ms|4678|0.4173|0.5522|0.3857|0.3988|0.3555|0.6757|0.5153|
+|500 ms|2126|0.9225|1.2430|0.8772|1.0233|0.7588|1.4161|0.8692|
+|1 s|1055|1.7454|2.2834|1.7081|2.2856|1.3069|2.8316|1.5934|
+
+Development replay on December 15, 16 and 17 calibrated recordings using the same inputs as the beta.15 controls. Beta.18 retains the earlier live model. Reconstructed covariance and aggregated forward impulses approximate device behavior. Cut at discontinuities. Score the first returning host fix without intermediate velocity corrections, disjoint within each forced horizon. Use centered differences for labels only. Best GPS is the lowest pooled error per row among hold, guarded trend, bounded slope, raw nine-fix and raw 400 ms slope. No per-fix oracle. Within 30–50 ms (15,877) G scores 0.1530 vs live 0.1745 and GPS 0.1532. Across all next fixes (26,956) G scores 0.1624 vs live 0.1754. For ≤80 ms acceleration, braking, cornering and steady G scores 0.3529, 0.2796, 0.3630 and 0.1070 vs live 0.4072, 0.3436, 0.4408 and 0.1161. Raw GPS slope still wins braking and turns.
+
+Per drive next ≤80 ms live to G was 0.159 to 0.143 (10,358), 0.186 to 0.167 (12,932), 0.184 to 0.172 (1,125). The December 19 01:23 projection lacks calibrated forward data. Its separate 500 ms proxy regressed 0.748 to 1.355 (305). Later moving exports lack usable diagnostics. Prior experiments E (local offset), F (mixed delays) and H (stronger quieting) scored 0.8184, 0.7583 and 0.7822 at 500 ms. Preserve all trials. Selection used these drives. Require fresh boots, coverage and tail checks before promotion. No independent track, crossing or physical accuracy evidence.

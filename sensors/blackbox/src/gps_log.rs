@@ -59,6 +59,7 @@ pub struct EkfSample {
     pub loop_work_us: u32,
     pub roll_mrad: i16,
     pub left_dv: f32,
+    pub forecast_mmps: [[u32; 2]; 4],
     pub shadow_age: [u32; 4],
     pub shadow: [[i16; 9]; 4],
 }
@@ -130,6 +131,7 @@ impl GpsLogSnapshot {
     /// Never hold the device lock across serialization or a network write.
     pub fn write_catchup<E>(
         &self,
+        compact: u8,
         mut lookup: impl FnMut(u64) -> Option<Detail>,
         write: impl FnMut(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
@@ -137,7 +139,7 @@ impl GpsLogSnapshot {
             .events
             .iter()
             .filter_map(|event| lookup(event.seq).filter(|detail| detail.seq == event.seq));
-        self.write_rows(3, rows, write)
+        self.write_rows(compact, rows, write)
     }
 
     fn write_rows<E>(
@@ -184,7 +186,9 @@ impl GpsLogSnapshot {
                 bytes.clear();
             }
         }
-        if compact == 3 {
+        if compact == 4 {
+            bytes.extend_from_slice(b"],\"compact\":4,\"details\":[");
+        } else if compact == 3 {
             bytes.extend_from_slice(b"],\"compact\":3,\"details\":[");
         } else if compact == 2 {
             bytes.extend_from_slice(b"],\"compact\":2,\"details\":[");
@@ -256,7 +260,7 @@ impl GpsLogSnapshot {
                         );
                         (counters, signals, e.trial_speed, e.trial_age_us, lap)
                     });
-                    if compact == 3 {
+                    if compact >= 3 {
                         let shadow = d.ekf.map(|e| {
                             let meta = (
                                 e.relative_delay_us,
@@ -274,7 +278,17 @@ impl GpsLogSnapshot {
                             });
                             (meta, probes)
                         });
-                        append(&mut bytes, &(d.seq, sample, d.crossing, trial, shadow))
+                        if compact == 4 {
+                            let pairs = d.ekf.map(|e| {
+                                std::array::from_fn::<_, 4, _>(|i| {
+                                    (e.shadow_age[i] > 0).then_some(e.forecast_mmps[i])
+                                })
+                            });
+                            let row = (d.seq, sample, d.crossing, trial, shadow, pairs);
+                            append(&mut bytes, &row)
+                        } else {
+                            append(&mut bytes, &(d.seq, sample, d.crossing, trial, shadow))
+                        }
                     } else {
                         append(&mut bytes, &(d.seq, sample, d.crossing, trial))
                     }
@@ -681,6 +695,7 @@ mod tests {
             relative_delay_us: Some(5000),
             ..Default::default()
         };
+        sample.forecast_mmps[2] = [10001, 9998];
         sample.shadow_age[2] = 520_000;
         sample.shadow[2][8] = -130;
         log.finish(Some(sample));
@@ -698,6 +713,20 @@ mod tests {
         assert!(study[1][0].is_null());
         assert_eq!(study[1][2][0], 520_000);
         assert_eq!(study[1][2][1][8], -130);
+        assert_eq!(page["details"][0].as_array().unwrap().len(), 5);
+        bytes.clear();
+        log.snapshot(None, true, false)
+            .write_chunks(4, |data| {
+                bytes.extend_from_slice(data);
+                Ok::<_, ()>(())
+            })
+            .unwrap();
+        let page: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(page["compact"], 4);
+        let forecasts = &page["details"][0][5];
+        assert!(forecasts[0].is_null());
+        assert_eq!(forecasts[2][0], 10001);
+        assert_eq!(forecasts[2][1], 9998);
     }
 
     #[test]
@@ -750,6 +779,7 @@ mod tests {
         log.push(Default::default(), &GpsFix::default(), 101);
         let mut bytes = Vec::new();
         page.write_catchup(
+            4,
             |seq| log.detail(seq, true, false),
             |data| {
                 bytes.extend_from_slice(data);

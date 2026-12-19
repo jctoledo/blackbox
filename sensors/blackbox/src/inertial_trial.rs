@@ -224,11 +224,11 @@ impl Trial {
         host: u64,
         utc: Option<u64>,
         speed: f32,
-        slope: Option<f32>,
+        trend: Option<crate::imu_interval::ProbeTrend>,
         out: &mut EkfSample,
     ) {
         let delayed = self.delayed(host);
-        self.shadow.fix(host, utc, speed, slope, delayed, out);
+        self.shadow.fix(host, utc, speed, trend, delayed, out);
     }
 
     pub fn observe(&mut self, host: u64, east: f32, north: f32, slope: Option<f32>) {

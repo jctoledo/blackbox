@@ -520,6 +520,7 @@ impl TelemetryServer {
                     })
                 };
                 let compact = match parameter("compact") {
+                    Some("4") => 4,
                     Some("3") => 3,
                     Some("2") => 2,
                     Some("1") => 1,
@@ -537,7 +538,7 @@ impl TelemetryServer {
                         .store(now.wrapping_add(5000), Ordering::Relaxed);
                 }
                 let snapshot = gps_state.gps_log.lock().ok().map(|log| {
-                    if compact == 3 && (ekf || crossings) {
+                    if compact >= 3 && (ekf || crossings) {
                         if let Some(page) = log.catchup(cursor) {
                             return (page, true);
                         }
@@ -555,6 +556,7 @@ impl TelemetryServer {
                 if let Some((page, stream)) = snapshot {
                     if stream {
                         page.write_catchup(
+                            compact,
                             |seq| gps_state.gps_log.lock().ok()?.detail(seq, ekf, crossings),
                             |bytes| response.write_all(bytes),
                         )?;

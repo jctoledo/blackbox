@@ -1178,7 +1178,7 @@ fn main() {
                                 motion.observe(gps_now_us, utc, vx, vy);
                                 if run_trials && window.rx_split == 1 {
                                     let started = uart_tasks::now_us();
-                                    trial.fix(gps_now_us, utc, speed, motion.slope(), &mut window);
+                                    trial.fix(gps_now_us, utc, speed, motion.probe(), &mut window);
                                     trial.observe(gps_now_us, vx, vy, motion.slope());
                                     window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
                                 }
