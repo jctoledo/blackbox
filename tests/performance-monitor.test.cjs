@@ -88,3 +88,32 @@ test('performance export uses no extra requests and classifies actual GPS loggin
     el['performance-export'].onclick();
     assert.match(c.clicked,/^blackbox_performance_.*\.csv$/);assert.ok(c.blob.size>0);
 });
+
+test('accepted polling samples yield one report for all three modes without a recording export',async()=>{
+    let now=0,packet=0,requests=0,exported;
+    const nodes={};
+    const c={rec:false,recordingContext:null,activeTrack:null,performance:{now:()=>now},
+        document:{hidden:false,addEventListener(){},body:{appendChild(){},classList:{remove(){}}},
+          createElement:()=>({click(){},remove(){}})},
+        $:id=>nodes[id]??={classList:{contains:()=>false,add(){}}},
+        Blob,URL:{createObjectURL:b=>{exported=b;return 'blob:local'}},
+        Uint8Array,DataView,atob,console,lastSeq:0,process(){},setInterval(){},setTimeout(){},
+        requestDevice:async url=>{
+            requests++;assert.equal(url,'/api/telemetry');
+            const bytes=Buffer.alloc(82);bytes.writeUInt32LE(now,3);
+            return {ok:true,json:async()=>({seq:++packet,data:bytes.toString('base64'),timing:sample(packet)})};
+        }};
+    vm.createContext(c);
+    vm.runInContext(section('// Performance monitor core.', '// End performance monitor wiring.')+
+        section('// Receipt freshness watchdog.', '// End receipt freshness watchdog.')+
+        section('async function poll(){','// Diagnostics polling'),c);
+    for(const [mode,gap] of [['off',40],['ordinary',605],['ekf',1060]]){
+        c.rec=mode!=='off';c.recordingContext={diagnostics:mode==='ekf'};
+        for(let i=0;i<4;i++){now+=gap;await c.poll()}
+    }
+    nodes['performance-export'].onclick();
+    assert.equal(requests,12);
+    const [header,...lines]=(await exported.text()).trimEnd().split('\n').map(r=>r.split(','));
+    assert.deepEqual(lines.slice(0,3).map(r=>r[header.indexOf('median_ms')]),['40','605','1060']);
+    assert.deepEqual(lines.slice(0,3).map(r=>r[header.indexOf('stalls_over_300ms')]),['0','3','3']);
+});

@@ -709,7 +709,15 @@ impl TelemetryPublisher {
                     let [imu, gps, loops, trials] = diag.performance_counts();
                     // SAFETY: read-only IDF query, no pointers.
                     let free = unsafe { esp_idf_svc::sys::esp_get_free_heap_size() };
-                    [imu, gps, loops, estimator.ekf.prediction_count(), free, 0, trials]
+                    [
+                        imu,
+                        gps,
+                        loops,
+                        estimator.ekf.prediction_count(),
+                        free,
+                        0,
+                        trials,
+                    ]
                 }),
                 // SAFETY: read-only IDF system queries. Capture even on short
                 // boots that never reach the periodic diagnostics refresh.
