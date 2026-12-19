@@ -1,4 +1,5 @@
 mod acquisition;
+mod aligned_ekf;
 mod binary_telemetry;
 mod calibration;
 mod config;
@@ -969,6 +970,9 @@ fn main() {
                         let (east, north) = motion.input(predict_at_us, ax_e, ay_e);
                         estimator.predict(east, north, heading_rate, dt);
                         if dt <= 0.2 {
+                            if let Some(shadow) = trial.aligned.filter.as_mut() {
+                                shadow.predict(east, north, heading_rate, dt);
+                            }
                             coast = false;
                             if fresh {
                                 window.ekf_fresh = window.ekf_fresh.saturating_add(1);
@@ -1001,6 +1005,7 @@ fn main() {
                     estimator.ekf.coast(dt);
                 }
                 if coast {
+                    trial.aligned.reset();
                     sensors.prediction_anchor = None;
                     profile = Default::default();
                     window.ekf_coasts = window.ekf_coasts.saturating_add(1);
@@ -1094,6 +1099,7 @@ fn main() {
                             window.trial_gaps = window.trial_gaps.saturating_add(1);
                         }
                     }
+                    let mut aligned_epoch = None;
                     // Always update position from GPS first (even when stationary)
                     // This prevents EKF from diverging during extended stops
                     if let (Some((x, y)), Some((vx, vy))) = (
@@ -1104,18 +1110,17 @@ fn main() {
                             let timing = sensors.gps_parser.rmc_timing();
                             if let (Some(utc_us), Some(date)) = (timing.utc_us, timing.date_ddmmyy)
                             {
-                                estimator.update_position(
-                                    x,
-                                    y,
-                                    vx,
-                                    vy,
-                                    sensor_fusion::position_recovery::ReceiverEpoch {
-                                        host_us: gps_now_us,
-                                        utc_us,
-                                        date,
-                                        sequence: timing.sequence,
-                                    },
-                                );
+                                let epoch = sensor_fusion::position_recovery::ReceiverEpoch {
+                                    host_us: gps_now_us,
+                                    utc_us,
+                                    date,
+                                    sequence: timing.sequence,
+                                };
+                                if run_trials && m9n && window.rx_split == 1 {
+                                    trial.aligned.position([x, y], [vx, vy], epoch);
+                                    aligned_epoch = Some(epoch);
+                                }
+                                estimator.update_position(x, y, vx, vy, epoch);
                             } else {
                                 estimator.ekf.update_position(x, y);
                                 estimator.invalidate_position_recovery();
@@ -1173,6 +1178,19 @@ fn main() {
                             let p = estimator.ekf.p[3];
                             window.ekf_gain_east = Some(p / (p + r));
                             window.ekf_r_vel = Some(r);
+                            if let Some(epoch) = aligned_epoch {
+                                let started = uart_tasks::now_us();
+                                trial.aligned.correct(
+                                    &estimator.ekf,
+                                    epoch,
+                                    [vx, vy],
+                                    prior,
+                                    &mut window,
+                                );
+                                window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
+                            } else {
+                                trial.aligned.reset();
+                            }
                             estimator.update_velocity(vx, vy);
                             if m9n {
                                 let utc = sensors.gps_parser.rmc_timing().utc_us;

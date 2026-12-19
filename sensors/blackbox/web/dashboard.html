@@ -1855,7 +1855,7 @@ function gpsRows(batch,cursor,receivedAt){
     const integer=(v)=>Number.isSafeInteger(v)&&v>=0;
     if(!batch||batch.version!==1||typeof batch.simulated!=='boolean'||!integer(batch.boot_id)||batch.boot_id>0xffffffff||batch.capacity!==64||!integer(batch.latest_seq)||!Array.isArray(batch.events)||batch.events.length>64)throw Error('Invalid GPS log');
     if(batch.compact!==undefined){
-        if(![1,2,3,4,5].includes(batch.compact)||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
+        if(![1,2,3,4,5,6].includes(batch.compact)||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
         const unpack=(keys,row)=>{
             if(!Array.isArray(row)||keys.length!==row.length)throw Error('Invalid compact GPS row');
             return Object.fromEntries(keys.map((key,i)=>[key,row[i]]));
@@ -1863,7 +1863,12 @@ function gpsRows(batch,cursor,receivedAt){
         const fields=['rx_dropped','seq','host_us','utc_us','date_ddmmyy','fractional_digits','active','accepted','lat','lon','speed_mps','course_rad','altitude_msl_m'];
         const events=batch.events.map(row=>unpack(fields,row));
         const details=batch.details.map(row=>{
-            const v2=batch.compact>=2,v3=batch.compact>=3,v4=batch.compact>=4,v5=batch.compact===5;
+            const v2=batch.compact>=2,v3=batch.compact>=3,v4=batch.compact>=4,v5=batch.compact>=5;
+            let alignment=null;
+            if(batch.compact===6){
+                const packet=unpack(['detail','alignment'],row);
+                row=packet.detail;alignment=packet.alignment;
+            }
             const extended=['seq','sample','crossing','trial','shadow','pairs'];
             const {seq,sample,crossing,trial,shadow,pairs,trust}=unpack(v5?[...extended,'trust']:v4?extended:v3?['seq','sample','crossing','trial','shadow']:v2?['seq','sample','crossing','trial']:['seq','sample','crossing'],row);
             if(sample===null)return {seq,crossing};
@@ -1880,6 +1885,18 @@ function gpsRows(batch,cursor,receivedAt){
                 });
                 Object.assign(ekf,unpack(keys.slice(20,27),counts),unpack(keys.slice(27,36),signals),
                     unpack(keys.slice(36,40),speeds),unpack(keys.slice(40,44),ages));
+            }
+            if(alignment!==null){
+                const {lag,residual,scale,prior}=unpack(['lag','residual','scale','prior'],alignment);
+                if(!integer(lag)||lag>800||lag%100||!Number.isSafeInteger(residual)||
+                    !integer(scale)||scale<1000||scale>16000||!integer(prior)||
+                    (!lag&&(scale!==1000||residual!==0)))throw Error('Invalid aligned EKF');
+                ekf.aligned_prior_mps=prior/1000;
+                ekf.aligned_variance_scale=scale/1000;
+                if(lag){
+                    ekf.aligned_lag_ms=lag;
+                    ekf.aligned_residual_mps=residual/1000;
+                }
             }
             if(v5&&trust!==null){
                 const {state,error,gps,delta}=unpack(['state','error','gps','delta'],trust);
@@ -1987,7 +2004,7 @@ async function collectGpsLog(){
           let missed=0;
           for(let page=0;page<8;page++){
             const suffix=gpsCursor?'?boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const flags=owner?(suffix?'&':'?')+'compact=5&diag='+(owner.diagnostics||(typeof activeTrack!=='undefined'&&activeTrack)?1:0)+'&crossings='+(owner.crossings?1:0):'';
+            const flags=owner?(suffix?'&':'?')+'compact=6&diag='+(owner.diagnostics||(typeof activeTrack!=='undefined'&&activeTrack)?1:0)+'&crossings='+(owner.crossings?1:0):'';
             const response=await requestDevice('/api/gps-log'+suffix+flags,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
@@ -2024,7 +2041,8 @@ function gpsDetailColumns(){
         'relative_delay_us','clock_prior_mps','clock_replayed_mps','packet_span_us','packet_back_us','trial_cost_us','loop_work_us','roll_mrad','left_dv_mps',
         ...['next','200','500','1000'].flatMap(h=>['age_us','time_mps','level_mps','gyro_mps','combined_mps','noimu_mps','yaw_rad','along_mps','left_mps','frozen_yaw_rad'].map(k=>'shadow_'+h+'_'+k)),
         ...['next','200','500','1000'].flatMap(h=>['shadow_'+h+'_g_mps','shadow_'+h+'_g_noimu_mps']),
-        'trust_state','trust_residual_mps','trust_gps_weight','trust_delta_mps'],
+        'trust_state','trust_residual_mps','trust_gps_weight','trust_delta_mps',
+        'aligned_lag_ms','aligned_residual_mps','aligned_variance_scale','aligned_prior_mps'],
         crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision','gps_fraction','motion_used']};
 }
 

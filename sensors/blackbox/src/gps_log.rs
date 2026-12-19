@@ -59,6 +59,7 @@ pub struct EkfSample {
     pub loop_work_us: u32,
     pub roll_mrad: i16,
     pub left_dv: f32,
+    pub aligned: Option<[i32; 4]>,
     pub speed_trust: Option<[i32; 4]>,
     pub forecast_mmps: [[u32; 2]; 4],
     pub shadow_age: [u32; 4],
@@ -187,7 +188,9 @@ impl GpsLogSnapshot {
                 bytes.clear();
             }
         }
-        if compact == 5 {
+        if compact == 6 {
+            bytes.extend_from_slice(b"],\"compact\":6,\"details\":[");
+        } else if compact == 5 {
             bytes.extend_from_slice(b"],\"compact\":5,\"details\":[");
         } else if compact == 4 {
             bytes.extend_from_slice(b"],\"compact\":4,\"details\":[");
@@ -287,10 +290,15 @@ impl GpsLogSnapshot {
                                     (e.shadow_age[i] > 0).then_some(e.forecast_mmps[i])
                                 })
                             });
-                            if compact == 5 {
+                            if compact >= 5 {
                                 let trust = d.ekf.and_then(|e| e.speed_trust);
                                 let row = (d.seq, sample, d.crossing, trial, shadow, pairs, trust);
-                                append(&mut bytes, &row)
+                                if compact == 6 {
+                                    let aligned = d.ekf.and_then(|e| e.aligned);
+                                    append(&mut bytes, &(row, aligned))
+                                } else {
+                                    append(&mut bytes, &row)
+                                }
                             } else {
                                 let row = (d.seq, sample, d.crossing, trial, shadow, pairs);
                                 append(&mut bytes, &row)
@@ -704,6 +712,7 @@ mod tests {
             relative_delay_us: Some(5000),
             ..Default::default()
         };
+        sample.aligned = Some([600, -350, 3109, 9998]);
         sample.speed_trust = Some([2, -4000, 150, -3400]);
         sample.forecast_mmps[2] = [10001, 9998];
         sample.shadow_age[2] = 520_000;
@@ -748,6 +757,17 @@ mod tests {
         let page: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(page["compact"], 5);
         assert_eq!(page["details"][0][6][3], -3400);
+        bytes.clear();
+        log.snapshot(None, true, false)
+            .write_chunks(6, |data| {
+                bytes.extend_from_slice(data);
+                Ok::<_, ()>(())
+            })
+            .unwrap();
+        let page: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(page["compact"], 6);
+        assert_eq!(page["details"][0][0][6][3], -3400);
+        assert_eq!(page["details"][0][1][1], -350);
     }
 
     #[test]

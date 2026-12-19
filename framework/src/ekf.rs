@@ -73,6 +73,7 @@ pub enum UpdateResult {
 const POS_SIGMA_FLOOR: f32 = 2.5;
 
 /// EKF state and covariance
+#[derive(Clone)]
 pub struct Ekf {
     /// State: [x, y, ψ, vx, vy, bax, bay]
     pub x: [f32; N],
@@ -621,11 +622,22 @@ impl Ekf {
     /// divergence: once IMU integration error caused velocity to drift past the gate
     /// threshold, ALL subsequent GPS updates were rejected, making recovery impossible.
     pub fn update_velocity(&mut self, z_vx: f32, z_vy: f32) {
+        self.update_velocity_scaled(z_vx, z_vy, 1.0);
+    }
+
+    /// Increase measurement variance for this observation only. Keep the
+    /// existing reversal protection and never reject a fix by weight alone.
+    pub fn update_velocity_scaled(&mut self, z_vx: f32, z_vy: f32, scale: f32) {
         if !z_vx.is_finite() || !z_vy.is_finite() {
             self.rejected_velocity += 1;
             return;
         }
-        let noise = self.velocity_variance(z_vx, z_vy);
+        let scale = if scale.is_finite() {
+            scale.clamp(1.0, 16.0)
+        } else {
+            1.0
+        };
+        let noise = self.velocity_variance(z_vx, z_vy) * scale;
         let updates = (
             self.axis_update(0, [0.0, 1.0, 0.0], z_vx - self.x[3], noise),
             self.axis_update(1, [0.0, 1.0, 0.0], z_vy - self.x[4], noise),

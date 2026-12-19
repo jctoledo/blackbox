@@ -169,6 +169,15 @@ test('beta15 trial columns keep missing horizons blank and preserve signed rotat
  assert.equal(trace[keys.indexOf('trust_delta_mps')],'-3.4');
  b.details[0][6]=[1,1201,500,0];assert.throws(exportTrust,/speed trust/);
  b.details[0][6]=null;
+ b.compact=6;b.details[0]=[b.details[0],[600,-350,3109,9998]];
+ const aligned=exportTrust();
+ assert.equal(aligned[keys.indexOf('aligned_prior_mps')],'9.998');
+ assert.equal(aligned[keys.indexOf('aligned_variance_scale')],'3.109');
+ assert.equal(aligned[keys.indexOf('aligned_residual_mps')],'-0.35');
+ b.details[0][1]=[0,0,1000,9998];
+ assert.equal(exportTrust()[keys.indexOf('aligned_lag_ms')],'');
+ b.details[0][1]=[0,0,1100,9998];assert.throws(exportTrust,/aligned EKF/);
+ b.details[0][1]=null;
  shadow[1][2][1].pop();assert.throws(()=>c.gpsRows(b,null,1000),/shadow/);
 });
 

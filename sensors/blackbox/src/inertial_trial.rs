@@ -45,6 +45,7 @@ pub struct Trial {
     pub baud: u32,
     shadow: crate::shadow::Shadow,
     trust: crate::speed_trust::SpeedTrust,
+    pub aligned: crate::aligned_ekf::AlignedEkf,
     last_sample: Option<u64>,
     pitch: Option<f32>,
     heading: Option<f32>,
@@ -58,6 +59,7 @@ pub struct Trial {
 impl Trial {
     pub fn reset(&mut self) {
         self.shadow.clear();
+        self.aligned.reset();
         self.trust = Default::default();
         self.history.clear();
         self.probes.fill(None);

@@ -1,6 +1,8 @@
 // Compile the same pure modules used by the ESP32, on the host for regression tests.
 #[path = "../../../sensors/blackbox/src/acquisition.rs"]
 pub mod acquisition;
+#[path = "../../../sensors/blackbox/src/aligned_ekf.rs"]
+pub mod aligned_ekf;
 #[path = "../../../sensors/blackbox/src/binary_telemetry.rs"]
 pub mod binary_telemetry;
 #[path = "../../../sensors/blackbox/src/calibration.rs"]
