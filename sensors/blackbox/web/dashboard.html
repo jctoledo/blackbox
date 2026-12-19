@@ -3606,7 +3606,7 @@ async function updateTrackBestLap(lapTimeMs,mapTrace=null){
                     result.mapPending=true;
                 }
                 if(!duplicate){
-                    if(study.some(Number.isFinite))trace.velocityOffsetsMm=study;
+                    if(study.length<=6000&&study.some(Number.isFinite))trace.velocityOffsetsMm=study;
                     history.mapTrace=trace;
                     result.mapTraceBytes=(previous.mapTraceBytes||0)+estimateObjectSize(trace);
                 }

@@ -112,7 +112,9 @@ impl Shadow {
             return (epoch - a.time <= 25_000).then_some(a.sum);
         };
         let f = (epoch - a.time) as f32 / (b.time - a.time) as f32;
-        Some(std::array::from_fn(|i| a.sum[i] + f * (b.sum[i] - a.sum[i])))
+        Some(std::array::from_fn(|i| {
+            a.sum[i] + f * (b.sum[i] - a.sum[i])
+        }))
     }
 
     fn delay(&mut self, host: u64, utc: u64) -> Option<u64> {

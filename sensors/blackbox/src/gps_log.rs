@@ -404,12 +404,9 @@ impl GpsLog {
             {
                 break;
             }
-            let (Some(t), Some(u), Some(speed), Some(course)) = (
-                newer.utc_us,
-                prev.utc_us,
-                prev.speed_mps,
-                prev.course_rad,
-            ) else {
+            let (Some(t), Some(u), Some(speed), Some(course)) =
+                (newer.utc_us, prev.utc_us, prev.speed_mps, prev.course_rad)
+            else {
                 break;
             };
             let ms = t.saturating_sub(u) / 1000;
