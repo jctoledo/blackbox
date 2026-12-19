@@ -1869,11 +1869,11 @@ function gpsRows(batch,cursor,receivedAt){
                 probes.forEach((probe,i)=>{
                     if(probe===null)return;
                     const {age,values}=unpack(['age','values'],probe);
-                    if(!integer(age)||!age||!Array.isArray(values)||values.length!==8||
+                    if(!integer(age)||!age||!Array.isArray(values)||values.length!==9||
                         values.some(v=>!Number.isInteger(v)||v< -32768||v>32767))throw Error('Invalid shadow values');
-                    const start=81+i*9;
+                    const start=81+i*10;
                     ekf[keys[start]]=age;
-                    values.forEach((v,j)=>ekf[keys[start+1+j]]=v/(j===5?1000:100));
+                    values.forEach((v,j)=>ekf[keys[start+1+j]]=v/(j===5||j===8?1000:100));
                 });
             }
             return {seq,crossing,ekf};
@@ -1982,7 +1982,7 @@ function gpsDetailColumns(){
         'loop_passes','ekf_predictions','ekf_fresh','ekf_held','ekf_coasts','trial_packets','trial_gaps','trial_time_s','trial_cal_dv','trial_level_dv','trial_pitch_rad','trial_pitch_gyro_rad','trial_yaw_gyro_rad','trial_heading_rad','trial_east_dv','trial_north_dv','trial_next_mps','trial_200_mps','trial_500_mps','trial_1000_mps','trial_next_age_us','trial_200_age_us','trial_500_age_us','trial_1000_age_us',
         'lap_index','lap_revision','pred_dx_m','pred_dy_m',...Array.from({length:12},(_,i)=>['lap_us_'+i,'lap_mps_'+i]).flat(),
         'relative_delay_us','clock_prior_mps','clock_replayed_mps','packet_span_us','packet_back_us','trial_cost_us','loop_work_us','roll_mrad','left_dv_mps',
-        ...['next','200','500','1000'].flatMap(h=>['age_us','time_mps','level_mps','gyro_mps','combined_mps','noimu_mps','yaw_rad','along_mps','left_mps'].map(k=>'shadow_'+h+'_'+k))],
+        ...['next','200','500','1000'].flatMap(h=>['age_us','time_mps','level_mps','gyro_mps','combined_mps','noimu_mps','yaw_rad','along_mps','left_mps','frozen_yaw_rad'].map(k=>'shadow_'+h+'_'+k))],
         crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision','gps_fraction','motion_used']};
 }
 

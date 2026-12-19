@@ -60,7 +60,7 @@ pub struct EkfSample {
     pub roll_mrad: i16,
     pub left_dv: f32,
     pub shadow_age: [u32; 4],
-    pub shadow: [[i16; 8]; 4],
+    pub shadow: [[i16; 9]; 4],
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -500,6 +500,39 @@ mod tests {
         assert!(rows[1].altitude_msl_m.is_none());
         assert_eq!(rows[1].rx_dropped, 0);
         assert_eq!(rows[2].rx_dropped, 1);
+    }
+
+    #[test]
+    fn velocity_history_stops_at_loss_and_pending_fixes() {
+        let mut log = GpsLog::new(9);
+        let fix = GpsFix {
+            valid: true,
+            speed: 20.0,
+            course: 1.0,
+            ..Default::default()
+        };
+        for i in 1..=3 {
+            if i == 3 {
+                log.note_loss(1);
+            }
+            let timing = RmcTiming {
+                status_active: true,
+                utc_us: Some(i * 40_000),
+                ..Default::default()
+            };
+            log.stage(timing, &fix, i * 40_000);
+            assert!(log.map_rates().is_none());
+            log.finish(None);
+            if i == 2 {
+                let words = log.map_rates().unwrap();
+                assert_eq!(words[0] >> 25, 40);
+                assert_eq!((words[0] >> 12) & 8191, 2000);
+                assert_eq!(words[0] & 4095, 650);
+                assert_eq!(words[1], 0);
+            } else {
+                assert!(log.map_rates().is_none());
+            }
+        }
     }
 
     #[test]

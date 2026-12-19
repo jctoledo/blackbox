@@ -14,6 +14,7 @@ struct Start {
     host: u64,
     speed: f32,
     slope: f32,
+    rate: f32,
     level: f32,
     aligned: [f32; 4],
     lag: f32,
@@ -25,6 +26,7 @@ pub struct Shadow {
     offsets: VecDeque<i64>,
     last: Option<(u64, u64)>,
     roll: Option<f32>,
+    rate: f32,
     probes: [Option<Start>; 4],
     // Speed and its variance at the previous measurement epoch.
     correction: Option<(f32, f32, f32)>,
@@ -99,6 +101,7 @@ impl Shadow {
                 out.packet_span_us += gap as u32;
             }
         }
+        self.rate = rate;
         if self.samples.len() == 64 {
             self.samples.pop_front();
         }
@@ -206,6 +209,7 @@ impl Shadow {
                     yaw * 10.0,
                     c * speed_d,
                     s * speed_d,
+                    a.rate * age * 10.0,
                 ]
                 .map(|v| (v * 100.0).round() as i16);
             }
@@ -213,6 +217,7 @@ impl Shadow {
                 host,
                 speed,
                 slope,
+                rate: self.rate,
                 level: now[1],
                 aligned,
                 lag,
@@ -247,9 +252,30 @@ mod tests {
         assert_eq!(out.shadow[0][0], 1008);
         assert_eq!(out.shadow[0][5], 20);
         assert_eq!(out.shadow[0][7], 20);
+        assert_eq!(out.shadow[0][8], 25);
         assert_eq!(out.shadow_age[1], 0);
         assert_eq!(trial.delay(170_000, 40_000), None);
         assert!(trial.probes.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn withheld_turn_does_not_follow_intervening_velocity_updates() {
+        let mut trial = Shadow::default();
+        let mut out = EkfSample::default();
+        let sample = wt901::ImuData::default();
+        for i in 0..=40 {
+            let host = 100_000 + i * 5000;
+            trial.packet(host, &sample, 0.0, 0.0, -0.5, &mut out);
+            if i % 8 == 0 {
+                let v = if i == 0 { 12.0 } else { 30.0 };
+                trial.fix(host, Some(host), v, Some(0.0), Some(0.0), &mut out);
+            }
+        }
+        assert_eq!(out.shadow_age[1], 200_000);
+        assert_eq!(out.shadow[1][3], 1200);
+        assert_eq!(out.shadow[1][5], -100);
+        assert!(out.shadow[1][7] < 0);
+        assert_eq!(out.shadow[1][8], -100);
     }
 
     #[test]

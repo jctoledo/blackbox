@@ -136,3 +136,43 @@ Local replay of the same four December exports retained anchors roughly 400 ms a
 Values are absolute lateral median / p95 in metres. Curvature applied to 1,015 samples including GPS fallback. The 500 with paired EKF directions scored .0278 / .0801 with chords, .0071 / .0266 with GPS course, and .0079 / .0285 with the blend. At 200 ms just 69 used both directions, with GPS course .0055 / .0132 and blend .0053 / .0139. EKF direction alone with straight fallback gave .0244 / .0898 on turns. At 200 ms spacing the 830 turn samples gave .0125 / .0469 for chords, .0099 / .0424 for GPS course and .0104 / .0449 for the blend.
 
 **Insufficient evidence for an IMU accuracy claim.** The blend cleared the chord trial gate of .0293 / .0960 on turns. GPS course alone still led. Ship bounded interpolation as a test beta. For promotion require a 10% median gain without p95 regression against both controls on frozen maps and fresh held-out laps. Record paired EKF availability, adjusted vertex count after rounding and supported distance. Check both turn directions, gaps and nearby branches. Save the track before timing, after ending three agreeing passes and before adding the independent evaluation pass. Report device timing separately. The synthetic loop and stage fixtures exercise ideal curved lines only.
+
+## 2026-12-19 · beta.15 shadow trial · Hold
+
+| 500 ms RMSE km/h | Windows | GPS hold | Best GPS | beta.14 live replay | D without IMU | D trial | Limit | Screen |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Acceleration |68|2.8613|1.6869|1.8471|2.1574|1.5130|1.6624|Pass|
+| Braking |117|3.8184|2.6338|2.7811|3.1585|2.4374|2.5030|Pass|
+| Cornering |47|2.1952|2.0268|2.0622|2.0241|1.7965|1.8560|Pass|
+| Steady |938|.2498|.2490|.4009|.2609|.2622|.2490|Miss|
+| Launch |16|2.1175|.2710|.6723|1.4639|.3399|.2710|Miss|
+| Approach to stop |19|1.7659|.3824|1.2759|2.0189|.6356|.3824|Miss|
+| Intermediate |1003|.9803|.6972|.7212|.8085|.5241|.6491|Pass|
+
+Launch, approach and intermediate are extra checks. The four primary gates are unchanged. Local scorecard v1 replay used Dec 15, 16 and 17 morning GPS diagnostics. Reconstruct beta.14 with the unchanged beta.12 estimator. Freeze anchor speed, trend, biases and heading control, skip discontinuities and use the first host-time fix at each horizon. Compare the same disjoint windows per horizon. Returning velocity is held out. Device attitude and packet timing cannot be reproduced exactly. Use recorded calibrated impulses, sampled pitch with gyro correction where available and interpolation within the recorded interval for relative timing. Packet timing estimates, roll and correction replay require a beta.15 export. Dec 15 has no session. Dec 17 afternoon has no GPS diagnostics.
+
+| Horizon | Count | GPS hold | Guard | Slope | beta.14 | beta.15 D | Limit |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Next |26956|.1825|.1705|.1711|.1754|.1632|.16663|
+| 200 ms |4678|.5522|.4115|.3857|.4173|.3531|.4173|
+| 500 ms |2126|1.2430|.9715|.8772|.9225|.7540|.83025|
+| 1 s |1055|2.2834|2.0059|1.7158|1.7454|1.3014|1.0000|
+
+At 500 ms the live replay and D had p95 1.4161 and .8538, 1037 and 755 misses above .3, and worst 24.9529 and 24.6728 km/h. At one second the worst error rose from 34.4060 to 34.9166. Next-fix D misses were 1180/26956. An earlier weight schedule missed steady at .2648 and one second at 1.3759. The beta.13 diagnostic scored .7424 at 500 ms and 1.2708 at one second. D does not beat that trial overall. At 500 ms the phase is fully delayed so direct new packet alignment and leveling cannot explain a speed gain there.
+
+| Recording | 500 ms windows | beta.14 | D |
+|---|---:|---:|---:|
+| Dec 15 |910|.756|.453|
+| Dec 16 |1119|1.028|.922|
+| Dec 17 |97|1.044|.847|
+| Dec 19 proxy only |305|.748|1.365|
+
+Dec 19 lacks calibrated forward impulses. Substituting the projection of the recovered earth impulse gives a regression. Keep that result separate. Do not use this substitution for promotion.
+
+### Motion and maps
+
+The constant-turn C replay uses the last available session gyro within 120 ms, frozen GPS speed and an arc. These are overlapping host-clock windows from the three paired drives. Future GPS velocities are withheld. At 500 ms, 508 turns gave median horizontal discrepancies of 4.574 m holding position, .441 m extending GPS velocity, .409 m replaying beta.14 and .215 m with C. Cross-track medians were .351, .351, .336 and .094 m. Horizontal p95 was 11.910, 1.166, 1.155 and 1.070 m. Replacing host time with receiver time gave .411 m for GPS velocity and .193 m for C. Across all 14,593 windows C at .192 m missed the .186 m beta.14 median. Require improvement over both controls in median and p95 overall and on turns. Hold. This differs from the next-fix position gate above. No physical timing evidence or actual beta.15 cadence is available.
+
+The packed full-rate velocity reconstruction on 1,177 of 1,343 intermediate turn positions at 400 ms gave 6.06 / 35.14 mm median / p95 versus 10.60 / 49.72 for beta.14 and 9.72 / 48.64 for GPS course. At 200 ms on 767 of 830 positions the values were 5.98 / 44.09, 10.13 / 39.32 and 9.58 / 38.67. The 200 ms tail fails. Dec 17 at 400 ms regressed on 15 points. Limit the study to continuous spans of up to 16 velocity intervals with measurable timing. Positions are withheld from the curve only. This study uses GPS velocities. No saved-map or inertial accuracy claim follows. Require a 10% median gain against the strongest matched GPS control with no p95 regression, then confirm matched coverage and direction on an independent timed pass.
+
+**Flash decision** — beta.15 for M9N field evidence only. Keep live beta.14 estimation, map votes and crossing logic. Enable EKF and crossing diagnostics. Return both CSVs, Recording Details and original, learned and held-out tracks. Compare a recording-off interval, inspect heap, loop work, queue loss, prediction counters, phone stalls and clock resets. Repeat on two boots. Keep each new result separate from these historical approximations.
