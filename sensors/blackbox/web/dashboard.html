@@ -5725,7 +5725,7 @@ function newPerformanceMonitor(capacity=4096){
         if(key===null||!uint(seq)||!uint(device)||!Number.isFinite(now))return;
         const b=bucket(key),boot=timing?.gps_boot_id;
         const perf=timing?.perf;
-        const counts=Array.isArray(perf)&&perf.length===6&&perf.every(uint)?perf.slice():null;
+        const counts=Array.isArray(perf)&&perf.length===7&&perf.every(uint)?perf.slice():null;
         const restarted=uint(boot)&&lastBoot!==null&&boot!==lastBoot;
         if(restarted)b.reboots++;
         if(uint(boot))lastBoot=boot;
@@ -5743,9 +5743,9 @@ function newPerformanceMonitor(capacity=4096){
             const row={gap};
             if(uint(boot)&&boot===previous.boot&&elapsed>0&&elapsed<0x80000000&&published<0x80000000&&counts&&previous.counts){
                 const diffs=counts.map((v,i)=>delta(v,previous.counts[i]));
-                if(diffs.slice(0,4).every(v=>v<0x80000000)&&counts[5]>=previous.counts[5]){
+                if(diffs.slice(0,4).every(v=>v<0x80000000)&&diffs[6]<0x80000000&&counts[5]>=previous.counts[5]){
                     Object.assign(row,{elapsed,published,imu:diffs[0],gps:diffs[1],loop:diffs[2],ekf:diffs[3],
-                        free:counts[4],loss:diffs[5]});
+                        free:counts[4],loss:diffs[5],trials:diffs[6]});
                     b.loss+=row.loss;
                 }
             }
@@ -5768,7 +5768,7 @@ function newPerformanceMonitor(capacity=4096){
             p95_ms:n?round(gaps[Math.ceil(.95*n)-1]):null,worst_ms:n?round(gaps[n-1]):null,
             stalls_over_300ms:gaps.filter(g=>g>300).length,
             device_intervals:valid.length,device_seconds:round(device/1000),published_hz:hz('published'),
-            imu_hz:hz('imu'),gps_hz:hz('gps'),loop_hz:hz('loop'),ekf_hz:hz('ekf'),
+            imu_hz:hz('imu'),gps_hz:hz('gps'),loop_hz:hz('loop'),ekf_hz:hz('ekf'),trial_packets_hz:hz('trials'),
             rx_lost:valid.length?sum(valid,'loss'):null,
             min_free_bytes:valid.length?Math.min(...valid.map(r=>r.free)):null,
             latest_boot_min_bytes:b.heapMin,latest_reset_reason:b.reset,boot_changes_total:b.reboots,

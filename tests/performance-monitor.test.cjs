@@ -15,7 +15,7 @@ function fixture(size){
     return m;
 }
 function sample(n,boot=7){
-    return {gps_boot_id:boot,perf:[n*200,n*25,n*80,n*140,90000-n,n*2],
+    return {gps_boot_id:boot,perf:[n*200,n*25,n*80,n*140,90000-n,n*2,n*150],
         heap_min:65432,reset_reason:3,lat:123.456,lon:-111.222,gps_event:{course_rad:4.2}};
 }
 test('counter deltas use device time and receipt gaps include stalls and failed polls',()=>{
@@ -29,7 +29,7 @@ test('counter deltas use device time and receipt gaps include stalls and failed 
     assert.equal(r.samples_total,3);assert.equal(r.intervals,2);assert.equal(r.ui_hz,2);
     assert.equal(r.median_ms,500);assert.equal(r.p95_ms,700);assert.equal(r.worst_ms,700);
     assert.equal(r.stalls_over_300ms,1);assert.equal(r.request_errors_total,1);
-    assert.equal(r.published_hz,30);assert.equal(r.imu_hz,200);assert.equal(r.gps_hz,25);
+    assert.equal(r.published_hz,30);assert.equal(r.imu_hz,200);assert.equal(r.trial_packets_hz,150);assert.equal(r.gps_hz,25);
     assert.equal(r.loop_hz,80);assert.equal(r.ekf_hz,140);assert.equal(r.rx_lost,4);
     assert.equal(r.min_free_bytes,89998);assert.equal(r.latest_boot_min_bytes,65432);
     assert.equal(r.current_silence_ms,100);
@@ -50,8 +50,8 @@ test('mode changes, diagnostics view and background time cannot bridge intervals
 });
 test('device wrap, reboot and missing counters cannot produce fabricated rates',()=>{
     const m=fixture();
-    m.accept(0,0xffffffff,0xfffffff0,{...sample(0),perf:[0xfffffffe,0,0,0,40000,0]});
-    m.accept(32,0,16,{...sample(0),perf:[2,0,0,0,41000,0]});
+    m.accept(0,0xffffffff,0xfffffff0,{...sample(0),perf:[0xfffffffe,0,0,0,40000,0,0]});
+    m.accept(32,0,16,{...sample(0),perf:[2,0,0,0,41000,0,0]});
     m.accept(5000,1,30,sample(0,8));
     m.accept(5100,2,130,{gps_boot_id:8});
     const r=m.report('off','dashboard',5200);

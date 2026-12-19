@@ -892,7 +892,9 @@ fn main() {
                     };
                     let started = uart_tasks::now_us();
                     trial.baud = configured_imu_baud.unwrap_or(0);
+                    let before = window.trial_packets;
                     trial.integrate(host, &batch[..count], angle, &mut window);
+                    diagnostics.record_trial_packets(window.trial_packets - before);
                     window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
                 } else {
                     window.trial_gaps = window.trial_gaps.saturating_add(1);

@@ -187,6 +187,7 @@ pub struct DiagnosticsSnapshot {
 pub struct DiagnosticsState {
     // Atomic counters for high-frequency updates
     imu_packet_count: AtomicU32,
+    trial_packet_count: AtomicU32,
     gps_fix_count: AtomicU32,
     loop_count: AtomicU32,
     zupt_count: AtomicU32,
@@ -244,6 +245,7 @@ impl DiagnosticsState {
     pub fn new() -> Self {
         Self {
             imu_packet_count: AtomicU32::new(0),
+            trial_packet_count: AtomicU32::new(0),
             gps_fix_count: AtomicU32::new(0),
             loop_count: AtomicU32::new(0),
             zupt_count: AtomicU32::new(0),
@@ -309,13 +311,19 @@ impl DiagnosticsState {
         self.gps_fix_count.load(Ordering::Relaxed)
     }
 
+    pub fn record_trial_packets(&self, count: u16) {
+        self.trial_packet_count
+            .fetch_add(u32::from(count), Ordering::Relaxed);
+    }
+
     // Cumulative counts avoid mixing the five-second diagnostics averages
     // across different recording modes. No locking or allocation per sample.
-    pub fn performance_counts(&self) -> [u32; 3] {
+    pub fn performance_counts(&self) -> [u32; 4] {
         [
             self.imu_packet_count.load(Ordering::Relaxed),
             self.gps_fix_count(),
             self.loop_count.load(Ordering::Relaxed),
+            self.trial_packet_count.load(Ordering::Relaxed),
         ]
     }
 
@@ -472,10 +480,11 @@ mod transport_tests {
         state.record_imu_packet();
         state.record_imu_packet();
         state.record_loop();
-        assert_eq!(state.performance_counts(), [2, 0, 1]);
+        assert_eq!(state.performance_counts(), [2, 0, 1, 0]);
         state.record_gps_fix();
+        state.record_trial_packets(2);
         state.update_rates(5000, 10);
-        assert_eq!(state.performance_counts(), [2, 1, 1]);
+        assert_eq!(state.performance_counts(), [2, 1, 1, 2]);
     }
 
     use super::*;
