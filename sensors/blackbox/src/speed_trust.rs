@@ -86,7 +86,11 @@ impl SpeedTrust {
         } else {
             error
         };
-        let gps = if state == 2 { 1.0 - change / error } else { 1.0 };
+        let gps = if state == 2 {
+            1.0 - change / error
+        } else {
+            1.0
+        };
         Some([
             state,
             (discrepancy * 1000.0).round() as i32,
