@@ -191,3 +191,55 @@ test('quota failure on the optional trace retries only the captured lap time',as
     assert.equal(rows.lap_history[0].sessionId,'original');assert.equal(rows.lap_history[0].mapTrace,undefined);
     assert.equal(notices.length,1);db.close();
 });
+
+test('timed EKF motion changes the curve without adding votes or bridging losses',()=>{
+    const c=fixture();
+    const trace=capture(c,1,102,(t,i)=>{
+        const course=t.gps_event.course_rad;
+        t.map_motion=i===0?[0,1]:[Math.sin(course),Math.cos(course)];
+        t.gps_event.rx_dropped=i<160?0:1;
+    });
+    assert.equal(trace.points[0].ekfCourse,undefined);
+    assert.ok(Number.isFinite(trace.points[1].ekfCourse));
+    assert.equal(c.lapMapOffsets(circuit(),trace)[50],null);
+    const a={x:0,y:0,t:0,speed:20,course:Math.PI/2+.1,ekfCourse:Math.PI/2+.2};
+    const b={x:10,y:0,t:500,speed:20,course:Math.PI/2-.1,ekfCourse:Math.PI/2-.2};
+    const blend=c.mapBend(a,b,.5);
+    assert.ok(blend<-.36&&blend>-.38);
+    assert.ok(c.mapBend(a,{...b,ekfCourse:0},.5)>blend);
+    for(const f of [0,1])assert.equal(Math.abs(c.mapBend(a,b,f)),0);
+    for(const change of [{gap:true},{t:751},{speed:1},{course:a.course}]){
+        assert.equal(c.mapBend(a,{...b,...change},.5),0);
+    }
+});
+
+test('three curved passes improve a separate concentric line on loops and stages',()=>{
+    const c=fixture();
+    for(const type of ['loop','point_to_point']){
+        const track={...circuit(),type};
+        if(type==='point_to_point')track.centerline=track.centerline.slice(0,63);
+        const passes=[1,2,3].map(boot=>{
+            const points=Array.from({length:type==='loop'?51:26},(_,i)=>{
+                const p=circle(102,2*Math.PI*i/50);
+                return {...p,t:600*i,speed:21,ekfCourse:p.course};
+            });
+            const rawOffsets=[],offsets=c.lapMapOffsets(track,{points},rawOffsets);
+            return {boot,offsets,rawOffsets};
+        });
+        const line=mapPasses=>c.refineLapMap({...track,mapPasses}).centerline;
+        const chord=line(passes.map(p=>({offsets:p.rawOffsets}))),motion=line(passes);
+        const errors=points=>points.map((p,i)=>{
+            const truth=circle(102,2*Math.PI*i/125);
+            return Math.hypot(p.x-truth.x,p.y-truth.y);
+        }).slice(1,-1).sort((a,b)=>a-b);
+        const before=errors(chord),after=errors(motion);
+        for(const q of [.5,.95]){
+            const i=Math.floor(q*before.length);
+            assert.ok(after[i]<before[i],type+' '+q+' '+before[i]+' -> '+after[i]);
+        }
+        assert.deepEqual(motion[0],track.centerline[0]);
+        assert.deepEqual(motion.at(-1),track.centerline.at(-1));
+        passes[0].rawOffsets[12]=10;
+        assert.deepEqual(line(passes)[12],track.centerline[12]);
+    }
+});

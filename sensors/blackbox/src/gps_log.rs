@@ -334,6 +334,25 @@ impl GpsLog {
             self.published = self.sequence;
         }
     }
+    // Pair the integrated, pre-correction displacement with this exact RMC.
+    // A pending batch, a coast or a rejected correction cannot supply a tangent.
+    pub fn map_motion(&self) -> Option<(f32, f32)> {
+        let row = self.details.back()?;
+        let sample = row.ekf?;
+        if row.seq != self.published
+            || row.seq != self.events.back()?.seq
+            || sample.rx_split != 1
+            || sample.ekf_fresh == 0
+            || sample.ekf_coasts != 0
+            || sample.ekf_r_vel.is_none()
+        {
+            return None;
+        }
+        let dx = sample.pred_dx_m?;
+        let dy = sample.pred_dy_m?;
+        (0.05..=8.0).contains(&dx.hypot(dy)).then_some((dx, dy))
+    }
+
     pub fn latest(&self) -> (u32, Option<GpsEvent>) {
         (self.boot_id, self.events.back().copied())
     }
@@ -414,6 +433,29 @@ mod tests {
         assert!(rows[1].altitude_msl_m.is_none());
         assert_eq!(rows[1].rx_dropped, 0);
         assert_eq!(rows[2].rx_dropped, 1);
+    }
+
+    #[test]
+    fn map_motion_belongs_to_one_complete_prediction_window() {
+        let mut log = GpsLog::new(9);
+        let mut sample = EkfSample {
+            rx_split: 1,
+            ekf_fresh: 2,
+            ekf_r_vel: Some(0.01),
+            pred_dx_m: Some(0.4),
+            pred_dy_m: Some(0.1),
+            ..Default::default()
+        };
+        log.stage(Default::default(), &GpsFix::default(), 10);
+        log.finish(Some(sample));
+        assert_eq!(log.map_motion(), Some((0.4, 0.1)));
+        log.stage(Default::default(), &GpsFix::default(), 20);
+        assert_eq!(log.map_motion(), None);
+        sample.ekf_coasts = 1;
+        log.finish(Some(sample));
+        assert_eq!(log.map_motion(), None);
+        log.push(Default::default(), &GpsFix::default(), 30);
+        assert_eq!(log.map_motion(), None);
     }
 
     #[test]

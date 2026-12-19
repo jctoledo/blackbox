@@ -117,3 +117,22 @@ No timed laps, independent timing gate or frozen map comparison were available f
 ## Recording health and correction cycle
 
 Dec 19 had 200.0 accelerometer packets/s, 25.0 fixes/s, one 120 ms interruption and 528 of 775 browser intervals over 300 ms. Its loop and prediction counts, and recording-off comparison, are unavailable. Use the new counters to measure them. Over 4,366 continuous moving pairs within 80 ms, speed RMSE moved from 2.635 km/h after the prior fix to 2.740 before the next correction and 2.635 after it. Absolute error grew between fixes in 69.8% of pairs and fell on 99.5% of corrections. GPS residuals after correction are descriptive only. Score predictive claims before correction.
+
+## 2026-12-19 · beta.14 map interpolation · test only
+
+The beta.13 baseline connects accepted GPS points with chords. The pre-test target was 10% lower turn median and no p95 regression. Evaluate the change separately from live speed, lap timing and physical accuracy. Their baselines above remain unchanged.
+
+Local replay of the same four December exports retained anchors roughly 400 ms apart within continuous segments, rejected host gaps over 750 ms, speeds at either end at or below 2 m/s and chords outside 2–25 m. Compare each intermediate GPS position at its projection onto the chord. Withhold it from the map only. The reconstructed EKF still sees intermediate corrections and uses trapezoidal displacement over the preceding interval up to 80 ms. Historical data cannot reproduce fresh packet flags, browser sampling, pass matching or decimetre rounding. Each count below is a position comparison. Turns overlap other groups.
+
+| Group | Samples | beta.13 chord | GPS course | beta.14 blend with GPS fallback |
+|---|---:|---:|---:|---:|
+| All |35729|.0060 / .0254|.0059 / .0211|.0059 / .0212|
+| Acceleration |1285|.0086 / .0738|.0070 / .0576|.0071 / .0601|
+| Braking |2058|.0059 / .0300|.0056 / .0242|.0056 / .0242|
+| Turns |1343|.0326 / .0960|.0100 / .0547|.0108 / .0569|
+| Steady |15491|.0058 / .0197|.0057 / .0189|.0057 / .0189|
+| Other |16895|.0062 / .0271|.0060 / .0219|.0061 / .0221|
+
+Values are absolute lateral median / p95 in metres. Curvature applied to 1,015 samples including GPS fallback. EKF direction alone with straight fallback gave .0244 / .0898 on turns. At 200 ms spacing the 830 turn samples gave .0125 / .0469 for chords, .0099 / .0424 for GPS course and .0104 / .0449 for the blend.
+
+**Insufficient evidence for an IMU accuracy claim.** The blend cleared the chord trial gate of .0293 / .0960 on turns. GPS course alone still led. Ship bounded interpolation as a test beta. For promotion require a 10% median gain without p95 regression against both controls on frozen maps and fresh held-out laps. Record paired EKF availability, adjusted vertex count after rounding and supported distance. Check both turn directions, gaps and nearby branches. Save the track before timing, after ending three agreeing passes and before adding the independent evaluation pass. Report device timing separately. The synthetic loop and stage fixtures exercise ideal curved lines only.
