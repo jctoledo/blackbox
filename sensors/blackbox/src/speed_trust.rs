@@ -21,8 +21,7 @@ impl SpeedTrust {
     ) -> Option<[i32; 4]> {
         let dt = sample.imu_integrated_s;
         let dv = sample.imu_forward_cal_dv_mps;
-        if !(speed > 2.0 && speed < 100.0 && dt > 0.0 && dt <= 0.08)
-            || !dv.is_finite()
+        if !(speed > 2.0 && speed < 100.0 && dt > 0.0 && dt <= 0.08 && dv.is_finite())
             || dv.abs() > 20.0 * dt
             || sample.imu_accel_packets == 0
             || sample.imu_max_poll_gap_us > 50_000
@@ -130,6 +129,9 @@ mod tests {
             let back = t.observe(160000, Some(160000), 20.0, &sample()).unwrap();
             assert_eq!(back[2..], [1000, 0]);
         }
+        let mut t = settled();
+        let partial = t.observe(120000, Some(120000), 21.8, &sample()).unwrap();
+        assert_eq!(partial, [2, -1800, 292, -1275]);
         let mut t = settled();
         let capped = t.observe(120000, Some(120000), 40.0, &sample()).unwrap();
         assert_eq!(capped, [2, -20000, 750, -5000]);
