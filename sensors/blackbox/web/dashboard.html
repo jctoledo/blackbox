@@ -4255,7 +4255,7 @@ function renderSpeedValue(value){
     for(const id of ['speed','cluster-speed-value'])if($(id).textContent!==digits)$(id).textContent=digits;
 }
 function renderLiveSpeed(){
-    const age=performance.now()-liveSpeedAt;
+    const age=liveSpeedAt===null?0:performance.now()-liveSpeedAt;
     if(liveSpeed!==null&&age>1500){
         liveSpeed=null;
         speedStatus='No fresh data';
