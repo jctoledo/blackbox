@@ -133,9 +133,10 @@ impl GpsLogSnapshot {
         mut lookup: impl FnMut(u64) -> Option<Detail>,
         write: impl FnMut(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
-        let rows = self.events.iter().filter_map(|event| {
-            lookup(event.seq).filter(|detail| detail.seq == event.seq)
-        });
+        let rows = self
+            .events
+            .iter()
+            .filter_map(|event| lookup(event.seq).filter(|detail| detail.seq == event.seq));
         self.write_rows(3, rows, write)
     }
 
