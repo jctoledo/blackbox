@@ -92,8 +92,7 @@ impl GpsLogSnapshot {
             self.version,self.simulated,self.boot_id,self.capacity,self.latest_seq,self.has_more
         ).into_bytes();
         fn append(bytes: &mut Vec<u8>, row: &impl serde::Serialize) {
-            row.serialize(&mut serde_json::Serializer::new(bytes))
-                .expect("numeric GPS row");
+            bytes.extend_from_slice(&serde_json::to_vec(row).expect("numeric GPS row"));
         }
         // Opt-in positional rows keep field names off the 25 Hz hot path.
         // Large catch-up pages still stream with bounded temporary storage.
