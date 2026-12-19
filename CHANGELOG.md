@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.19] - 2026-12-19
+
+### Added
+- Paired speed forecasts in EKF diagnostics measure how much inertial motion helps at the next fix and through longer GPS interruptions. The dashboard, timing, maps and live estimator keep beta.18 behavior.
+
 ## [0.0.9-beta.18] - 2026-12-19
 
 ### Changed

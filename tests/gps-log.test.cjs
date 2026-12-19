@@ -151,6 +151,15 @@ test('beta15 trial columns keep missing horizons blank and preserve signed rotat
  for(const [key,value] of Object.entries({relative_delay_us:9000,roll_mrad:-25,shadow_200_age_us:'',shadow_500_age_us:520000,shadow_500_combined_mps:10.04,shadow_500_yaw_rad:-.12,shadow_500_left_mps:-1.2,shadow_500_frozen_yaw_rad:-.13})){
   assert.equal(line[header.indexOf(key)],String(value));
  }
+ b.compact=4;
+ const pairs=[null,null,[10001,9998],null];
+ b.details[0].push(pairs);
+ const forecast=c.gpsRows(b,null,1000).rows;
+ const [keys,data]=c.gpsSamplesToCSV(forecast).trimEnd().split('\n').map(x=>x.split(','));
+ assert.equal(data[keys.indexOf('shadow_500_g_mps')],'10.001');
+ assert.equal(data[keys.indexOf('shadow_500_g_noimu_mps')],'9.998');
+ assert.equal(data[keys.indexOf('shadow_next_g_mps')],'');
+ pairs[0]=[10,10];assert.throws(()=>c.gpsRows(b,null,1000),/forecast/);pairs[0]=null;
  shadow[1][2][1].pop();assert.throws(()=>c.gpsRows(b,null,1000),/shadow/);
 });
 

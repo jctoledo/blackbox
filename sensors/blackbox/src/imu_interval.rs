@@ -46,6 +46,13 @@ pub fn trusted_velocity(v: (f32, f32), gps: (f32, f32)) -> Option<(f32, f32, f32
         .then_some((v.0, v.1, speed))
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct ProbeTrend {
+    pub slope: f32,
+    pub fast: f32,
+    pub trim: f32,
+}
+
 /// Causal longitudinal control for the 25 Hz M9N. Fit only corrected fixes,
 /// then freeze the direction and slope until the next correction. The EKF
 /// retains the transverse IMU input and applies its own earth-frame bias.
@@ -54,6 +61,7 @@ pub struct MotionHistory {
     samples: [(u64, f32); 9],
     count: usize,
     host: u64,
+    fast: f32,
     control: Option<(f32, f32, f32)>,
 }
 
@@ -94,7 +102,8 @@ impl MotionHistory {
             variance += dt * dt;
         }
         if variance > 0.01 {
-            let slope = (cross / variance).clamp(-5.0, 5.0);
+            self.fast = (cross / variance).clamp(-8.0, 8.0);
+            let slope = self.fast.clamp(-5.0, 5.0);
             let a = if slope.abs() < 0.35 { 0.0 } else { slope };
             self.control = Some((east / speed, north / speed, a));
         }
@@ -102,6 +111,21 @@ impl MotionHistory {
 
     pub fn slope(&self) -> Option<f32> {
         self.control.map(|(_, _, slope)| slope)
+    }
+
+    // Freeze only observations available at the anchor. Redescending weight
+    // avoids pulling a real speed transition toward an older measurement.
+    pub fn probe(&self) -> Option<ProbeTrend> {
+        let slope = self.slope()?;
+        let (t, speed) = self.samples[8];
+        let (old, v) = self.samples[4];
+        let residual = speed - v - slope * (t - old) as f32 * 1e-6;
+        let trim = 0.35 * residual * (1.0 - residual.abs() / 0.16).max(0.0);
+        Some(ProbeTrend {
+            slope,
+            fast: if slope.abs() >= 5.0 { self.fast } else { slope },
+            trim: trim * (1.0 - slope.abs()).max(0.0),
+        })
     }
 
     pub fn input(&self, host: u64, east: f32, north: f32) -> (f32, f32) {
@@ -119,6 +143,20 @@ impl MotionHistory {
 #[cfg(test)]
 mod motion_tests {
     use super::MotionHistory;
+
+    #[test]
+    fn probe_retains_fast_slope_without_changing_live_control() {
+        let mut history = MotionHistory::default();
+        for i in 1..=9 {
+            history.observe(i * 40000, Some(i * 40000), 10.0 + 0.4 * i as f32, 0.0);
+        }
+        let probe = history.probe().unwrap();
+        assert_eq!(history.slope(), Some(5.0));
+        assert_eq!(probe.fast, 8.0);
+        assert_eq!(probe.trim, 0.0);
+        history.observe(900000, Some(900000), 10.0, 0.0);
+        assert!(history.probe().is_none());
+    }
 
     #[test]
     fn display_requires_consistent_moving_evidence() {

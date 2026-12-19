@@ -1,5 +1,6 @@
 //! Relative RMC delay and independent velocity probes. No output feeds the live filter.
 use crate::gps_log::EkfSample;
+use crate::imu_interval::ProbeTrend;
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, Default)]
@@ -13,7 +14,7 @@ struct Sample {
 struct Start {
     host: u64,
     speed: f32,
-    slope: f32,
+    trend: ProbeTrend,
     rate: f32,
     level: f32,
     aligned: [f32; 4],
@@ -46,6 +47,27 @@ fn adaptive(speed: f32, slope: f32, age: f32, impulse: f32) -> f32 {
         weight *= 0.15;
     }
     (speed + trend * (1.0 - weight) * (0.5 / age).min(1.0) + weight * dv).max(0.0)
+}
+
+// G predicts an independent scalar speed. Both arms use exactly the
+// same anchor and clock. No speed observation from inside the gap enters.
+fn forecast(speed: f32, trend: ProbeTrend, age: f32, impulse: f32) -> u32 {
+    let fast = ((0.2 - age) / 0.12).clamp(0.0, 1.0);
+    let slope = trend.slope + fast * (trend.fast - trend.slope);
+    let gps = slope * age.min(1.0);
+    let mut dv = impulse.clamp(-8.0 * age, 8.0 * age);
+    if dv.abs() < 0.20 * age {
+        dv = 0.0;
+    }
+    let mut weight = (0.30 + age).min(1.0);
+    if age < 0.7 {
+        weight *= (1.0 - (dv - gps).abs() / (8.0 * age)).max(0.25);
+    }
+    if trend.slope == 0.0 {
+        weight *= ((dv.abs() / age - 0.35) / 0.60).clamp(0.0, 1.0);
+    }
+    let delta = (1.0 - weight) * gps * (0.5 / age).min(1.0) + weight * dv;
+    ((speed - trend.trim + delta).max(0.0) * 1000.0).round() as u32
 }
 
 impl Shadow {
@@ -148,7 +170,7 @@ impl Shadow {
         host: u64,
         utc: Option<u64>,
         speed: f32,
-        slope: Option<f32>,
+        trend: Option<ProbeTrend>,
         delayed: Option<f32>,
         out: &mut EkfSample,
     ) {
@@ -194,7 +216,11 @@ impl Shadow {
                 let level = aligned[1] - a.aligned[1];
                 let phase = ((age - 0.06) / 0.19).clamp(0.0, 1.0);
                 let dv = (0.85 * raw + 0.15 * level) * (1.0 - phase) + (lag - a.lag) * phase;
-                let speed_d = adaptive(a.speed, a.slope, age, dv);
+                out.forecast_mmps[i] = [
+                    forecast(a.speed, a.trend, age, dv),
+                    forecast(a.speed, a.trend, age, 0.0),
+                ];
+                let speed_d = adaptive(a.speed, a.trend.slope, age, dv);
                 // ENU angle relative to the anchor. Rotate the velocity once,
                 // replacing lateral acceleration rather than counting it twice.
                 let yaw = aligned[3] - a.aligned[3];
@@ -205,7 +231,7 @@ impl Shadow {
                     a.speed + (now[1] - a.level),
                     a.speed,
                     speed_d,
-                    adaptive(a.speed, a.slope, age, 0.0),
+                    adaptive(a.speed, a.trend.slope, age, 0.0),
                     yaw * 10.0,
                     c * speed_d,
                     s * speed_d,
@@ -213,10 +239,10 @@ impl Shadow {
                 ]
                 .map(|v| (v * 100.0).round() as i16);
             }
-            self.probes[i] = slope.map(|slope| Start {
+            self.probes[i] = trend.map(|trend| Start {
                 host,
                 speed,
-                slope,
+                trend,
                 rate: self.rate,
                 level: now[1],
                 aligned,
@@ -242,10 +268,24 @@ mod tests {
         for n in 0..=12 {
             trial.packet(100_000 + n * 5000, &v, 0.0, 0.0, 0.5, &mut out);
             if n == 2 {
-                trial.fix(110_000, Some(0), 10.0, Some(0.0), Some(0.0), &mut out);
+                trial.fix(
+                    110_000,
+                    Some(0),
+                    10.0,
+                    Some(ProbeTrend::default()),
+                    Some(0.0),
+                    &mut out,
+                );
             }
         }
-        trial.fix(160_000, Some(40_000), 10.08, Some(0.0), Some(0.0), &mut out);
+        trial.fix(
+            160_000,
+            Some(40_000),
+            10.08,
+            Some(ProbeTrend::default()),
+            Some(0.0),
+            &mut out,
+        );
         assert_eq!(out.relative_delay_us, Some(10_000));
         assert!((out.clock_prior.unwrap() - 10.08).abs() < 1e-4);
         assert!((out.clock_replayed.unwrap() - 10.1).abs() < 1e-4);
@@ -268,14 +308,36 @@ mod tests {
             trial.packet(host, &sample, 0.0, 0.0, -0.5, &mut out);
             if i % 8 == 0 {
                 let v = if i == 0 { 12.0 } else { 30.0 };
-                trial.fix(host, Some(host), v, Some(0.0), Some(0.0), &mut out);
+                trial.fix(
+                    host,
+                    Some(host),
+                    v,
+                    Some(ProbeTrend::default()),
+                    Some(0.0),
+                    &mut out,
+                );
             }
         }
         assert_eq!(out.shadow_age[1], 200_000);
         assert_eq!(out.shadow[1][3], 1200);
+        assert_eq!(out.forecast_mmps[1], [12000; 2]);
         assert_eq!(out.shadow[1][5], -100);
         assert!(out.shadow[1][7] < 0);
         assert_eq!(out.shadow[1][8], -100);
+    }
+
+    #[test]
+    fn forecast_uses_fast_trend_only_near_anchor_and_rejects_cruise_noise() {
+        let trend = ProbeTrend {
+            slope: 5.0,
+            fast: 8.0,
+            trim: 0.0,
+        };
+        assert_eq!(forecast(10.0, trend, 0.04, 0.32), 10320);
+        assert_eq!(forecast(10.0, trend, 0.2, 1.0), 11000);
+        assert_eq!(forecast(10.0, ProbeTrend::default(), 0.5, 0.1), 10000);
+        assert_eq!(forecast(10.0, ProbeTrend::default(), 0.5, 0.5), 10350);
+        assert_eq!(forecast(2.1, ProbeTrend::default(), 1.0, -50.0), 0);
     }
 
     #[test]
