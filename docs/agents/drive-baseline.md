@@ -2,6 +2,72 @@
 
 Use the same accepted inputs, clocks and segment boundaries for each comparison. Preserve location data locally. These development scores describe agreement with the receiver. They do not measure absolute position or physical speed. Recheck on new drives.
 
+## Future drive handoff · scorecard v1
+
+After every new upload, update the comparison and look for ways to make it more predictive. More observations improve precision only when they add useful independent evidence. They need not lower error.
+
+1. Identify build, receiver configuration, mount and boot. Match paired files by recording time, boot, sequence and host time. Deduplicate identical recordings. Separate recording-on and recording-off runs. Keep coordinates and full logs local.
+2. Freeze the champion, candidate, metric version, eligibility rules and targets before opening results. Use the first pass on each new boot as a prospective test. Never reuse a drive for prospective validation after it has informed tuning. Preserve its first score.
+3. Append a dated entry below. Start with the four maneuver rows. For each row give independent event count, eligible/matched windows, champion, challenger, best GPS, without-IMU score, next threshold, p95, worst error and decision. Include boot-level and pooled results, the three overall checks, exclusions and the flash recommendation. Report exact prediction ages. Keep new-drive, development and all-drive scores separate. Do not average per-drive RMSEs as if they had equal target counts.
+4. Inspect failure clusters and coverage before tuning. Check low and high speed, straight and turning, acceleration onset and release, grade, mount and receiver interruptions where observed. Report both turn directions. Resample whole boots or events for uncertainty when enough are available. With sparse examples, mark the result inconclusive and name the next maneuver needed.
+5. If a metric hides a repeated failure or overweights one drive, propose a new version. Record the reason, changed definition, units, thresholds and expected decision impact. Backtest v1 and the proposed metric on the same archive and preserve both scorecards. Freeze the revision before a fresh confirmation. Do not relax a threshold because a candidate missed it. Keep earlier champions and dated baselines reproducible.
+6. For promotion, record source commit, release tag, evidence, remaining risks and the date the new champion takes effect. Recompute relative limits from the champion on matched inputs for the next comparison. Record unpromoted trials too.
+
+### Decision log
+
+| Date | Protocol | Evidence | Champion | Challenger | Decision | Next test |
+|---|---|---|---|---|---|---|
+| 2026-12-19 | v1 | Retrospective, three speed drives and four position drives | beta.12 estimator | beta.13 inertial forecast | Hold | Two fresh boots, especially steady cruising, acceleration, and corner exits |
+
+## Champion promotion
+
+The champion is the estimator currently used for prediction. The challenger is the candidate under test. Compare both on exactly the same targets. A test firmware release can collect evidence while retaining the champion.
+
+**Current decision: HOLD.** Beta.12 remains the live prediction model. Beta.13 adds a parallel inertial forecast. The threshold policy below was written after this development replay. Freeze it for the next drives. Recalculate the relative thresholds on the matched champion scores for each evaluation. Compare unrounded numbers.
+
+### First check · four maneuvers at 500 ms
+
+Start every comparison here. Use the first returning fix at least 500 ms after the anchor with no intermediate velocity corrections. This tests motion over several GPS cycles with more examples than the one-second check. For each row require a 10% reduction from the champion, a win over the best GPS-only control, and a win over the same challenger with its IMU input zeroed. Use the tightest of those three limits. All four must pass independently. A lower pooled error cannot offset a failed maneuver.
+
+| RMSE, km/h | Windows | Champion | Best GPS | Without IMU | Challenger | Next limit | Replay |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Acceleration |68|1.8471|1.6869|2.5231|1.8196|1.6624|Miss|
+| Braking |117|2.7811|2.6338|3.4597|2.4041|2.5030|Pass|
+| Cornering |47|2.0622|2.0268|2.0912|1.7669|1.8560|Pass|
+| Steady speed |938|0.4009|0.2490|0.2526|0.2681|0.2490|Miss|
+
+The best GPS score is the lowest aggregate RMSE for hold, guarded trend or the nine-fix slope on that maneuver. Do not choose a different winner per fix. The slope won acceleration and braking. The guard won cornering and steady speed. Cornering can coincide with acceleration or braking. These counts cannot be summed. Intermediate motion still contributes to the overall checks.
+
+Absolute p95 in the same order improved from 3.688 to 2.388, 2.351 to 1.216, 4.245 to 3.091, and .806 to .496 km/h. Peak acceleration error increased from 9.950 to 10.135. Check that tail on new data. Corners have only 47 windows. Require independent corners on fresh drives before promotion.
+
+### Second check · all moving fixes
+
+| Speed RMSE, km/h | Champion | Challenger | Limit on this replay | Result |
+|---|---:|---:|---:|---|
+| Next GPS fix |0.1754|0.1633|0.16663|Pass|
+| 500 ms gap |0.9225|0.7424|0.83025|Pass|
+| 1 second gap |1.7454|1.2708|1.00000|Miss|
+
+The three limits are the stricter of a fixed target and a gain over the current champion. Use the following rules for every candidate.
+
+1. Next fix must be at most 0.17 km/h and at least 5% lower than the champion.
+2. At 500 ms require at most 0.85 km/h and at least 10% lower.
+3. At one second require at most 1.00 km/h and at least 10% lower.
+
+On this replay the next milestone is 1.2708 → 1.0000 km/h, another 21.3% reduction. The 200 ms check is 0.3481 versus 0.4173 for the champion. Keep it below 0.50 and no worse than the champion. Next-fix misses above 0.3 km/h were 4.43% for the trial. Keep them below 5%.
+
+### Decision rule
+
+- **Promote** only if all four maneuver limits and all three overall limits pass, both checks above pass, and the result repeats on at least two fresh independent boots with the rules frozen. Report each drive and the pooled score. At 500 ms and 1 s require a win over the strongest matched GPS-only control and the identical model with its IMU input zeroed. Do not infer IMU benefit from beating GPS hold alone.
+- **Hold** on a measured failure, reduced coverage that explains the gain, repeatable increases in a maneuver’s RMSE or p95, or a new unexplained large error. Keep the previous champion and record the failure. A failed target remains a failure even if evidence is also incomplete.
+- **Insufficient evidence** if no failure is established but comparable data, representative maneuvers or fresh confirmations are missing. Do not promote from development replay alone. Count whole drives, independent events and disjoint windows. Report sensitivity to overlapping windows.
+
+Track position and lap timing have independent decisions. Require lower median and p95 horizontal errors than both the current position model and constant GPS velocity on the same clock, overall and on turns. On the current set this requires under 0.0832 m median and 0.8550 m p95 overall, and under 0.0633 m and 0.5611 m on turns. Use full precision in new comparisons. This is a receiver agreement target. Position is currently on hold. Crossings must retain direction and validity, with no new missing or extra events. Require paired gate measurements before claiming timing accuracy. Current gate error is unknown. First target is 50 ms p95 absolute error and the stretch target is 10 ms. For a saved map require lower held-out median and p95 lateral distances at equal or better matched distance.
+
+### Replay sensitivity
+
+The primary disjoint scores below require a usable slope and the firmware’s gap limits. A broader preliminary pass with relaxed continuity gave 0.896 km/h at one second. It is superseded. Overlapping eligible windows give 0.163 / 0.373 / 0.717 / 1.213 km/h across the four horizons. The one-second miss persists. Keep the 35.48 km/h receiver disagreement in the primary score. Investigate with a synchronized independent reference. Do not discard the episode to pass a threshold.
+
 ## Speed
 
 The beta.13 M9N trial is a separate forecast. The display uses guarded live EKF motion. Anchor the trial at the last accepted speed. Fit the beta.12 bounded slope to the previous nine speeds. Blend recent forward velocity change into the average of equal-duration impulses ending 400, 600 and 800 ms earlier. Move from current to historical over ages 60–250 ms. Zero the resulting impulse below 0.20 m/s² equivalent. Its weight is 0.30 plus age in seconds, capped at 0.85. Limit trend extrapolation to one second. All forecasts stop at the first returning fix after the requested age. Freeze the speed and slope at the anchor. Do not use intermediate velocity observations for correction.
