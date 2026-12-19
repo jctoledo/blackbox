@@ -1836,6 +1836,23 @@ async function stopRecording(){
 function gpsRows(batch,cursor,receivedAt){
     const integer=(v)=>Number.isSafeInteger(v)&&v>=0;
     if(!batch||batch.version!==1||typeof batch.simulated!=='boolean'||!integer(batch.boot_id)||batch.boot_id>0xffffffff||batch.capacity!==64||!integer(batch.latest_seq)||!Array.isArray(batch.events)||batch.events.length>64)throw Error('Invalid GPS log');
+    if(batch.compact!==undefined){
+        if(batch.compact!==1||!Array.isArray(batch.details)||batch.details.length>batch.events.length)throw Error('Invalid compact GPS page');
+        const unpack=(keys,row)=>{
+            if(!Array.isArray(row)||keys.length!==row.length)throw Error('Invalid compact GPS row');
+            return Object.fromEntries(keys.map((key,i)=>[key,row[i]]));
+        };
+        const fields=['rx_dropped','seq','host_us','utc_us','date_ddmmyy','fractional_digits','active','accepted','lat','lon','speed_mps','course_rad','altitude_msl_m'];
+        const events=batch.events.map(row=>unpack(fields,row));
+        const details=batch.details.map(row=>{
+            const {seq,sample,crossing}=unpack(['seq','sample','crossing'],row);
+            if(sample===null)return {seq,crossing};
+            const {timing,motion}=unpack(['timing','motion'],sample);
+            const keys=gpsDetailColumns().ekf;
+            return {seq,crossing,ekf:{...unpack(keys.slice(0,7),timing),...unpack(keys.slice(7),motion)}};
+        });
+        batch={...batch,events,details};
+    }
     if(batch.has_more!==undefined&&typeof batch.has_more!=='boolean')throw Error('Invalid GPS pagination');
     let previous=0;
     for(const e of batch.events){
@@ -1904,7 +1921,7 @@ async function collectGpsLog(){
           let missed=0;
           for(let page=0;page<8;page++){
             const suffix=gpsCursor?'?boot='+gpsCursor.boot+'&after='+gpsCursor.seq:'';
-            const flags=owner?(suffix?'&':'?')+'diag='+(owner.diagnostics?1:0)+'&crossings='+(owner.crossings?1:0):'';
+            const flags=owner?(suffix?'&':'?')+'compact=1&diag='+(owner.diagnostics?1:0)+'&crossings='+(owner.crossings?1:0):'';
             const response=await requestDevice('/api/gps-log'+suffix+flags,{maxBytes:128*1024});
             if(!response.ok)throw Error('GPS log unavailable');
             const batch=await response.json();
@@ -1934,7 +1951,7 @@ function gpsSamplesToCSV(samples,includeHeader=true){
 }
 
 function gpsDetailColumns(){
-    return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us'],
+    return {ekf:['rx_split','rx_depth','rx_delay_us','imu_max_poll_gap_us','imu_max_poll_end_us','imu_accel_packets','imu_integrated_s','ekf_pred_east_mps','ekf_pred_north_mps','ekf_post_east_mps','ekf_post_north_mps','ekf_update_us','imu_forward_cal_dv_mps','imu_east_dv_mps','imu_north_dv_mps','ekf_bias_east_mps2','ekf_bias_north_mps2','ekf_yaw_rad','ekf_gain_east','ekf_r_vel'],
         crossing:['from_seq','fraction','speed_mps','timestamp_ms','line','outcome','flags','revision']};
 }
 
@@ -4567,6 +4584,9 @@ function renderGpsTransport(t){
 }
 function rateClass(actual,expected){const pct=actual/expected;if(pct>=0.9)return'ok';if(pct>=0.5)return'warn';return'err'}
 async function updateDiag(){
+    // The HTTP server also serves telemetry and the recording cursor.
+    // Once configured, avoid background status transfers while driving.
+    if(rec&&captureRates?.expected&&!$('view-diagnostics').classList.contains('active'))return;
     try{
         const r=await requestDevice('/api/diagnostics');
         const d=await r.json();

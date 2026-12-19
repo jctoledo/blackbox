@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.12] - 2026-12-19
+
+### Drive test
+- The 25 Hz M9N EKF now accounts for elapsed-time motion uncertainty and gives consistent GPS velocity fixes more weight. Along the direction of travel it combines a recent speed trend with IMU acceleration and limits the influence of a single course reversal. The 6M keeps its previous estimator.
+- Recording uses compact GPS batches to reduce contention with the live instruments. Freshness limits and GPS timing remain unchanged.
+- The GPS diagnostic export includes velocity gain, measurement variance, bias, yaw and integrated acceleration for comparing predictions before GPS corrections.
+
 ## [0.0.9-beta.11] - 2026-12-17
 
 - The phone dashboard puts Speed, G-meter, Peaks and Runs within reach in portrait. In landscape, the G-meter takes the wider pane. Switch between the load map and a three-second trace, with a fixed ±0.5, ±1 or ±2 g scale per axis.

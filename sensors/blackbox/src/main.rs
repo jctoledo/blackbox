@@ -456,6 +456,11 @@ fn main() {
 
     // Create state estimator and telemetry publisher
     let mut estimator = StateEstimator::new();
+    let m9n = config.gps.model == config::GpsModel::NeoM9n && config.gps.update_rate_hz == 25;
+    let mut motion = imu_interval::MotionHistory::default();
+    if m9n {
+        estimator.ekf.enable_m9n_25hz();
+    }
     let mut publisher = TelemetryPublisher::new(udp_stream, mqtt_opt, telemetry_state.clone());
 
     // Create lap timer (configured via HTTP API)
@@ -799,6 +804,7 @@ fn main() {
                 Input::Direct(imu, gps) => (Some(Read::Direct(imu)), Some(Read::Direct(gps)), None),
                 Input::Idle(at) => (None, None, Some(*at)),
                 Input::Queued(Event::Gap(lost, errors)) => {
+                    motion = Default::default();
                     sensors.interrupt(*errors, &diagnostics);
                     lap_timer.invalidate_fix();
                     mount_calibrator.invalidate();
@@ -856,6 +862,7 @@ fn main() {
                 sensors.poll_gps(read, telemetry_state.as_deref(), &diagnostics)
             });
             if sensors.take_gps_discontinuity() {
+                motion = Default::default();
                 sensor_fusion.process_gps_epoch(f32::NAN, None, None);
                 estimator.invalidate_position_recovery();
             }
@@ -886,9 +893,21 @@ fn main() {
                             sensors.imu_parser.data().pitch,
                             estimator.ekf.yaw(),
                         );
-                        estimator.predict(ax_e, ay_e, heading_rate, dt);
+                        let (east, north) = motion.input(predict_at_us, ax_e, ay_e);
+                        estimator.predict(east, north, heading_rate, dt);
                         if dt <= 0.2 {
                             window.imu_integrated_s += dt;
+                            let mount = mount_calibrator.status.saved;
+                            let (x, y, _) = sensors.imu_parser.get_accel_corrected();
+                            let forward = if mount.is_calibrated {
+                                let (s, c) = mount.yaw_offset.sin_cos();
+                                x * c + y * s
+                            } else {
+                                x
+                            };
+                            window.imu_forward_cal_dv_mps += forward * dt;
+                            window.imu_east_dv_mps += ax_e * dt;
+                            window.imu_north_dv_mps += ay_e * dt;
                         }
 
                         // Update yaw from magnetometer
@@ -1047,7 +1066,15 @@ fn main() {
                         // Sanity check: reject extreme velocities (> 100 m/s = 360 km/h)
                         // This catches NaN and corrupt GPS data
                         if speed < 100.0 && speed.is_finite() {
+                            let r = estimator.ekf.velocity_variance(vx, vy);
+                            let p = estimator.ekf.p[3];
+                            window.ekf_gain_east = Some(p / (p + r));
+                            window.ekf_r_vel = Some(r);
                             estimator.update_velocity(vx, vy);
+                            if m9n {
+                                let utc = sensors.gps_parser.rmc_timing().utc_us;
+                                motion.observe(gps_now_us, utc, vx, vy);
+                            }
                         }
                     }
                     let post = estimator.ekf.velocity();
@@ -1055,8 +1082,17 @@ fn main() {
                     window.ekf_pred_north_mps = prior.1;
                     window.ekf_post_east_mps = post.0;
                     window.ekf_post_north_mps = post.1;
+                    let (bx, by) = estimator.ekf.biases();
+                    window.ekf_bias_east_mps2 = bx;
+                    window.ekf_bias_north_mps2 = by;
+                    window.ekf_yaw_rad = estimator.ekf.yaw();
                     window.ekf_update_us = uart_tasks::now_us();
                     update = Some(core::mem::take(&mut window));
+                }
+                // GGA and GSA also complete sentences. Only a new fix can
+                // withdraw motion evidence here. Stream loss resets it above.
+                if is_new_fix && update.is_none_or(|w| w.ekf_r_vel.is_none()) {
+                    motion = Default::default();
                 }
                 if let Some(server) = &telemetry_state {
                     server.finish_gps_batch(update);

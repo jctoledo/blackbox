@@ -19,6 +19,14 @@ pub struct EkfSample {
     pub ekf_post_east_mps: f32,
     pub ekf_post_north_mps: f32,
     pub ekf_update_us: u64,
+    pub imu_forward_cal_dv_mps: f32,
+    pub imu_east_dv_mps: f32,
+    pub imu_north_dv_mps: f32,
+    pub ekf_bias_east_mps2: f32,
+    pub ekf_bias_north_mps2: f32,
+    pub ekf_yaw_rad: f32,
+    pub ekf_gain_east: Option<f32>,
+    pub ekf_r_vel: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
@@ -74,32 +82,94 @@ pub struct GpsLogSnapshot {
 impl GpsLogSnapshot {
     /// Serialize after releasing the GPS lock, without allocating another
     /// contiguous 64-event history plus optional details on the device.
-    pub fn write_chunks<E>(&self, mut write: impl FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
+    pub fn write_chunks<E>(
+        &self,
+        compact: bool,
+        mut write: impl FnMut(&[u8]) -> Result<(), E>,
+    ) -> Result<(), E> {
         let mut bytes=format!(
             "{{\"version\":{},\"simulated\":{},\"boot_id\":{},\"capacity\":{},\"latest_seq\":{},\"has_more\":{},\"events\":[",
             self.version,self.simulated,self.boot_id,self.capacity,self.latest_seq,self.has_more
         ).into_bytes();
-        fn rows<E>(
-            bytes: &mut Vec<u8>,
-            values: &[impl serde::Serialize],
-            write: &mut impl FnMut(&[u8]) -> Result<(), E>,
-        ) -> Result<(), E> {
-            for (n, row) in values.iter().enumerate() {
-                if n > 0 {
-                    bytes.push(b',');
-                }
-                bytes.extend_from_slice(&serde_json::to_vec(row).expect("numeric GPS record"));
-                if bytes.len() >= 2048 {
-                    write(bytes)?;
-                    bytes.clear();
-                }
-            }
-            Ok(())
+        fn append(bytes: &mut Vec<u8>, row: &impl serde::Serialize) {
+            bytes.extend_from_slice(&serde_json::to_vec(row).expect("numeric GPS row"));
         }
-        rows(&mut bytes, &self.events, &mut write)?;
-        if !self.details.is_empty() {
+        // Opt-in positional rows keep field names off the 25 Hz hot path.
+        // Large catch-up pages still stream with bounded temporary storage.
+        for (i, e) in self.events.iter().enumerate() {
+            if i > 0 {
+                bytes.push(b',');
+            }
+            if compact {
+                let row = (
+                    e.rx_dropped,
+                    e.seq,
+                    e.host_us,
+                    e.utc_us,
+                    e.date_ddmmyy,
+                    e.fractional_digits,
+                    e.active,
+                    e.accepted,
+                    e.lat,
+                    e.lon,
+                    e.speed_mps,
+                    e.course_rad,
+                    e.altitude_msl_m,
+                );
+                append(&mut bytes, &row)
+            } else {
+                append(&mut bytes, e)
+            }
+            if bytes.len() >= 3072 {
+                write(&bytes)?;
+                bytes.clear();
+            }
+        }
+        if compact {
+            bytes.extend_from_slice(b"],\"compact\":1,\"details\":[");
+        } else if !self.details.is_empty() {
             bytes.extend_from_slice(b"],\"details\":[");
-            rows(&mut bytes, &self.details, &mut write)?;
+        }
+        for (i, d) in self.details.iter().enumerate() {
+            if i > 0 {
+                bytes.push(b',');
+            }
+            if compact {
+                let sample = d.ekf.map(|e| {
+                    let timing = (
+                        e.rx_split,
+                        e.rx_depth,
+                        e.rx_delay_us,
+                        e.imu_max_poll_gap_us,
+                        e.imu_max_poll_end_us,
+                        e.imu_accel_packets,
+                        e.imu_integrated_s,
+                    );
+                    let motion = (
+                        e.ekf_pred_east_mps,
+                        e.ekf_pred_north_mps,
+                        e.ekf_post_east_mps,
+                        e.ekf_post_north_mps,
+                        e.ekf_update_us,
+                        e.imu_forward_cal_dv_mps,
+                        e.imu_east_dv_mps,
+                        e.imu_north_dv_mps,
+                        e.ekf_bias_east_mps2,
+                        e.ekf_bias_north_mps2,
+                        e.ekf_yaw_rad,
+                        e.ekf_gain_east,
+                        e.ekf_r_vel,
+                    );
+                    (timing, motion)
+                });
+                append(&mut bytes, &(d.seq, sample, d.crossing))
+            } else {
+                append(&mut bytes, d)
+            }
+            if bytes.len() >= 3072 {
+                write(&bytes)?;
+                bytes.clear();
+            }
         }
         bytes.extend_from_slice(b"]}");
         write(&bytes)
@@ -312,7 +382,7 @@ mod tests {
         for (ekf, crossings) in [(true, false), (false, true), (true, true), (false, false)] {
             let page = log.snapshot(Some((9, 1)), ekf, crossings);
             let mut wire = Vec::new();
-            page.write_chunks(|data| {
+            page.write_chunks(false, |data| {
                 wire.extend_from_slice(data);
                 Ok::<_, ()>(())
             })
@@ -330,6 +400,34 @@ mod tests {
                 assert_eq!(detail.crossing.is_some(), crossings);
             }
         }
+    }
+
+    #[test]
+    fn compact_recording_preserves_sequences_and_fits_one_normal_write() {
+        let mut log = GpsLog::new(1);
+        for i in 0..7 {
+            log.stage(Default::default(), &GpsFix::default(), i * 40_000);
+            log.finish(Some(EkfSample {
+                ekf_r_vel: Some(0.02),
+                imu_forward_cal_dv_mps: -0.125,
+                ..Default::default()
+            }));
+        }
+        let page = log.snapshot(None, true, true);
+        let mut writes = Vec::new();
+        page.write_chunks(true, |data| {
+            writes.push(data.to_vec());
+            Ok::<_, ()>(())
+        })
+        .unwrap();
+        assert_eq!(writes.len(), 1);
+        assert!(writes[0].len() * 2 < serde_json::to_vec(&page).unwrap().len());
+        let j: serde_json::Value = serde_json::from_slice(&writes[0]).unwrap();
+        assert_eq!(j["compact"], 1);
+        assert_eq!(j["events"][6][1], 7);
+        assert_eq!(j["details"][6][0], 7);
+        assert_eq!(j["details"][6][1][1][5], -0.125);
+        assert_eq!(j["details"][6][1][1][12], 0.02);
     }
 
     #[test]

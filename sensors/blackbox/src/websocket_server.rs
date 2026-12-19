@@ -495,6 +495,7 @@ impl TelemetryServer {
                         (key == name).then_some(value)
                     })
                 };
+                let compact = parameter("compact") == Some("1");
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));
@@ -514,7 +515,7 @@ impl TelemetryServer {
                     ],
                 )?;
                 if let Some(page) = snapshot {
-                    page.write_chunks(|bytes| response.write_all(bytes))?;
+                    page.write_chunks(compact, |bytes| response.write_all(bytes))?;
                 } else {
                     response.write_all(b"null")?;
                 }
