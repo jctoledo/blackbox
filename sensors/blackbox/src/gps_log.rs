@@ -442,10 +442,7 @@ impl GpsLog {
         };
         let after = cursor
             .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.published)
-            .map_or(
-                self.published.saturating_sub(limit as u64),
-                |(_, seq)| seq,
-            );
+            .map_or(self.published.saturating_sub(limit as u64), |(_, seq)| seq);
         let events: Vec<_> = self
             .events
             .iter()
