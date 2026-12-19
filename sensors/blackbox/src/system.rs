@@ -700,6 +700,7 @@ impl TelemetryPublisher {
                     .then_some(fix.speed),
                 ekf_speed_mps: ekf_speed.is_finite().then_some(ekf_speed),
                 display_speed_source: Some(speed_source as u8),
+                map_motion: None,
                 lap_offset: sensors.prediction_anchor.and_then(|(t, x, y)| {
                     let age = now_ms.wrapping_sub((t / 1000) as u32);
                     let (px, py) = estimator.ekf.position();

@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.14] - 2026-12-19
+
+### Changed
+- Timed laps and stages automatically use guarded EKF displacement and GPS course to shape bends in a saved map. Three agreeing passes are still required. Timing lines and recorded times stay fixed.
+- Acquisition loss breaks map continuity. Backups keep the measured points and motion evidence.
+
 ## [0.0.9-beta.13] - 2026-12-19
 
 ### M9N drive and lap test

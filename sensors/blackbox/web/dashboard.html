@@ -2326,13 +2326,19 @@ class MapLapCapture{
         }else{
             const dt=(e.host_us-last.host)/1e6,d=Math.hypot(p.x-last.x,p.y-last.y);
             if(boot!==this.boot||e.seq<=last.seq||dt<=0||t<last.t){this.failed=true;return}
-            if(dt>.75||t-last.t>750||d>3+1.7*Math.max(last.speed,e.speed_mps)*dt)this.gap=true;
+            if(e.rx_dropped!==last.dropped||dt>.75||t-last.t>750||d>3+1.7*Math.max(last.speed,e.speed_mps)*dt)this.gap=true;
         }
-        this.last={seq:e.seq,host:e.host_us,t,speed:e.speed_mps,x:p.x,y:p.y};
+        this.last={seq:e.seq,host:e.host_us,dropped:e.rx_dropped,t,speed:e.speed_mps,x:p.x,y:p.y};
         const prior=this.points.at(-1);
         if(this.gap||!prior||Math.hypot(p.x-prior.x,p.y-prior.y)>=2||t-prior.t>=400){
             if(this.points.length>=6000){this.failed=true;return}
-            this.points.push({...p,t,course:e.course_rad,...(this.gap?{gap:true}:{})});
+            const point={...p,t,course:e.course_rad,speed:e.speed_mps,...(this.gap?{gap:true}:{})};
+            const m=timing.map_motion;
+            if(e.speed_mps>2&&Array.isArray(m)&&m.length===2&&m.every(Number.isFinite)){
+                const length=Math.hypot(...m),angle=Math.atan2(m[0],m[1]);
+                if(length>=.05&&length<=8&&Math.cos(angle-e.course_rad)>=.985)point.ekfCourse=angle;
+            }
+            this.points.push(point);
             this.gap=false;
         }
     }
@@ -2345,7 +2351,24 @@ class MapLapCapture{
 
 function mapBasePoint(p){return p.mapAnchor||p}
 
-function lapMapOffsets(track,trace){
+// Cubic Hermite displacement normal to the observed chord. Keep both fixes
+// pinned. Use the same direction sources at both ends, even on a partial gap.
+function mapBend(a,b,f){
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+    if(b.gap||!(a.speed>2&&b.speed>2&&len>=2&&len<=25&&b.t>a.t&&b.t-a.t<=750))return 0;
+    const paired=[a,b].every(p=>Number.isFinite(p.ekfCourse)&&Math.cos(p.ekfCourse-p.course)>=.985);
+    const chord=Math.atan2(dx,dy);
+    function slope(p){
+        const gps=chord-p.course,ekf=paired?chord-p.ekfCourse:gps;
+        if(Math.cos(gps)+Math.cos(ekf)<1.8)return 0;
+        return (Math.sin(gps)+Math.sin(ekf))/2;
+    }
+    const start=slope(a),end=slope(b);
+    if(start*end>=0||Math.abs(start-end)<.04)return 0;
+    return Math.max(-.5,Math.min(.5,len*f*(1-f)*((1-f)*start-f*end)));
+}
+
+function lapMapOffsets(track,trace,raw=[]){
     const base=track.centerline.map(mapBasePoint),grid=new Map(),distance=[0];
     // Index the original capture. Refinements never become new evidence.
     for(let i=1;i<base.length;i++){
@@ -2365,13 +2388,14 @@ function lapMapOffsets(track,trace){
     const length=distance.at(-1);
     if(!(length>50))return null;
     const offsets=Array(base.length).fill(null);
+    raw.length=base.length;raw.fill(null);
     let previous=null,next=1,lastS=0,runStart=0,interrupted=false;
     // Leave a margin at either end of an interrupted run. This also excludes
     // the portion where a detour first diverges within the matching corridor.
     function breakRun(){
         interrupted=true;
         if(previous){
-            for(let i=next-1;i>0&&distance[i]>=previous.s-15;i--)offsets[i]=null;
+            for(let i=next-1;i>0&&distance[i]>=previous.s-15;i--)raw[i]=offsets[i]=null;
         }
         previous=null;
     }
@@ -2405,7 +2429,14 @@ function lapMapOffsets(track,trace){
                 const y=previous.p.y+f*(p.y-previous.p.y)-base[next].y;
                 const dx=base[next+1].x-base[next-1].x,dy=base[next+1].y-base[next-1].y;
                 const lateral=(y*dx-x*dy)/Math.hypot(dx,dy);
-                if(Math.abs(lateral)<=7)offsets[next]=Math.round(lateral*10);
+                if(Math.abs(lateral)<=7){
+                    raw[next]=Math.round(lateral*10);
+                    const bend=mapBend(previous.p,p,f);
+                    const ex=p.x-previous.p.x,ey=p.y-previous.p.y;
+                    const projection=bend?(dx*ex+dy*ey)/(Math.hypot(dx,dy)*Math.hypot(ex,ey)):0;
+                    const adjusted=lateral+bend*projection;
+                    offsets[next]=Math.abs(adjusted)<=7?Math.round(adjusted*10):raw[next];
+                }
             }
             next++;
         }
@@ -2420,6 +2451,8 @@ function refineLapMap(track){
     const centerline=track.centerline.map((p,i)=>{
         const votes=track.mapPasses.map(pass=>pass.offsets[i]).filter(Number.isFinite).sort((a,b)=>a-b);
         if(i===0||i===base.length-1||votes.length<3||votes.at(-1)-votes[0]>25)return p;
+        const raw=track.mapPasses.map(pass=>(pass.rawOffsets||pass.offsets)[i]).filter(Number.isFinite);
+        if(Math.max(...raw)-Math.min(...raw)>25)return p;
         const dx=base[i+1].x-base[i-1].x,dy=base[i+1].y-base[i-1].y,len=Math.hypot(dx,dy);
         if(len<.1)return p;
         const offset=(votes[Math.floor((votes.length-1)/2)]+votes[Math.floor(votes.length/2)])/20;
@@ -3515,10 +3548,13 @@ async function updateTrackBestLap(lapTimeMs,mapTrace=null){
                 const passes=previous.mapPasses||[];
                 // Two tabs observing the same receiver lap still have one vote.
                 const duplicate=passes.some(p=>p.boot===trace.boot&&p.first<=trace.last&&trace.first<=p.last);
-                const offsets=duplicate?null:lapMapOffsets(previous,trace);
+                const rawOffsets=[];
+                const offsets=duplicate?null:lapMapOffsets(previous,trace,rawOffsets);
                 if(offsets){
                     const {boot,first,last}=trace;
-                    result.mapPasses=[...passes.slice(-6),{boot,first,last,offsets}];
+                    const pass={boot,first,last,offsets};
+                    if(offsets.some((v,i)=>v!==rawOffsets[i]))pass.rawOffsets=rawOffsets;
+                    result.mapPasses=[...passes.slice(-6),pass];
                     result.mapPending=true;
                 }
                 if(!duplicate){
@@ -4751,6 +4787,10 @@ function validateBackup(value){
         if(t.mapPasses!==undefined){
             backupCheck(Array.isArray(t.mapPasses)&&t.mapPasses.length<=7&&t.mapPasses.every(p=>p&&integer(p.boot)&&integer(p.first)&&integer(p.last)&&p.first<=p.last&&Array.isArray(p.offsets)&&p.offsets.length===t.centerline.length&&p.offsets.every(n=>n===null||(Number.isInteger(n)&&Math.abs(n)<=70))),'invalid map observations');
         }
+        if(t.mapPasses)for(const p of t.mapPasses){
+            if(p.rawOffsets!==undefined)backupCheck(Array.isArray(p.rawOffsets)&&p.rawOffsets.length===p.offsets.length&&
+                p.rawOffsets.every((v,i)=>p.offsets[i]===null?v===null:Number.isInteger(v)&&Math.abs(v)<=70&&Math.abs(v-p.offsets[i])<=5),'invalid raw map offsets');
+        }
         if(t.mapPasses)backupCheck(t.mapPasses.every((p,i)=>t.mapPasses.slice(0,i).every(q=>p.boot!==q.boot||p.first>q.last||q.first>p.last)),'overlapping map observations');
         backupCheck(t.mapTraceBytes===undefined||integer(t.mapTraceBytes),'invalid map trace size');
         backupCheck(t.mapPending===undefined||(typeof t.mapPending==='boolean'&&Array.isArray(t.mapPasses)),'invalid pending map update');
@@ -4769,7 +4809,9 @@ function validateBackup(value){
     for(const lap of data.history){
         backupCheck(tracks.has(lap.trackId)&&typeof lap.sessionId==='string'&&finite(lap.timestamp)&&finite(lap.sessionStart)&&finite(lap.lapTimeMs)&&lap.lapTimeMs>0&&integer(lap.lapNumber),'invalid lap history');
         const trace=lap.mapTrace;
-        if(trace!==undefined)backupCheck(trace&&trace.version===1&&integer(trace.boot)&&integer(trace.first)&&integer(trace.last)&&trace.last>=trace.first&&Array.isArray(trace.points)&&trace.points.length>=10&&trace.points.length<=6000&&trace.points.every((p,i)=>p&&coordinate(p.x)&&coordinate(p.y)&&(p.gap===undefined||p.gap===true)&&finite(p.course)&&finite(p.t)&&p.t>=0&&p.t<=lap.lapTimeMs&&(!i||p.t>=trace.points[i-1].t)),'invalid lap map trace');
+        if(trace!==undefined)backupCheck(trace&&trace.version===1&&integer(trace.boot)&&integer(trace.first)&&integer(trace.last)&&trace.last>=trace.first&&Array.isArray(trace.points)&&trace.points.length>=10&&trace.points.length<=6000&&trace.points.every((p,i)=>p&&coordinate(p.x)&&coordinate(p.y)&&(p.gap===undefined||p.gap===true)&&finite(p.course)&&
+            (p.speed===undefined||(finite(p.speed)&&p.speed>=1))&&(p.ekfCourse===undefined||(finite(p.ekfCourse)&&Math.abs(p.ekfCourse)<=Math.PI&&p.speed>2&&Math.cos(p.course-p.ekfCourse)>=.985))&&
+            finite(p.t)&&p.t>=0&&p.t<=lap.lapTimeMs&&(!i||p.t>=trace.points[i-1].t)),'invalid lap map trace');
     }
     return{value,sampleCount,recordings:data.sessions.length,tracks:data.tracks.length,references:data.references.length,laps:data.history.length};
 }

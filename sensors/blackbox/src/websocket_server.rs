@@ -249,6 +249,9 @@ impl TelemetryServerState {
             let (boot_id, event) = log.latest();
             timing.gps_boot_id = Some(boot_id);
             timing.gps_event = event;
+            if timing.state == "timing" {
+                timing.map_motion = log.map_motion();
+            }
         }
         let fusion = self.diagnostics_state.as_ref().map(|_| fusion);
         if let Ok(mut guard) = self.telemetry_data.lock() {
