@@ -4584,6 +4584,9 @@ function renderGpsTransport(t){
 }
 function rateClass(actual,expected){const pct=actual/expected;if(pct>=0.9)return'ok';if(pct>=0.5)return'warn';return'err'}
 async function updateDiag(){
+    // The HTTP server also serves telemetry and the recording cursor.
+    // Once configured, avoid background status transfers while driving.
+    if(rec&&captureRates?.expected&&!$('view-diagnostics').classList.contains('active'))return;
     try{
         const r=await requestDevice('/api/diagnostics');
         const d=await r.json();

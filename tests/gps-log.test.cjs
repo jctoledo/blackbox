@@ -116,3 +116,13 @@ test('compact recording maps timing, prediction, bias and optional correction th
  assert.match(c.gpsSamplesToCSV(rows),/imu_forward_cal_dv_mps/);
  motion.pop();assert.throws(()=>c.gpsRows(b,null,1000),/compact/);
 });
+test('recording reserves bandwidth for instruments while hidden diagnostics have a rate',async()=>{
+ let calls=0,visible=false;
+ const c={rec:true,captureRates:null,$:()=>({classList:{contains:()=>visible}}),
+  requestDevice:async()=>{calls++;return {json:async()=>({error:true})}}};
+ vm.createContext(c);vm.runInContext(section('async function updateDiag()', '// Menu'),c);
+ await c.updateDiag();assert.equal(calls,1);
+ c.captureRates={expected:25};await c.updateDiag();assert.equal(calls,1);
+ visible=true;await c.updateDiag();assert.equal(calls,2);
+ visible=false;c.rec=false;await c.updateDiag();assert.equal(calls,3);
+});

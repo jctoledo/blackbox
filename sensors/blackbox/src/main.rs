@@ -1089,7 +1089,9 @@ fn main() {
                     window.ekf_update_us = uart_tasks::now_us();
                     update = Some(core::mem::take(&mut window));
                 }
-                if update.is_none_or(|w| w.ekf_r_vel.is_none()) {
+                // GGA and GSA also complete sentences. Only a new fix can
+                // withdraw motion evidence here. Stream loss resets it above.
+                if is_new_fix && update.is_none_or(|w| w.ekf_r_vel.is_none()) {
                     motion = Default::default();
                 }
                 if let Some(server) = &telemetry_state {
