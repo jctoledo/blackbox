@@ -4,6 +4,34 @@ Use **Record session** while connected to the device. With firmware supporting `
 
 For issue #55, use GPS CSV to check receiver cadence and duplicate epochs, and to distinguish UART or application batching from gaps in phone collection. Absolute position and crossing accuracy need independent measurements.
 
+## Compare dashboard performance without recording
+
+Beta.17 measures each new telemetry packet the visible browser tab accepts. It uses counters in the existing telemetry response. Opening Diagnostics still requests separate device status updates, so its samples have their own CSV rows.
+
+While parked with a GPS fix, use one phone and leave the device powered. Keep this tab in the foreground, stop track timing, and disable crossing logging for a comparable workload. In **Diagnostics → Dashboard performance**, choose **Reset measurements** once after warmup.
+
+1. **Recording off** — return to Dashboard for at least 60 seconds.
+2. **Ordinary** — leave **Record EKF diagnostics** off, start a recording and return to Dashboard for at least 60 seconds. Stop recording.
+3. **EKF diagnostics** — enable **Record EKF diagnostics**, start a fresh recording and return to Dashboard for at least 60 seconds. Stop recording. An active track also requests EKF rows while recording.
+4. Open **Diagnostics → Export performance CSV**. One file covers all modes. Export before refreshing, closing the tab or changing phones. Clearing the monitor leaves recordings and tracks intact. The monitor works without starting a recording or saving a route.
+
+### Reading the performance CSV
+
+Read the three dashboard rows first. Each mode and view retains its last 4,096 completed intervals in browser memory. Returning to a mode appends to its window. Mode, visibility, view and boot changes start a new interval sequence. A repeated telemetry sequence never counts as a refresh. Missing device values stay blank. Rows marked simulated come from the website demo.
+
+| Columns | Interpretation |
+|---|---|
+| ui_seconds, intervals, ui_hz | Completed interval time, count and effective accepted updates per second on the browser clock. This is independent of screen frame rate. |
+| median_ms, p95_ms, worst_ms, stalls_over_300ms | Median, nearest-rank 95th percentile, maximum and count strictly above 300 ms. |
+| device_seconds, device_intervals, published_hz | Matched controller uptime and number of usable counter intervals. Publication rate includes samples skipped by the phone. |
+| imu_hz, gps_hz, loop_hz, ekf_hz, trial_packets_hz | Accelerometer packets, valid GPS fixes, main loop passes, EKF predictions including coasts, and optional trial packets per controller second. Under pressure the controller can pause trials. After logging stops, the diagnostic request can remain active for up to five seconds. |
+| rx_lost, min_free_bytes | Discarded queue chunks and faults during matched intervals, and lowest sampled free heap in the window. A loss count is not a count of missing GPS fixes. |
+| latest_boot_min_bytes, latest_reset_reason | Most recent controller lifetime heap minimum and numeric ESP-IDF reset reason. |
+| Fields ending in _total | Counts since reset for this mode and view, including accepted samples, observed boot changes, matched queue loss, request or packet errors, unavailable counters and broken device intervals. |
+| longest_silence_ms, current_silence_ms | Longest observed silence since reset, including segment ends, and current unfinished wait. Check these even if there are too few complete intervals to report a rate. |
+
+Use a median under 100 ms and p95 under 300 ms as first targets, with no observed reboots or queue losses. Check that trial processing is active during the EKF run. High publication rates with a slow UI point toward delivery or browser work. Falling loop and prediction rates with rising losses point toward device load. Neither result alone proves a CPU limit. Repeat the test before changing boards.
+
 ## What is actually captured
 
 Each checksum-valid GPRMC/GNRMC sentence gets a sequential event at the point the UART polling code finishes parsing it. This includes invalid-status RMC messages, warmup samples and repeated UTC epochs. Invalid/unaccepted position fields are blank instead of repeating the previous position. Corrupt checksums, bytes lost before parsing, other NMEA sentences and raw IMU packets are not logged.

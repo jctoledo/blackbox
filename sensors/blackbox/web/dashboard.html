@@ -105,6 +105,10 @@ body{font-family:Inter,-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Di
 .bbVal{color:var(--text);font-weight:600;font-size:13px}
 .ok{color:var(--ok)}.warn{color:var(--amber)}.err{color:var(--red)}
 .bbGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bbPerf{flex:none}
+.bbPerf .bbRow{flex-wrap:wrap}
+.bbPerf .bbVal{white-space:normal}
+.bbPerf p{line-height:1.45;margin:8px 0}
 @media(max-width:500px){.bbGrid{grid-template-columns:1fr}}
 .bbUptime{text-align:center;margin-top:6px;padding:14px;font-size:12px;font-weight:500;color:var(--text-tertiary);letter-spacing:.03em;background:var(--surface);border-radius:16px}
 .bbRecBtn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;background:var(--surface);border:none;border-radius:12px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;font-family:inherit;margin-right:8px}
@@ -1215,7 +1219,7 @@ label.bbRow:has(input[type=checkbox]){min-height:52px;gap:12px;cursor:pointer}
     <button class="bbBack" id="link-dashboard" type="button">Dashboard</button>
 </header>
 <main class="bbDiagApp">
-    <section class="bbDiagCard" aria-labelledby="performance-title">
+    <section class="bbDiagCard bbPerf" aria-labelledby="performance-title">
         <div class="bbCardHead" id="performance-title">Dashboard performance</div>
         <p class="bbLbl">Time · UI rate · 95th percentile gap · stalls over 300 ms</p>
         <div class="bbRow"><span class="bbLbl">Recording off</span><span class="bbVal bbNum" id="perf-off">No samples</span></div>
@@ -4701,7 +4705,7 @@ async function poll(){
             }
             const b=atob(j.data),a=new Uint8Array(b.length);
             for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
-            try{process(a.buffer,j.timing||null)}catch(error){markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
+            try{process(a.buffer,j.timing||null)}catch(error){if(typeof perfMonitor!=='undefined')perfMonitor.error();markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
             lastSeq=j.seq;lastTelemetryAt=performance.now();telemetryUnavailable=false;
             if(typeof syncPerformanceMode==='function'){
                 syncPerformanceMode();
@@ -5808,8 +5812,8 @@ function exportPerformance(){
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 $('performance-export').onclick=exportPerformance;
-$('performance-clear').onclick=()=>{
-    if(confirm('Clear all performance measurements in this tab? Saved drives will stay unchanged.')){
+$('performance-clear').onclick=async()=>{
+    if(await requestDecision('Clear all performance measurements in this tab? Saved drives will stay unchanged.')){
         perfMonitor.clear(performance.now());renderPerformance();
     }
 };
