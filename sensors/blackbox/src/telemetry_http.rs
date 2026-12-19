@@ -16,6 +16,9 @@ pub struct TimingTelemetry {
     pub gps_boot_id: Option<u32>,
     pub reset_reason: u32,
     pub heap_min: u32,
+    /// Cumulative accelerometer, valid fix, loop, EKF, free bytes, RX loss.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub perf: Option<[u32; 6]>,
     pub gps_event: Option<crate::gps_log::GpsEvent>,
     pub gps_speed_mps: Option<f32>,
     pub ekf_speed_mps: Option<f32>,
@@ -300,6 +303,19 @@ mod tests {
             diagnostics.snapshot().sensor_rates.ekf_prediction_hz,
             Some(0.0)
         );
+    }
+
+    #[test]
+    fn performance_counts_are_exact_and_optional() {
+        let mut timing = TimingTelemetry::default();
+        let encode = |t| {
+            serde_json::from_str::<serde_json::Value>(&telemetry_json(1, "AA==", t, None)).unwrap()
+        };
+        assert!(encode(&timing)["timing"].get("perf").is_none());
+        timing.perf = Some([200, 25, 80, 174, 80000, u32::MAX]);
+        let data = encode(&timing);
+        assert_eq!(data["timing"]["perf"][3], 174);
+        assert_eq!(data["timing"]["perf"][5], u32::MAX);
     }
 
     #[test]

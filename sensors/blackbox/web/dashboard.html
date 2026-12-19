@@ -1215,6 +1215,18 @@ label.bbRow:has(input[type=checkbox]){min-height:52px;gap:12px;cursor:pointer}
     <button class="bbBack" id="link-dashboard" type="button">Dashboard</button>
 </header>
 <main class="bbDiagApp">
+    <section class="bbDiagCard" aria-labelledby="performance-title">
+        <div class="bbCardHead" id="performance-title">Dashboard performance</div>
+        <p class="bbLbl">Time · UI rate · 95th percentile gap · stalls over 300 ms</p>
+        <div class="bbRow"><span class="bbLbl">Recording off</span><span class="bbVal bbNum" id="perf-off">No samples</span></div>
+        <div class="bbRow"><span class="bbLbl">Ordinary</span><span class="bbVal bbNum" id="perf-ordinary">No samples</span></div>
+        <div class="bbRow"><span class="bbLbl">EKF diagnostics</span><span class="bbVal bbNum" id="perf-ekf">No samples</span></div>
+        <p class="bbLbl">Return to Dashboard for 60 seconds in each mode. Use no active track for ordinary recording. Keep this tab open and export before reloading. No route data is included.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="bbRecBtn" id="performance-export">Export performance CSV</button>
+            <button class="bbRecBtn" id="performance-clear">Reset measurements</button>
+        </div>
+    </section>
     <div class="bbGrid">
     <section class="bbDiagCard">
         <div class="bbCardHead">Recording</div>
@@ -1551,8 +1563,8 @@ $('brandToggle').onclick=$('brandToggle2').onclick=()=>{isDark=!isDark;applyThem
 
 // View switching
 $('link-diag').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('link-diag').click()}};
-$('link-diag').onclick=()=>{$('view-dashboard').classList.remove('active');$('view-diagnostics').classList.add('active');$('link-dashboard').focus()};
-$('link-dashboard').onclick=()=>{$('view-diagnostics').classList.remove('active');$('view-dashboard').classList.add('active');focusVisibleControl($('link-diag'))};
+$('link-diag').onclick=()=>{$('view-dashboard').classList.remove('active');$('view-diagnostics').classList.add('active');$('link-dashboard').focus();if(typeof syncPerformanceMode==='function'){syncPerformanceMode();renderPerformance()}};
+$('link-dashboard').onclick=()=>{$('view-diagnostics').classList.remove('active');$('view-dashboard').classList.add('active');focusVisibleControl($('link-diag'));if(typeof syncPerformanceMode==='function')syncPerformanceMode()};
 
 function getModeColorHex(mo){
     const h={0:isDark?'#636366':'#8e8e93',1:isDark?'#ffffff':'#1c1c1e',2:'#ff3b30',4:isDark?'#636366':'#8e8e93',5:isDark?'#ffffff':'#1c1c1e',6:'#ff3b30'};
@@ -2036,6 +2048,7 @@ async function loadLatestDrive(database,sessions){
 }
 
 function updateRecUI(){
+    if(typeof syncPerformanceMode==='function')syncPerformanceMode();
     if(typeof renderDrive==='function')renderDrive();
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
     const capture=typeof recordingContext!=='undefined'?recordingContext:null;
@@ -4690,6 +4703,10 @@ async function poll(){
             for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
             try{process(a.buffer,j.timing||null)}catch(error){markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
             lastSeq=j.seq;lastTelemetryAt=performance.now();telemetryUnavailable=false;
+            if(typeof syncPerformanceMode==='function'){
+                syncPerformanceMode();
+                perfMonitor.accept(lastTelemetryAt,j.seq,new DataView(a.buffer).getUint32(3,true),j.timing);
+            }
             document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
             $('liveDot').classList.add('on');
             const linkStatus=$('stxt'),clusterLink=$('cluster-link');
@@ -4698,7 +4715,7 @@ async function poll(){
             if(clusterLink.textContent!==label)clusterLink.textContent=label;
         }
         setTimeout(poll,Math.max(0,33-(performance.now()-started)));
-    }catch(e){markTelemetryUnavailable('Offline');setTimeout(poll,500)}
+    }catch(e){if(typeof perfMonitor!=='undefined')perfMonitor.error();markTelemetryUnavailable('Offline');setTimeout(poll,500)}
 }
 
 // Diagnostics polling
@@ -5678,6 +5695,128 @@ $('start-hold-cancel').onclick=cancelStartHold;
 $('track-start-hold').addEventListener('cancel',event=>{event.preventDefault();cancelStartHold()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelStartHold()});
 window.addEventListener('pagehide',cancelStartHold);
+
+// Performance monitor core. Only counters and durations enter the ring.
+const performanceModes=['off','ordinary','ekf'];
+function performanceMode(recording,diagnostics,track){
+    return !recording?'off':diagnostics||track?'ekf':'ordinary';
+}
+function newPerformanceMonitor(capacity=4096){
+    const buckets=new Map();
+    let key=null,previous=null,lastBoot=null,started=null;
+    const uint=x=>Number.isInteger(x)&&x>=0&&x<=0xffffffff;
+    const delta=(a,b)=>(a-b)>>>0;
+    const round=x=>Number.isFinite(x)?Math.round(x*1000)/1000:null;
+    function bucket(k){
+        if(!buckets.has(k))buckets.set(k,{rows:[],next:0,samples:0,errors:0,reboots:0,breaks:0,
+            maxSilence:0,reset:null,heapMin:null,loss:0,simulated:false,missing:0});
+        return buckets.get(k);
+    }
+    function select(mode,view,now){
+        const next=mode===null?null:mode+'_'+view;
+        if(next===key)return;
+        if(key!==null&&started!==null){
+            const b=bucket(key);
+            b.maxSilence=Math.max(b.maxSilence,now-(previous?.now??started));
+        }
+        key=next;previous=null;started=now;
+    }
+    function accept(now,seq,device,timing){
+        if(key===null||!uint(seq)||!uint(device)||!Number.isFinite(now))return;
+        const b=bucket(key),boot=timing?.gps_boot_id;
+        const perf=timing?.perf;
+        const counts=Array.isArray(perf)&&perf.length===6&&perf.every(uint)?perf.slice():null;
+        const restarted=uint(boot)&&lastBoot!==null&&boot!==lastBoot;
+        if(restarted)b.reboots++;
+        if(uint(boot))lastBoot=boot;
+        if(timing?.simulated)b.simulated=true;
+        if(uint(timing?.reset_reason))b.reset=timing.reset_reason;
+        if(uint(timing?.heap_min))b.heapMin=timing.heap_min;
+        if(previous?.seq===seq&&!restarted)return;
+        if(!counts)b.missing++;
+        b.samples++;
+        const gap=now-(previous?.now??started);
+        b.maxSilence=Math.max(b.maxSilence,gap);
+        if(previous&&!restarted&&gap>0){
+            const elapsed=delta(device,previous.device),published=delta(seq,previous.seq);
+            // Preserve receipt stalls even if a device clock is missing or reverses.
+            const row={gap};
+            if(uint(boot)&&boot===previous.boot&&elapsed>0&&elapsed<0x80000000&&published<0x80000000&&counts&&previous.counts){
+                const diffs=counts.map((v,i)=>delta(v,previous.counts[i]));
+                if(diffs.slice(0,4).every(v=>v<0x80000000)&&counts[5]>=previous.counts[5]){
+                    Object.assign(row,{elapsed,published,imu:diffs[0],gps:diffs[1],loop:diffs[2],ekf:diffs[3],
+                        free:counts[4],loss:diffs[5]});
+                    b.loss+=row.loss;
+                }
+            }
+            if(!row.elapsed)b.breaks++;
+            b.rows[b.next]=row;b.next=(b.next+1)%capacity;
+        }
+        previous={now,seq,device,boot,counts};
+    }
+    function report(mode,view,now){
+        const k=mode+'_'+view,b=bucket(k),rows=b.rows;
+        const gaps=rows.map(r=>r.gap).sort((a,b)=>a-b),n=gaps.length;
+        const valid=rows.filter(r=>r.elapsed);
+        const sum=(xs,field)=>xs.reduce((total,r)=>total+r[field],0);
+        const ms=sum(rows,'gap'),device=sum(valid,'elapsed');
+        const hz=field=>device?round(1000*sum(valid,field)/device):null;
+        const tail=k===key?Math.max(0,now-(previous?.now??started)):0;
+        return {mode,view,simulated:Number(b.simulated),samples_total:b.samples,intervals:n,
+            ui_seconds:round(ms/1000),ui_hz:ms?round(1000*n/ms):null,
+            median_ms:n?round((gaps[(n-1)>>1]+gaps[n>>1])/2):null,
+            p95_ms:n?round(gaps[Math.ceil(.95*n)-1]):null,worst_ms:n?round(gaps[n-1]):null,
+            stalls_over_300ms:gaps.filter(g=>g>300).length,
+            device_intervals:valid.length,device_seconds:round(device/1000),published_hz:hz('published'),
+            imu_hz:hz('imu'),gps_hz:hz('gps'),loop_hz:hz('loop'),ekf_hz:hz('ekf'),
+            rx_lost:valid.length?sum(valid,'loss'):null,
+            min_free_bytes:valid.length?Math.min(...valid.map(r=>r.free)):null,
+            latest_boot_min_bytes:b.heapMin,latest_reset_reason:b.reset,boot_changes_total:b.reboots,
+            rx_lost_total:valid.length||b.loss?b.loss:null,request_errors_total:b.errors,
+            missing_counters_total:b.missing,device_breaks_total:b.breaks,
+            longest_silence_ms:round(Math.max(b.maxSilence,tail)),current_silence_ms:round(tail)};
+    }
+    function csv(now){
+        const rows=['dashboard','diagnostics'].flatMap(view=>performanceModes.map(mode=>report(mode,view,now)));
+        return [Object.keys(rows[0]).join(','),...rows.map(row=>Object.values(row).join(','))].join('\n')+'\n';
+    }
+    return {select,accept,report,csv,
+        error(){if(key!==null)bucket(key).errors++},
+        clear(now){buckets.clear();previous=null;lastBoot=null;started=now}};
+}
+// End performance monitor core.
+const perfMonitor=newPerformanceMonitor();
+function syncPerformanceMode(){
+    const mode=document.hidden?null:performanceMode(rec,recordingContext?.diagnostics,activeTrack);
+    const view=$('view-diagnostics').classList.contains('active')?'diagnostics':'dashboard';
+    perfMonitor.select(mode,view,performance.now());
+}
+function renderPerformance(){
+    if(!$('view-diagnostics').classList.contains('active'))return;
+    for(const mode of performanceModes){
+        const r=perfMonitor.report(mode,'dashboard',performance.now());
+        const value=(v,suffix)=>v===null?'—':v.toFixed(1)+suffix;
+        $('perf-'+mode).textContent=r.intervals?
+            Math.floor(r.ui_seconds)+' s · '+value(r.ui_hz,' Hz')+' · '+value(r.p95_ms,' ms')+' · '+r.stalls_over_300ms:'No samples';
+    }
+}
+function exportPerformance(){
+    const csv=perfMonitor.csv(performance.now());
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');
+    a.href=url;a.download='blackbox_performance_'+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.csv';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$('performance-export').onclick=exportPerformance;
+$('performance-clear').onclick=()=>{
+    if(confirm('Clear all performance measurements in this tab? Saved drives will stay unchanged.')){
+        perfMonitor.clear(performance.now());renderPerformance();
+    }
+};
+document.addEventListener('visibilitychange',syncPerformanceMode);
+syncPerformanceMode();
+setInterval(renderPerformance,1000);
+// End performance monitor wiring.
 
 // Init
 setInterval(checkTelemetryFreshness,100);

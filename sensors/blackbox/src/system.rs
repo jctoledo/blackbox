@@ -705,6 +705,12 @@ impl TelemetryPublisher {
                 // Invalid IMU evidence hides forces without blocking healthy GPS/timing.
                 imu_age_ms: sensors.motion_evidence(now_ms).map(|e| e.age_ms),
                 gps_boot_id: None,
+                perf: http_state.diagnostics().map(|diag| {
+                    let [imu, gps, loops] = diag.performance_counts();
+                    // SAFETY: read-only IDF query, no pointers.
+                    let free = unsafe { esp_idf_svc::sys::esp_get_free_heap_size() };
+                    [imu, gps, loops, estimator.ekf.prediction_count(), free, 0]
+                }),
                 // SAFETY: read-only IDF system queries. Capture even on short
                 // boots that never reach the periodic diagnostics refresh.
                 reset_reason: unsafe { esp_idf_svc::sys::esp_reset_reason() as u32 },

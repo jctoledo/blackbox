@@ -309,6 +309,16 @@ impl DiagnosticsState {
         self.gps_fix_count.load(Ordering::Relaxed)
     }
 
+    // Cumulative counts avoid mixing the five-second diagnostics averages
+    // across different recording modes. No locking or allocation per sample.
+    pub fn performance_counts(&self) -> [u32; 3] {
+        [
+            self.imu_packet_count.load(Ordering::Relaxed),
+            self.gps_fix_count(),
+            self.loop_count.load(Ordering::Relaxed),
+        ]
+    }
+
     /// Update sensor rates (call periodically, e.g., every second)
     pub fn update_rates(&self, now_ms: u32, ekf_prediction_count: u32) {
         let last_ms = self.last_rate_check_ms.swap(now_ms, Ordering::SeqCst);
@@ -456,6 +466,18 @@ impl Default for DiagnosticsState {
 
 #[cfg(test)]
 mod transport_tests {
+    #[test]
+    fn performance_reads_preserve_the_live_counters() {
+        let state = super::DiagnosticsState::new();
+        state.record_imu_packet();
+        state.record_imu_packet();
+        state.record_loop();
+        assert_eq!(state.performance_counts(), [2, 0, 1]);
+        state.record_gps_fix();
+        state.update_rates(5000, 10);
+        assert_eq!(state.performance_counts(), [2, 1, 1]);
+    }
+
     use super::*;
     #[test]
     fn observed_errors_are_accumulated_without_erasing_verified_startup() {
