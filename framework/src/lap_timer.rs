@@ -174,9 +174,8 @@ impl LapMotion {
             return distance_fraction;
         }
         let time = |i: usize| f64::from(self.steps[i] >> 16);
-        let area = |i: usize| {
-            (time(i) - time(i - 1)) * f64::from(self.speed(i) + self.speed(i - 1)) * 0.5
-        };
+        let area =
+            |i: usize| (time(i) - time(i - 1)) * f64::from(self.speed(i) + self.speed(i - 1)) * 0.5;
         let mut left = distance_fraction * (1..self.count).map(area).sum::<f64>();
         for i in 1..self.count {
             if left <= area(i) {

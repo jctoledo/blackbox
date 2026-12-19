@@ -65,13 +65,7 @@ impl Trial {
 
     /// Each valid packet receives an equal share of the measured drain interval.
     /// A 40-byte queued read can complete at most four 11-byte packets.
-    pub fn integrate(
-        &mut self,
-        host: u64,
-        samples: &[ImuData],
-        mount: f32,
-        out: &mut EkfSample,
-    ) {
+    pub fn integrate(&mut self, host: u64, samples: &[ImuData], mount: f32, out: &mut EkfSample) {
         if samples.is_empty() {
             return;
         }
@@ -88,8 +82,8 @@ impl Trial {
         let dt = elapsed as f32 * 1e-6 / samples.len() as f32;
         let (s, c) = mount.sin_cos();
         for v in samples {
-            let Some(rate) = body_angular_rates(v.wx, v.wy, v.wz, v.roll, v.pitch)
-                .and_then(|r| r.heading)
+            let Some(rate) =
+                body_angular_rates(v.wx, v.wy, v.wz, v.roll, v.pitch).and_then(|r| r.heading)
             else {
                 self.reset();
                 out.trial_gaps = out.trial_gaps.saturating_add(1);
@@ -171,9 +165,13 @@ impl Trial {
 
     /// Finalize forecasts before observing the new velocity or changing course.
     pub fn predict(&mut self, host: u64, out: &mut EkfSample) {
-        if self.history.back().is_some_and(|p| {
-            !(1..=160_000).contains(&host.saturating_sub(p.host))
-        }) || self.last_sample.is_none_or(|t| host.saturating_sub(t) > 25_000)
+        if self
+            .history
+            .back()
+            .is_some_and(|p| !(1..=160_000).contains(&host.saturating_sub(p.host)))
+            || self
+                .last_sample
+                .is_none_or(|t| host.saturating_sub(t) > 25_000)
         {
             self.reset();
             return;

@@ -859,7 +859,11 @@ fn main() {
             if let Some(host) = received.filter(|_| count > 0) {
                 if usable {
                     let mount = mount_calibrator.status.saved;
-                    let angle = if mount.is_calibrated { mount.yaw_offset } else { 0.0 };
+                    let angle = if mount.is_calibrated {
+                        mount.yaw_offset
+                    } else {
+                        0.0
+                    };
                     trial.integrate(host, &batch[..count], angle, &mut window);
                 } else {
                     window.trial_gaps = window.trial_gaps.saturating_add(1);

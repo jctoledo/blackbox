@@ -113,7 +113,10 @@ mod motion_tests {
     #[test]
     fn display_requires_consistent_moving_evidence() {
         use super::trusted_velocity;
-        assert_eq!(trusted_velocity((4.0, 3.0), (4.1, 3.0)), Some((4.0, 3.0, 5.0)));
+        assert_eq!(
+            trusted_velocity((4.0, 3.0), (4.1, 3.0)),
+            Some((4.0, 3.0, 5.0))
+        );
         assert!(trusted_velocity((0.1, 0.0), (0.0, 0.0)).is_none());
         assert!(trusted_velocity((-8.0, 0.0), (8.0, 0.0)).is_none());
         assert!(trusted_velocity((f32::NAN, 0.0), (8.0, 0.0)).is_none());

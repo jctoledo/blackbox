@@ -136,7 +136,14 @@ impl GpsTimingQueue {
             self.previous = Some(Evidence { fix, host_us, seq });
             let velocity = (fix.speed * fix.course.sin(), fix.speed * fix.course.cos());
             let motion = previous
-                .filter(|p| single && profile.matches(host_us.saturating_sub(p.host_us), p.fix.speed, fix.speed))
+                .filter(|p| {
+                    single
+                        && profile.matches(
+                            host_us.saturating_sub(p.host_us),
+                            p.fix.speed,
+                            fix.speed,
+                        )
+                })
                 .map_or_else(LapMotion::default, |_| profile);
             let frame = timer.update_with_motion(
                 (fix.lat, fix.lon),
