@@ -4,7 +4,7 @@ use std::sync::{
 };
 
 /// HTTP telemetry server for dashboard and settings
-/// Uses HTTP polling for reliable updates without thread blocking
+/// WebSocket snapshots and HTTP polling share the same encoder.
 use esp_idf_svc::http::server::{Configuration, EspHttpServer};
 use esp_idf_svc::io::Write;
 use log::info;
@@ -273,6 +273,13 @@ impl TelemetryServerState {
         }
     }
 
+    fn telemetry_json(&self) -> String {
+        match self.telemetry_snapshot() {
+            Some(snapshot) => snapshot.to_json(),
+            None => r#"{"seq":0,"data":null}"#.to_string(),
+        }
+    }
+
     fn telemetry_snapshot(&self) -> Option<EncodedTelemetrySnapshot> {
         self.telemetry_data.lock().ok()?.encode()
     }
@@ -465,7 +472,7 @@ impl TelemetryServer {
 
         let server_config = Configuration {
             http_port: port,
-            max_uri_handlers: 12,
+            max_uri_handlers: 13,
             max_open_sockets: 8,
             stack_size: 14336,
             ..Default::default()
@@ -521,18 +528,21 @@ impl TelemetryServer {
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));
-                if parameter("diag") == Some("1") {
+                let ekf = parameter("diag") == Some("1");
+                let crossings = parameter("crossings") == Some("1");
+                if ekf {
                     let now = (crate::uart_tasks::now_us() / 1000) as u32;
                     gps_state
                         .trial_until_ms
                         .store(now.wrapping_add(5000), Ordering::Relaxed);
                 }
                 let snapshot = gps_state.gps_log.lock().ok().map(|log| {
-                    log.snapshot(
-                        cursor,
-                        parameter("diag") == Some("1"),
-                        parameter("crossings") == Some("1"),
-                    )
+                    if compact == 3 && (ekf || crossings) {
+                        if let Some(page) = log.catchup(cursor) {
+                            return (page, true);
+                        }
+                    }
+                    (log.snapshot(cursor, ekf, crossings), false)
                 });
                 let mut response = req.into_response(
                     200,
@@ -542,8 +552,15 @@ impl TelemetryServer {
                         ("Cache-Control", "no-store"),
                     ],
                 )?;
-                if let Some(page) = snapshot {
-                    page.write_chunks(compact, |bytes| response.write_all(bytes))?;
+                if let Some((page, stream)) = snapshot {
+                    if stream {
+                        page.write_catchup(
+                            |seq| gps_state.gps_log.lock().ok()?.detail(seq, ekf, crossings),
+                            |bytes| response.write_all(bytes),
+                        )?;
+                    } else {
+                        page.write_chunks(compact, |bytes| response.write_all(bytes))?;
+                    }
                 } else {
                     response.write_all(b"null")?;
                 }
@@ -581,16 +598,28 @@ impl TelemetryServer {
         )?;
 
         // HTTP polling endpoint - includes fusion data for synchronized CSV export
+        // One request, one latest sample. No background sender, per-client log,
+        // or telemetry mutex held while the network is writing.
+        let live = state.clone();
+        server.ws_handler("/api/live", move |ws| {
+            use esp_idf_svc::ws::FrameType;
+            if ws.is_new() || ws.is_closed() {
+                return Ok(());
+            }
+            let mut request = [0u8; 1];
+            let frame = ws.recv(&mut request)?;
+            if !matches!(frame, (FrameType::Binary(false), 1)) || request != [1] {
+                return ws.send(FrameType::Close, &[]);
+            }
+            ws.send(FrameType::Text(false), live.telemetry_json().as_bytes())
+        })?;
+
         let state_poll = state.clone();
         server.fn_handler(
             "/api/telemetry",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
-                let json = if let Some(snapshot) = state_poll.telemetry_snapshot() {
-                    snapshot.to_json()
-                } else {
-                    r#"{"seq":0,"data":null}"#.to_string()
-                };
+                let json = state_poll.telemetry_json();
 
                 let mut response = req.into_response(
                     200,

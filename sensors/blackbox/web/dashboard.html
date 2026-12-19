@@ -4696,30 +4696,74 @@ async function poll(){
     const started=performance.now();
     try{
         const r=await requestDevice('/api/telemetry');if(!r.ok)throw new Error('Telemetry unavailable');
-        const j=await r.json();
-        if(j.data&&j.seq!==lastSeq){
-            if(j.f){
-                fusion.lon_imu=j.f.li||0;fusion.lon_gps=j.f.lg||0;fusion.gps_wt=j.f.gw||0;fusion.gps_rate=j.f.gr||0;
-                fusion.pitch_c=j.f.pc||0;fusion.pitch_cf=j.f.pf||0;fusion.roll_c=j.f.rc||0;fusion.roll_cf=j.f.rf||0;
-                fusion.tilt_x=j.f.tx||0;fusion.tilt_y=j.f.ty||0;
-            }
-            const b=atob(j.data),a=new Uint8Array(b.length);
-            for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
-            try{process(a.buffer,j.timing||null)}catch(error){if(typeof perfMonitor!=='undefined')perfMonitor.error();markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
-            lastSeq=j.seq;lastTelemetryAt=performance.now();telemetryUnavailable=false;
-            if(typeof syncPerformanceMode==='function'){
-                syncPerformanceMode();
-                perfMonitor.accept(lastTelemetryAt,j.seq,new DataView(a.buffer).getUint32(3,true),j.timing);
-            }
-            document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
-            $('liveDot').classList.add('on');
-            const linkStatus=$('stxt'),clusterLink=$('cluster-link');
-            const label=typeof slowLink!=='undefined'&&slowLink?'Delayed':'LIVE';
-            if(linkStatus.textContent!==label)linkStatus.textContent=label;
-            if(clusterLink.textContent!==label)clusterLink.textContent=label;
-        }
+        acceptTelemetry(await r.json(),false);
         setTimeout(poll,Math.max(0,33-(performance.now()-started)));
     }catch(e){if(typeof perfMonitor!=='undefined')perfMonitor.error();markTelemetryUnavailable('Offline');setTimeout(poll,500)}
+}
+
+function acceptTelemetry(j,socket){
+    if(j.data&&j.seq!==lastSeq){
+        if(j.f){
+            fusion.lon_imu=j.f.li||0;fusion.lon_gps=j.f.lg||0;fusion.gps_wt=j.f.gw||0;fusion.gps_rate=j.f.gr||0;
+            fusion.pitch_c=j.f.pc||0;fusion.pitch_cf=j.f.pf||0;fusion.roll_c=j.f.rc||0;fusion.roll_cf=j.f.rf||0;
+            fusion.tilt_x=j.f.tx||0;fusion.tilt_y=j.f.ty||0;
+        }
+        const b=atob(j.data),a=new Uint8Array(b.length);
+        for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+        try{process(a.buffer,j.timing||null)}catch(error){if(typeof perfMonitor!=='undefined')perfMonitor.error();markTelemetryUnavailable('Invalid data');console.error(error);setTimeout(poll,500);return}
+        lastSeq=j.seq;lastTelemetryAt=performance.now();telemetryUnavailable=false;
+        if(typeof syncPerformanceMode==='function'){
+            syncPerformanceMode();
+            perfMonitor.accept(lastTelemetryAt,j.seq,new DataView(a.buffer).getUint32(3,true),j.timing,socket);
+        }
+        document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
+        $('liveDot').classList.add('on');
+        const linkStatus=$('stxt'),clusterLink=$('cluster-link');
+        const label=typeof slowLink!=='undefined'&&slowLink?'Delayed':'LIVE';
+        if(linkStatus.textContent!==label)linkStatus.textContent=label;
+        if(clusterLink.textContent!==label)clusterLink.textContent=label;
+    }
+}
+
+// Live transport. WebSocket replies are FIFO, so each timestamp belongs
+// to exactly one request. Bound queued work even if GPS paging stalls.
+function startLiveTransport(){
+    if(typeof WebSocket==='undefined'||location.protocol!=='http:'||document.getElementById('demo-note'))return poll();
+    let ws;
+    try{ws=new WebSocket('ws://'+location.host+'/api/live')}catch{return poll()}
+    const pending=[],opened=performance.now(),request=new Uint8Array([1]);
+    let stopped=false,late=0;
+    function fallback(){
+        if(stopped)return;
+        stopped=true;
+        clearInterval(timer);
+        ws.close();
+        perfMonitor.error();
+        poll();
+    }
+    function tick(){
+        if(stopped)return;
+        const now=performance.now();
+        if(ws.readyState!==1){
+            if(now-opened>=1500)fallback();
+            return;
+        }
+        if(pending.length&&now-pending[0]>=1500)return fallback();
+        if(pending.length>=3||ws.bufferedAmount)return;
+        try{ws.send(request);pending.push(now)}catch{fallback()}
+    }
+    const timer=setInterval(tick,40);
+    ws.onerror=ws.onclose=fallback;
+    ws.onmessage=event=>{
+        if(stopped)return;
+        if(!pending.length)return fallback();
+        if(performance.now()-pending.shift()>300){
+            if(++late>=3)return fallback();
+            perfMonitor.error();return;
+        }
+        late=0;
+        try{acceptTelemetry(JSON.parse(event.data),true)}catch{fallback()}
+    };
 }
 
 // Diagnostics polling
@@ -5725,7 +5769,7 @@ function newPerformanceMonitor(capacity=4096){
         }
         key=next;previous=null;started=now;
     }
-    function accept(now,seq,device,timing){
+    function accept(now,seq,device,timing,socket=false){
         if(key===null||!uint(seq)||!uint(device)||!Number.isFinite(now))return;
         const b=bucket(key),boot=timing?.gps_boot_id;
         const perf=timing?.perf;
@@ -5739,6 +5783,7 @@ function newPerformanceMonitor(capacity=4096){
         if(previous?.seq===seq&&!restarted)return;
         if(!counts)b.missing++;
         b.samples++;
+        if(socket)b.socketSamples=(b.socketSamples||0)+1;
         const gap=now-(previous?.now??started);
         b.maxSilence=Math.max(b.maxSilence,gap);
         if(previous&&!restarted&&gap>0){
@@ -5766,7 +5811,7 @@ function newPerformanceMonitor(capacity=4096){
         const ms=sum(rows,'gap'),device=sum(valid,'elapsed');
         const hz=field=>device?round(1000*sum(valid,field)/device):null;
         const tail=k===key?Math.max(0,now-(previous?.now??started)):0;
-        return {mode,view,simulated:Number(b.simulated),samples_total:b.samples,intervals:n,
+        return {mode,view,simulated:Number(b.simulated),samples_total:b.samples,intervals:n,ws_samples_total:b.socketSamples||0,
             ui_seconds:round(ms/1000),ui_hz:ms?round(1000*n/ms):null,
             median_ms:n?round((gaps[(n-1)>>1]+gaps[n>>1])/2):null,
             p95_ms:n?round(gaps[Math.ceil(.95*n)-1]):null,worst_ms:n?round(gaps[n-1]):null,
@@ -5859,6 +5904,6 @@ openDB().then(async()=>{
 openTrackDB().catch(e=>console.log('Track DB error:',e));
 
 resize();setTimeout(()=>{resize();drawG()},50);
-poll();
+startLiveTransport();
 updateDiag();
 </script></body></html>

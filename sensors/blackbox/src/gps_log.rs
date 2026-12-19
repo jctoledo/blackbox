@@ -121,6 +121,29 @@ impl GpsLogSnapshot {
     pub fn write_chunks<E>(
         &self,
         compact: u8,
+        write: impl FnMut(&[u8]) -> Result<(), E>,
+    ) -> Result<(), E> {
+        self.write_rows(compact, self.details.iter().copied(), write)
+    }
+
+    /// Fetch the detail for each immutable event just before encoding it.
+    /// Never hold the device lock across serialization or a network write.
+    pub fn write_catchup<E>(
+        &self,
+        mut lookup: impl FnMut(u64) -> Option<Detail>,
+        write: impl FnMut(&[u8]) -> Result<(), E>,
+    ) -> Result<(), E> {
+        let rows = self
+            .events
+            .iter()
+            .filter_map(|event| lookup(event.seq).filter(|detail| detail.seq == event.seq));
+        self.write_rows(3, rows, write)
+    }
+
+    fn write_rows<E>(
+        &self,
+        compact: u8,
+        details: impl Iterator<Item = Detail>,
         mut write: impl FnMut(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
         let mut bytes=format!(
@@ -170,7 +193,7 @@ impl GpsLogSnapshot {
         } else if !self.details.is_empty() {
             bytes.extend_from_slice(b"],\"details\":[");
         }
-        for (i, d) in self.details.iter().enumerate() {
+        for (i, d) in details.enumerate() {
             if i > 0 {
                 bytes.push(b',');
             }
@@ -259,7 +282,7 @@ impl GpsLogSnapshot {
                     append(&mut bytes, &(d.seq, sample, d.crossing))
                 }
             } else {
-                append(&mut bytes, d)
+                append(&mut bytes, &d)
             }
             if bytes.len() >= 3072 {
                 write(&bytes)?;
@@ -437,13 +460,47 @@ impl GpsLog {
         ekf: bool,
         crossings: bool,
     ) -> GpsLogSnapshot {
-        // Bound the temporary copy on the HTTP task. Keep the full history
-        // and cursor so catch-up clients can drain successive smaller pages.
         let limit = if ekf || crossings {
             12
         } else {
             GPS_LOG_CAPACITY
         };
+        self.page(cursor, ekf, crossings, limit)
+    }
+
+    /// Only v3 clients with a valid continuation cursor use this path.
+    /// Preserve the 12-fix initial window and the original non-v3 contract.
+    pub fn catchup(&self, cursor: Option<(u32, u64)>) -> Option<GpsLogSnapshot> {
+        let (boot, seq) = cursor?;
+        if boot != self.boot_id || seq > self.published || self.published - seq <= 12 {
+            return None;
+        }
+        Some(self.page(cursor, false, false, 32))
+    }
+
+    pub fn detail(&self, seq: u64, ekf: bool, crossings: bool) -> Option<Detail> {
+        let offset = seq.checked_sub(self.details.front()?.seq)?;
+        let row = self.details.get(usize::try_from(offset).ok()?)?;
+        if row.seq != seq || seq > self.published {
+            return None;
+        }
+        let mut result = *row;
+        if !ekf {
+            result.ekf = None;
+        }
+        if !crossings {
+            result.crossing = None;
+        }
+        (result.ekf.is_some() || result.crossing.is_some()).then_some(result)
+    }
+
+    fn page(
+        &self,
+        cursor: Option<(u32, u64)>,
+        ekf: bool,
+        crossings: bool,
+        limit: usize,
+    ) -> GpsLogSnapshot {
         let after = cursor
             .filter(|(boot, seq)| *boot == self.boot_id && *seq <= self.published)
             .map_or(self.published.saturating_sub(limit as u64), |(_, seq)| seq);
@@ -669,6 +726,43 @@ mod tests {
         assert_eq!(j["details"][6][0], 7);
         assert_eq!(j["details"][6][1][1][5], -0.125);
         assert_eq!(j["details"][6][1][1][12], 0.02);
+    }
+
+    #[test]
+    fn catchup_streams_retained_details_without_skipping_raw_fixes() {
+        let mut log = GpsLog::new(9);
+        for i in 1..=100 {
+            log.stage(Default::default(), &GpsFix::default(), i);
+            log.finish(Some(EkfSample::default()));
+        }
+        assert!(log.catchup(None).is_none());
+        assert!(log.catchup(Some((8, 10))).is_none());
+        assert!(log.catchup(Some((9, 101))).is_none());
+        assert!(log.catchup(Some((9, 88))).is_none());
+        assert!(log.detail(40, false, true).is_none());
+        let page = log.catchup(Some((9, 25))).unwrap();
+        assert!(page.details.is_empty());
+        assert!(page.has_more);
+        assert_eq!(page.events.len(), 32);
+        assert_eq!(page.latest_seq, 57);
+        // Another fix arrives while the page is being sent. Sequence 37
+        // expires. Its raw event remains, with no substituted detail.
+        log.push(Default::default(), &GpsFix::default(), 101);
+        let mut bytes = Vec::new();
+        page.write_catchup(
+            |seq| log.detail(seq, true, false),
+            |data| {
+                bytes.extend_from_slice(data);
+                Ok::<_, ()>(())
+            },
+        )
+        .unwrap();
+        let data: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(data["events"][0][1], 26);
+        assert_eq!(data["details"][0][0], 38);
+        assert_eq!(data["details"][19][0], 57);
+        let next = log.catchup(Some((9, 57))).unwrap();
+        assert_eq!(next.events[0].seq, 58);
     }
 
     #[test]
