@@ -14,6 +14,8 @@ pub struct TimingTelemetry {
     pub gps_age_ms: Option<u32>,
     pub imu_age_ms: Option<u32>,
     pub gps_boot_id: Option<u32>,
+    pub reset_reason: u32,
+    pub heap_min: u32,
     pub gps_event: Option<crate::gps_log::GpsEvent>,
     pub gps_speed_mps: Option<f32>,
     pub ekf_speed_mps: Option<f32>,
@@ -111,15 +113,47 @@ pub fn telemetry_json(
     timing: &TimingTelemetry,
     fusion: Option<&FusionDiagnostics>,
 ) -> String {
-    let f = fusion.map(|f| {
-        serde_json::json!({
-            "li": f.lon_imu_filtered, "lg": f.gps_accel, "gw": f.gps_weight,
-            "gr": f.gps_rate, "pc": f.pitch_correction_deg, "pf": f.pitch_confidence * 100.0,
-            "rc": f.roll_correction_deg, "rf": f.roll_confidence * 100.0,
-            "tx": f.tilt_offset_x, "ty": f.tilt_offset_y
-        })
+    // Serialize in one pass. Building a JSON value tree allocates a map and
+    // owned keys for every nested object on the instrument hot path.
+    #[derive(serde::Serialize)]
+    struct Fusion {
+        li: f32,
+        lg: f32,
+        gw: f32,
+        gr: f32,
+        pc: f32,
+        pf: f32,
+        rc: f32,
+        rf: f32,
+        tx: f32,
+        ty: f32,
+    }
+    #[derive(serde::Serialize)]
+    struct Packet<'a> {
+        seq: u32,
+        data: &'a str,
+        timing: &'a TimingTelemetry,
+        f: Option<Fusion>,
+    }
+    let f = fusion.map(|v| Fusion {
+        li: v.lon_imu_filtered,
+        lg: v.gps_accel,
+        gw: v.gps_weight,
+        gr: v.gps_rate,
+        pc: v.pitch_correction_deg,
+        pf: v.pitch_confidence * 100.0,
+        rc: v.roll_correction_deg,
+        rf: v.roll_confidence * 100.0,
+        tx: v.tilt_offset_x,
+        ty: v.tilt_offset_y,
     });
-    serde_json::json!({"seq": seq, "data": data, "timing": timing, "f": f}).to_string()
+    serde_json::to_string(&Packet {
+        seq,
+        data,
+        timing,
+        f,
+    })
+    .expect("numeric telemetry")
 }
 
 pub fn diagnostics_json(d: &DiagnosticsSnapshot) -> String {
@@ -137,6 +171,7 @@ pub fn diagnostics_json(d: &DiagnosticsSnapshot) -> String {
             "yaw_sigma_deg": d.ekf_health.yaw_sigma_deg, "bias_x": d.ekf_health.bias_x, "bias_y": d.ekf_health.bias_y
         },
         "system": {
+            "reset_reason": d.system_health.reset_reason, "heap_min": d.system_health.min_heap_bytes,
             "heap_free": d.system_health.free_heap_bytes, "uptime_s": d.system_health.uptime_seconds,
             "tx_ok": d.system_health.telemetry_sent, "tx_fail": d.system_health.telemetry_failed
         },

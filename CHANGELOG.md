@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.16] - 2026-12-19
+
+### Changed
+- C3 reliability test. The dashboard marks the last speed as delayed after 300 ms without a new packet and clears it after 1.5 seconds. Invalid GPS or a failed connection still clears speed immediately.
+- Diagnostic choices persist in browser storage. Session CSVs include reset reason and minimum free heap.
+- Smaller diagnostic pages and reduced background work aim to keep the dashboard responsive. The M9N pauses optional trials and spaces prediction steps under queue pressure. No experimental estimator was promoted.
+- Compare refresh with recording off, ordinary recording and EKF diagnostics. Verify on hardware before relying on a performance improvement.
+
 ## [0.0.9-beta.15] - 2026-12-19
 
 ### Added

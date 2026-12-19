@@ -535,6 +535,8 @@ fn main() {
     let mut origin_ready = false;
     let mut coast_after_loss = false;
     let mut yaw_pending = false;
+    let mut load_guard = acquisition::LoadGuard::default();
+    let mut trials_running = false;
     let mut trial = Box::<inertial_trial::Trial>::default();
     let mut profile = sensor_fusion::lap_timer::LapMotion::default();
     let mut fresh_accel = false;
@@ -710,6 +712,13 @@ fn main() {
             // Update diagnostics state
             let uptime_s = now_ms / 1000;
             diagnostics.update_rates(now_ms, estimator.ekf.prediction_count());
+            // SAFETY: IDF queries take no pointers and return scalar values.
+            unsafe {
+                diagnostics.update_boot_health(
+                    esp_idf_svc::sys::esp_reset_reason() as u32,
+                    esp_idf_svc::sys::esp_get_minimum_free_heap_size(),
+                );
+            }
             diagnostics.update_system(free_heap, uptime_s, telem_count, fail_count);
 
             // EKF health: extract sigma from covariance diagonal
@@ -802,7 +811,21 @@ fn main() {
             log::warn!("Recalibration timed out, retaining previous bias");
         }
         // Never let a later IMU read affect an earlier GPS correction.
+        let requested = telemetry_state
+            .as_ref()
+            .is_some_and(|state| state.trials_requested(now_ms));
         for input in acquisition.batch() {
+            let delay = match &input {
+                Input::Queued(Event::Data(data)) => data.delay_us,
+                Input::Queued(Event::Gap(_, _)) => u32::MAX,
+                _ => 0,
+            };
+            let busy = load_guard.busy(uart_tasks::now_us(), delay);
+            let run_trials = requested && !busy;
+            if trials_running && !run_trials {
+                trial.reset();
+            }
+            trials_running = run_trials;
             if sensors.gps_parser.is_warmed_up() && !origin_ready {
                 estimator.ekf.reset_motion_origin();
                 origin_ready = true;
@@ -850,7 +873,7 @@ fn main() {
             let mut usable = true;
             let imu_batch = imu_read.and_then(|read| {
                 sensors.poll_imu(read, |sample, fresh, trailing| {
-                    if received.is_some() {
+                    if run_trials && received.is_some() {
                         usable &= fresh;
                         batch[count] = sample;
                         trial.trailing[count] = trailing as u32;
@@ -918,7 +941,7 @@ fn main() {
             let now_ms = (gps_now_us / 1000) as u32;
             let predict_at_us = gps_now_us;
             if let Some(dt) = estimator
-                .prediction_interval(predict_at_us, gps_updated || coast_after_loss)
+                .prediction_interval(predict_at_us, gps_updated || coast_after_loss, busy)
                 .filter(|_| origin_ready)
             {
                 let fresh = core::mem::take(&mut fresh_accel);
@@ -1060,9 +1083,13 @@ fn main() {
                                 window.pred_dy_m = Some(py - y);
                             }
                         }
-                        let started = uart_tasks::now_us();
-                        trial.predict(gps_now_us, &mut window);
-                        window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
+                        if run_trials {
+                            let started = uart_tasks::now_us();
+                            trial.predict(gps_now_us, &mut window);
+                            window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
+                        } else {
+                            window.trial_gaps = window.trial_gaps.saturating_add(1);
+                        }
                     }
                     // Always update position from GPS first (even when stationary)
                     // This prevents EKF from diverging during extended stops
@@ -1147,7 +1174,7 @@ fn main() {
                             if m9n {
                                 let utc = sensors.gps_parser.rmc_timing().utc_us;
                                 motion.observe(gps_now_us, utc, vx, vy);
-                                if window.rx_split == 1 {
+                                if run_trials && window.rx_split == 1 {
                                     let started = uart_tasks::now_us();
                                     trial.fix(gps_now_us, utc, speed, motion.slope(), &mut window);
                                     trial.observe(gps_now_us, vx, vy, motion.slope());

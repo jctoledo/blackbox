@@ -7,6 +7,22 @@ pub const CAPACITY: usize = 128;
 pub const MAX_AGE_US: u64 = 200_000;
 pub const MAX_PER_PASS: usize = 16;
 
+/// Shed optional work before the inbox reaches its 200 ms discard deadline.
+/// Use wall time for recovery so a batch of old packets cannot end it early.
+#[derive(Default)]
+pub struct LoadGuard {
+    recover_at: u64,
+}
+
+impl LoadGuard {
+    pub fn busy(&mut self, now: u64, delay: u32) -> bool {
+        if delay >= 30_000 {
+            self.recover_at = now.saturating_add(500_000);
+        }
+        now < self.recover_at
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Port {
     Imu,
@@ -189,6 +205,17 @@ mod tests {
             now += 2000;
         }
         assert!(q.pop(now).is_none());
+    }
+
+    #[test]
+    fn pressure_expires_only_after_half_a_second_of_clean_service() {
+        let mut guard = LoadGuard::default();
+        assert!(!guard.busy(1, 29_999));
+        assert!(guard.busy(2, 30_000));
+        assert!(guard.busy(100_000, 0));
+        assert!(guard.busy(200_000, 40_000));
+        assert!(guard.busy(699_999, 0));
+        assert!(!guard.busy(700_000, 0));
     }
 
     #[test]

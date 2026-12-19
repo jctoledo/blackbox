@@ -90,6 +90,8 @@ pub struct GpsTransportHealth {
 pub struct SystemHealth {
     /// Free heap memory (bytes)
     pub free_heap_bytes: u32,
+    pub reset_reason: u32,
+    pub min_heap_bytes: u32,
     /// System uptime (seconds)
     pub uptime_seconds: u32,
     /// Total telemetry packets sent successfully
@@ -399,6 +401,13 @@ impl DiagnosticsState {
             inner.gps_health.pdop = pdop;
             inner.gps_health.ref_lat = ref_lat;
             inner.gps_health.ref_lon = ref_lon;
+        }
+    }
+
+    pub fn update_boot_health(&self, reason: u32, min_heap: u32) {
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.system_health.reset_reason = reason;
+            inner.system_health.min_heap_bytes = min_heap;
         }
     }
 

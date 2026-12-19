@@ -124,7 +124,7 @@ test('recording reserves bandwidth for instruments while hidden diagnostics have
  await c.updateDiag();assert.equal(calls,1);
  c.captureRates={expected:25};await c.updateDiag();assert.equal(calls,1);
  visible=true;await c.updateDiag();assert.equal(calls,2);
- visible=false;c.rec=false;await c.updateDiag();assert.equal(calls,3);
+ visible=false;c.rec=false;await c.updateDiag();assert.equal(calls,2);
 });
 test('beta13 packet clocks, inertial probes and lap steps survive a compact page and CSV',()=>{
  const c=context(),b=batch([3]);b.compact=2;
@@ -152,4 +152,27 @@ test('beta15 trial columns keep missing horizons blank and preserve signed rotat
   assert.equal(line[header.indexOf(key)],String(value));
  }
  shadow[1][2][1].pop();assert.throws(()=>c.gpsRows(b,null,1000),/shadow/);
+});
+
+test('diagnostic choices survive reloads and do not silently re-enable after opt-out',()=>{
+ const values=new Map();
+ function load(){
+  const boxes={};
+  const c={$:id=>boxes[id]??={},localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)}};
+  vm.createContext(c);vm.runInContext(section('// Capture settings persist','// End capture settings.'),c);
+  return {c,boxes};
+ }
+ const a=load();
+ for(const box of Object.values(a.boxes)){box.checked=true;box.onchange()}
+ const b=load();assert.equal(b.c.recordFusionDiagnostics,true);assert.equal(b.c.recordCrossingDiagnostics,true);
+ const box=b.boxes['capture-fusion'];box.checked=false;box.onchange();
+ assert.equal(load().c.recordFusionDiagnostics,false);
+});
+
+test('session CSV retains boot health without EKF details or invented legacy values',()=>{
+ const c=context();
+ const [header,first,legacy]=c.samplesToCSV([{t:10,resetReason:5,minHeap:16000},{t:20}]).trimEnd().split('\n').map(line=>line.split(','));
+ for(const [key,value] of [['reset_reason','5'],['minimum_free_heap_bytes','16000']]){
+  assert.equal(first[header.indexOf(key)],value);assert.equal(legacy[header.indexOf(key)],'');
+ }
 });

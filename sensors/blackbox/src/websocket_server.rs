@@ -74,11 +74,12 @@ pub struct TelemetryServerState {
     gps_log: Mutex<crate::gps_log::GpsLog>,
     recording_metadata: Mutex<Option<crate::recording_metadata::RecordingMetadata>>,
     mount_command: AtomicU8,
-    mount_status: Mutex<String>,
+    mount_status: Mutex<Option<crate::calibration::CalibrationStatus>>,
     /// Latest telemetry packet with timing and fusion from the same sample
     telemetry_data: Mutex<TelemetrySnapshot>,
     /// Calibration requested flag
     calibration_requested: AtomicBool,
+    trial_until_ms: AtomicU32,
     /// Mode detection settings
     mode_settings: Mutex<ModeSettings>,
     /// Settings changed flag
@@ -99,9 +100,10 @@ impl TelemetryServerState {
             })),
             recording_metadata: Mutex::new(None),
             mount_command: AtomicU8::new(0),
-            mount_status: Mutex::new(String::from("{}")),
+            mount_status: Mutex::new(None),
             telemetry_data: Mutex::new(TelemetrySnapshot::default()),
             calibration_requested: AtomicBool::new(false),
+            trial_until_ms: AtomicU32::new(0),
             mode_settings: Mutex::new(ModeSettings::default()),
             settings_changed: AtomicBool::new(false),
             diagnostics_state: None,
@@ -118,9 +120,10 @@ impl TelemetryServerState {
             })),
             recording_metadata: Mutex::new(None),
             mount_command: AtomicU8::new(0),
-            mount_status: Mutex::new(String::from("{}")),
+            mount_status: Mutex::new(None),
             telemetry_data: Mutex::new(TelemetrySnapshot::default()),
             calibration_requested: AtomicBool::new(false),
+            trial_until_ms: AtomicU32::new(0),
             mode_settings: Mutex::new(ModeSettings::default()),
             settings_changed: AtomicBool::new(false),
             diagnostics_state: Some(diagnostics),
@@ -148,9 +151,8 @@ impl TelemetryServerState {
         self.mount_command.swap(0, Ordering::SeqCst)
     }
     pub fn publish_mount_status(&self, status: &crate::calibration::CalibrationStatus) {
-        if let (Ok(json), Ok(mut guard)) = (serde_json::to_string(status), self.mount_status.lock())
-        {
-            *guard = json;
+        if let Ok(mut guard) = self.mount_status.lock() {
+            *guard = Some(status.clone());
         }
     }
 
@@ -237,6 +239,14 @@ impl TelemetryServerState {
         if let Ok(mut log) = self.gps_log.lock() {
             log.finish(sample);
         }
+    }
+
+    pub fn trials_requested(&self, now_ms: u32) -> bool {
+        let remaining = self
+            .trial_until_ms
+            .load(Ordering::Relaxed)
+            .wrapping_sub(now_ms);
+        (1..=5000).contains(&remaining)
     }
 
     pub fn update_telemetry(
@@ -454,7 +464,7 @@ impl TelemetryServer {
             http_port: port,
             max_uri_handlers: 12,
             max_open_sockets: 8,
-            stack_size: 10240,
+            stack_size: 14336,
             ..Default::default()
         };
 
@@ -508,6 +518,12 @@ impl TelemetryServer {
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));
+                if parameter("diag") == Some("1") {
+                    let now = (crate::uart_tasks::now_us() / 1000) as u32;
+                    gps_state
+                        .trial_until_ms
+                        .store(now.wrapping_add(5000), Ordering::Relaxed);
+                }
                 let snapshot = gps_state.gps_log.lock().ok().map(|log| {
                     log.snapshot(
                         cursor,
@@ -620,8 +636,10 @@ impl TelemetryServer {
                 let body = mount_get
                     .mount_status
                     .lock()
-                    .map(|s| s.clone())
-                    .unwrap_or_else(|_| String::from("{}"));
+                    .ok()
+                    .and_then(|s| s.clone())
+                    .and_then(|s| serde_json::to_string(&s).ok())
+                    .unwrap_or_else(|| String::from("{}"));
                 let mut response = req.into_response(
                     200,
                     None,

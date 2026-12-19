@@ -1054,7 +1054,9 @@ body.cluster-view.cluster-forces .bbApp .bbDriveNumber.long{font-size:6cqw!impor
  body.cluster-view.cluster-forces .bbApp .bbGReadoutRow .bbGReadoutLbl{font-size:clamp(10px,2.5cqw,13px)}
 }
 /* Keep the live GPS status and reference labels from the production dashboard. */
-.bbSpeedStatus:empty,#view-dashboard .bbSpeedScale[hidden]{display:none}
+.bbSpeedStatus:empty{visibility:hidden}
+#view-dashboard .bbSpeedScale[hidden]{display:none}
+#speed[data-delayed="true"],#cluster-speed-value[data-delayed="true"]{color:var(--amber);opacity:.72}
 .bbLapHeading{display:contents}
 .bbLapActive{position:relative}
 .bbLapHeading .bbLapStop{position:absolute;right:12px;top:8px;z-index:1}
@@ -1954,6 +1956,7 @@ async function collectGpsLog(){
             const batch=await response.json();
             if(recording!==sessionId||!rec&&!recordingBusy)return;
             const result=gpsRows(batch,gpsCursor,Date.now());
+            if(owner&&result.rows.some(row=>Number.isFinite(row.ekf_update_us)))owner.lastDetailAt=performance.now();
             missed+=result.rows.reduce((n,r)=>n+(r.gpsMissing||0),0);
             if(chunkBuffer.length+result.rows.length>MAX_PENDING_SAMPLES){checkpointDrive(recordingContext,'interrupt');rec=false;recordingError='Recording stopped: too many unsaved samples. Keep this tab open and export.';return}
             chunkBuffer.push(...result.rows);recordingContext?.driveSession?.apply({owner:recording,type:'gps',rows:result.rows});gpsCursor=result.cursor;noteGpsLogHealth(recording,'connected',result.rows.length>0);if(typeof updatePerformanceRuns==='function')updatePerformanceRuns(result.rows);
@@ -2035,7 +2038,9 @@ async function loadLatestDrive(database,sessions){
 function updateRecUI(){
     if(typeof renderDrive==='function')renderDrive();
     if(typeof renderPerformanceRuns==='function')renderPerformanceRuns();
-    $('gps-log-status').textContent=gpsLogStatus;
+    const capture=typeof recordingContext!=='undefined'?recordingContext:null;
+    const ekf=!capture?.diagnostics?'EKF logging off':capture.lastDetailAt!=null&&performance.now()-capture.lastDetailAt<3000?'EKF rows received':'Waiting for EKF rows';
+    $('gps-log-status').textContent=(rec?ekf+' · ':'')+gpsLogStatus;
     const clusterRecording=$('cluster-recording');clusterRecording.textContent=rec?'● REC':'REC OFF';clusterRecording.classList.toggle('recording',rec);$('cluster-rec').textContent=clusterRecording.textContent;$('cluster-rec').classList.toggle('recording',rec);
     $('capture-fusion').disabled=rec||recordingBusy;
     $('capture-crossings').disabled=rec||recordingBusy;
@@ -2060,7 +2065,7 @@ function updateRecUI(){
 function samplesToCSV(samples,includeHeader=true){
     const keys=['t', 'sp', 'ax', 'ay', 'wz', 'mo', 'latg', 'lng', 'lat', 'lon', 'gpsOk', 'ekfX', 'ekfY', 'ekfYaw', 'gpsCourse', 'lon_imu', 'lon_gps', 'gps_wt', 'pitch_c', 'pitch_cf', 'roll_c', 'roll_cf', 'tilt_x', 'tilt_y', 'deviceTimeMs', 'lapTimeMs', 'lapCnt', 'lapFlags', 'lastLapMs', 'bestLapMs', 'gpsAgeMs', 'imuAgeMs', 'timingRevision', 'gpsBootId', 'gpsSeq', 'gpsHostUs', 'gpsUtcUs', 'gpsDate', 'gpsFractionDigits', 'gpsSynthetic', 'gpsElevationM', 'gpsSpeedMps', 'ekfSpeedMps'];
     const sources=['unavailable','ekf','gps'];
-    return (includeHeader?'time,speed,ax,ay,wz,mode,lat_g,lon_g,gps_lat,gps_lon,gps_valid,ekf_x,ekf_y,ekf_yaw,gps_course,lon_imu,lon_gps,gps_weight,pitch_corr,pitch_conf,roll_corr,roll_conf,tilt_x,tilt_y,device_time_ms,lap_time_ms,lap_count,lap_flags,last_lap_ms,best_lap_ms,gps_age_ms,imu_age_ms,timing_revision,gps_boot_id,gps_rmc_seq,gps_host_parse_us,gps_receiver_utc_us_of_day,gps_receiver_date_ddmmyy,gps_utc_fractional_digits,synthetic,gps_elevation_m,gps_speed_mps,ekf_speed_mps,display_speed_source\n':'')+samples.filter(r=>r.rowType!==1).map(r=>[...keys.map(k=>Number.isFinite(r[k])?r[k]:''),Number.isInteger(r.displaySpeedSource)?sources[r.displaySpeedSource]??'':''].join(',')).join('\n')+'\n';
+    return (includeHeader?'time,speed,ax,ay,wz,mode,lat_g,lon_g,gps_lat,gps_lon,gps_valid,ekf_x,ekf_y,ekf_yaw,gps_course,lon_imu,lon_gps,gps_weight,pitch_corr,pitch_conf,roll_corr,roll_conf,tilt_x,tilt_y,device_time_ms,lap_time_ms,lap_count,lap_flags,last_lap_ms,best_lap_ms,gps_age_ms,imu_age_ms,timing_revision,gps_boot_id,gps_rmc_seq,gps_host_parse_us,gps_receiver_utc_us_of_day,gps_receiver_date_ddmmyy,gps_utc_fractional_digits,synthetic,gps_elevation_m,gps_speed_mps,ekf_speed_mps,display_speed_source,reset_reason,minimum_free_heap_bytes\n':'')+samples.filter(r=>r.rowType!==1).map(r=>[...keys.map(k=>Number.isFinite(r[k])?r[k]:''),Number.isInteger(r.displaySpeedSource)?sources[r.displaySpeedSource]??'':'',Number.isInteger(r.resetReason)?r.resetReason:'',Number.isInteger(r.minHeap)?r.minHeap:''].join(',')).join('\n')+'\n';
 }
 
 async function exportCSV(){
@@ -4237,7 +4242,7 @@ let maximumFreshSpeed=null;
 let speed_ema=0,displaySessionStart=performance.now();
 // Speed display preferences. Stored/data-processing units remain unchanged.
 let speedUnit='km/h';try{if(localStorage.getItem('blackbox-speed-unit')==='mph')speedUnit='mph'}catch{}
-let liveSpeed=null,liveSpeedAt=null,speedStatus='Waiting for GPS';
+let liveSpeed=null,liveSpeedAt=null,speedStatus='Waiting for GPS',slowLink=false;
 function speedForDisplay(kmh,unit=speedUnit){return Math.round(kmh/(unit==='mph'?1.609344:1))}
 function renderSpeedValue(value){
     const scale=$('speed-scale');
@@ -4250,27 +4255,42 @@ function renderSpeedValue(value){
     for(const id of ['speed','cluster-speed-value'])if($(id).textContent!==digits)$(id).textContent=digits;
 }
 function renderLiveSpeed(){
-    if(liveSpeed!==null&&performance.now()-liveSpeedAt>300){
+    const age=liveSpeedAt===null?0:performance.now()-liveSpeedAt;
+    if(liveSpeed!==null&&age>1500){
         liveSpeed=null;
         speedStatus='No fresh data';
     }
+    // The retained number is display-only. Never refresh the sample clock,
+    // peak, CSV, force evidence or track position on a watchdog tick.
+    const delayed=liveSpeed!==null&&(slowLink||age>300);
+    if(delayed){
+        speedStatus='Last reading · slow link';
+        if($('stxt')?.textContent==='LIVE')$('stxt').textContent='Delayed';
+        if($('cluster-link')?.textContent==='LIVE')$('cluster-link').textContent='Delayed';
+    }
+    for(const id of ['speed','cluster-speed-value']){
+        const el=$(id);
+        if(el.dataset)el.dataset.delayed=String(delayed);
+    }
     const unavailable=liveSpeed===null;
     renderSpeedValue(unavailable?null:speedForDisplay(liveSpeed<1?0:liveSpeed));
-    if(unavailable)$('speed').classList.remove('peak');
+    if(unavailable||delayed)$('speed').classList.remove('peak');
+    if(delayed&&$('speed-scale'))$('speed-scale').hidden=true;
     const status=$('speed-status');
     if(status.textContent!==speedStatus)status.textContent=speedStatus;
     const clusterStatus=$('cluster-speed-status'),announcement=speedStatus||'GPS ready';
     if(clusterStatus.textContent!==announcement)clusterStatus.textContent=announcement;
     const clusterGps=$('cluster-gps'),rate=$('gpsHz').textContent;
     let clusterLabel=speedStatus;
-    if(!unavailable)clusterLabel=rate==='GPS --'?'GPS ready':rate;
+    if(!unavailable&&!delayed)clusterLabel=rate==='GPS --'?'GPS ready':rate;
     else if(speedStatus==='No fresh data')clusterLabel='No GPS data';
     else if(speedStatus==='Offline'||speedStatus==='Invalid data')clusterLabel='GPS —';
     if(clusterGps.textContent!==clusterLabel)clusterGps.textContent=clusterLabel;
-    if(clusterGps.dataset.unavailable!==String(unavailable))clusterGps.dataset.unavailable=String(unavailable);
+    if(clusterGps.dataset.unavailable!==String(unavailable||delayed))clusterGps.dataset.unavailable=String(unavailable||delayed);
 }
 function updateLiveSpeed(speed,status=''){
     const now=performance.now();
+    slowLink=speed!==null&&liveSpeed!==null&&liveSpeedAt!==null&&now-liveSpeedAt>300;
     liveSpeed=speed===null||liveSpeed===null||now-liveSpeedAt>300?speed:0.7*speed+0.3*liveSpeed;
     liveSpeedAt=now;
     speedStatus=status;
@@ -4484,7 +4504,7 @@ let lastTelemetryAt=null,telemetryUnavailable=false;
 function checkTelemetryFreshness(){
     const age=performance.now()-(lastTelemetryAt??telemetryStartedAt);
     if(age>300){
-        if(lastTelemetryAt!==null&&!telemetryUnavailable)updateLiveSpeed(null,'No fresh data');
+        if(lastTelemetryAt!==null&&!telemetryUnavailable&&typeof renderLiveSpeed==='function')renderLiveSpeed();
         clearForces('No fresh force data');
         if(typeof trackAutoDetector!=='undefined')trackAutoDetector.withdraw();
     }
@@ -4558,7 +4578,7 @@ function process(buf,timing=null){
     $('speed-maximum').textContent=maximumFreshSpeed===null?'—':speedForDisplay(maximumFreshSpeed);
 
     driveReadiness={at:performance.now(),gps:freshGps,imu:Number.isFinite(timing?.imu_age_ms)&&timing.imu_age_ms>=0&&timing.imu_age_ms<=200};
-    const modeUsable=forcesUsable(gpsOk,timing?.gps_age_ms,timing?.imu_age_ms);
+    const modeUsable=!(typeof slowLink!=='undefined'&&slowLink)&&forcesUsable(gpsOk,timing?.gps_age_ms,timing?.imu_age_ms);
     currentModeColor=getModeColorHex(modeUsable?mo:0);
     const el=$('maneuver');
     el.textContent=modeUsable?(MODES[mo]||'IDLE'):'—';
@@ -4579,10 +4599,10 @@ function process(buf,timing=null){
 
     // Vehicle acceleration convention: right = positive lateral, accel = positive
     // longitudinal; braking is drawn upward, matching the plot's text labels.
-    if(forcesUsable(gpsOk,timing?.gps_age_ms,timing?.imu_age_ms)){
+    if(modeUsable){
         trail.push({x:gx,y:-gy,t:motionNow});trail=trail.filter(p=>motionNow-p.t<TRAIL_DURATION_MS);
         $('force-status').textContent=Math.max(Math.abs(gx),Math.abs(gy))>currentScale?'Over scale':'';
-    }else clearForces(gpsOk!==1||!Number.isFinite(timing?.gps_age_ms)||timing.gps_age_ms>300?'Waiting for fresh GPS':!Number.isFinite(timing?.imu_age_ms)?'IMU freshness unavailable':'Waiting for fresh IMU');
+    }else clearForces(typeof slowLink!=='undefined'&&slowLink?'Slow link':gpsOk!==1||!Number.isFinite(timing?.gps_age_ms)||timing.gps_age_ms>300?'Waiting for fresh GPS':!Number.isFinite(timing?.imu_age_ms)?'IMU freshness unavailable':'Waiting for fresh IMU');
 
     lastGpsState=gpsOk;
     updateLapTimer(lapTimeMs,lapCnt,lapFlags,timing);
@@ -4594,6 +4614,7 @@ function process(buf,timing=null){
         const gpsSpeedMps=timing?.gps_speed_mps,ekfSpeedMps=timing?.ekf_speed_mps;
         const displaySpeedSource=timing?.display_speed_source;
         chunkBuffer.push({t:now,
+            resetReason:timing?.reset_reason??null,minHeap:timing?.heap_min??null,
             gpsSpeedMps:Number.isFinite(gpsSpeedMps)&&gpsSpeedMps>=0?gpsSpeedMps:null,
             ekfSpeedMps:Number.isFinite(ekfSpeedMps)&&ekfSpeedMps>=0?ekfSpeedMps:null,
             displaySpeedSource:Number.isInteger(displaySpeedSource)&&displaySpeedSource>=0&&displaySpeedSource<=2?(freshGps?displaySpeedSource:0):null,
@@ -4672,8 +4693,9 @@ async function poll(){
             document.body.classList.remove('telemetry-stale');$('connection-notice').hidden=true;
             $('liveDot').classList.add('on');
             const linkStatus=$('stxt'),clusterLink=$('cluster-link');
-            if(linkStatus.textContent!=='LIVE')linkStatus.textContent='LIVE';
-            if(clusterLink.textContent!=='LIVE')clusterLink.textContent='LIVE';
+            const label=typeof slowLink!=='undefined'&&slowLink?'Delayed':'LIVE';
+            if(linkStatus.textContent!==label)linkStatus.textContent=label;
+            if(clusterLink.textContent!==label)clusterLink.textContent=label;
         }
         setTimeout(poll,Math.max(0,33-(performance.now()-started)));
     }catch(e){markTelemetryUnavailable('Offline');setTimeout(poll,500)}
@@ -4697,7 +4719,7 @@ function rateClass(actual,expected){const pct=actual/expected;if(pct>=0.9)return
 async function updateDiag(){
     // The HTTP server also serves telemetry and the recording cursor.
     // Once configured, avoid background status transfers while driving.
-    if(rec&&captureRates?.expected&&!$('view-diagnostics').classList.contains('active'))return;
+    if(captureRates?.expected&&!$('view-diagnostics').classList.contains('active'))return;
     try{
         const r=await requestDevice('/api/diagnostics');
         const d=await r.json();
@@ -4746,7 +4768,7 @@ async function updateDiag(){
         txf.className='bbVal bbNum '+(d.system.tx_fail>0?'warn':'ok');
         const s=d.system.uptime_s;
         const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
-        $('uptime').textContent='Uptime: '+h+'h '+m+'m '+sec+'s';
+        $('uptime').textContent='Uptime: '+h+'h '+m+'m '+sec+'s'+(Number.isFinite(d.system.reset_reason)?' · Reset '+d.system.reset_reason+' · Min heap '+Math.floor(d.system.heap_min/1024)+' KB':'');
         if(d.fusion){
             $('lon-raw').textContent=d.fusion.lon_raw.toFixed(3)+' m/s²';
             $('lon-filt').textContent=d.fusion.lon_filtered.toFixed(3)+' m/s²';
@@ -4779,8 +4801,19 @@ $('menu-btn').onclick=()=>$('menu-overlay').classList.add('open');
 $('menu-overlay').onclick=e=>{if(e.target===$('menu-overlay'))$('menu-overlay').classList.remove('open')};
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('menu-overlay').classList.contains('open')){event.preventDefault();$('menu-overlay').classList.remove('open');$('menu-btn').focus()}});
 
-$('capture-fusion').onchange=event=>{recordFusionDiagnostics=event.target.checked};
-$('capture-crossings').onchange=event=>{recordCrossingDiagnostics=event.target.checked};
+// Capture settings persist across reloads, including after device restarts.
+function capturePreference(id,set){
+    const box=$(id),key='blackbox.'+id;
+    try{box.checked=localStorage.getItem(key)==='1'}catch{}
+    set(box.checked);
+    box.onchange=()=>{
+        set(box.checked);
+        try{localStorage.setItem(key,box.checked?'1':'0')}catch{}
+    };
+}
+capturePreference('capture-fusion',v=>recordFusionDiagnostics=v);
+capturePreference('capture-crossings',v=>recordCrossingDiagnostics=v);
+// End capture settings.
 $('menu-rec').onclick=$('diag-rec').onclick=async()=>{
     $('menu-overlay').classList.remove('open');
     if(rec)await stopRecording();else await startRecording();
