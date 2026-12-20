@@ -49,7 +49,7 @@ impl MountCalibration {
         })
     }
 }
-fn checksum(bytes: &[u8]) -> u32 {
+pub(crate) fn checksum(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
     for b in bytes {
         crc ^= *b as u32;

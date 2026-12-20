@@ -43,3 +43,5 @@ pub mod capture;
 
 #[path = "../../../sensors/blackbox/src/shadow21.rs"]
 pub mod shadow21;
+#[path = "../../../sensors/blackbox/src/speed_profile.rs"]
+pub mod speed_profile;

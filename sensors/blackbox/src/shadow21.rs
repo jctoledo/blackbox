@@ -1,5 +1,4 @@
-//! Calibration-only M9N trial. All state belongs to one recording.
-//! Compare speed before correction. Never feed this state into live estimation.
+//! M9N motion predictor. Navigation stays independent of speedometer calibration.
 use std::f32::consts::FRAC_PI_2;
 use ublox_gps::{GpsFix, RmcTiming};
 
@@ -427,5 +426,17 @@ mod tests {
             }
             assert!((point.0 - x).hypot(point.1 - y) < 0.0002);
         }
+    }
+}
+impl Shadow {
+    pub fn display(&self, now: u64, weight: u8, live: f32) -> Option<u16> {
+        let a = self.probes[0]?;
+        let age = now.checked_sub(a.t)?;
+        if a.flags == 2 || age > 80000 || self.step <= a.t || now.checked_sub(self.step)? > 25000 {
+            return None;
+        }
+        let candidate = a.forecast(age as f32 * 1e-6)[0];
+        crate::speed_profile::blended(weight, a.v, candidate, live)
+            .map(|v| (v * 360.).round() as u16)
     }
 }

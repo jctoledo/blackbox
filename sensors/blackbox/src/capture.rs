@@ -1,6 +1,7 @@
 //! Single-owner calibration recorder. No network I/O or allocation in the producer.
 use crate::gps_log::EkfSample;
 use crate::shadow21::Shadow;
+use crate::speed_profile::{Evidence, Profile};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -11,6 +12,7 @@ const LEASE_MS: u32 = 5000;
 
 struct Session {
     shadow: Vec<Shadow>,
+    check: Vec<Evidence>,
     owner: i32,
     serial: u32,
     drops: u32,
@@ -34,6 +36,7 @@ fn header(page: &mut [u8], serial: u32, drops: u32, kind: u8) {
 pub struct Capture {
     session: Mutex<Option<Session>>,
     deadline: AtomicU32,
+    completed: Mutex<Option<(i32, Vec<Evidence>)>>,
 }
 
 impl Capture {
@@ -85,8 +88,10 @@ impl Capture {
         if session.is_some() {
             return None;
         }
+        *self.completed.lock().ok()? = None;
         *session = Some(Session {
             shadow,
+            check: Vec::new(),
             owner,
             serial: 0,
             drops: 0,
@@ -99,6 +104,25 @@ impl Capture {
         Some(first)
     }
 
+    pub fn arm(&self, owner: i32, p: Profile) -> Option<()> {
+        let mut lock = self.session.lock().ok()?;
+        let s = lock.as_mut().filter(|s| s.owner == owner)?;
+        s.check.try_reserve_exact(1).ok()?;
+        s.check.push(Evidence {
+            profile: p,
+            ..Default::default()
+        });
+        Some(())
+    }
+    pub fn approve(&self, owner: i32, weight: u8) -> Option<Profile> {
+        let mut done = self.completed.lock().ok()?;
+        if done.as_ref()?.0 != owner {
+            return None;
+        }
+        let (_, mut checks) = done.take()?;
+        let check = checks.pop()?;
+        check.permits(weight).then_some(check.profile)
+    }
     pub fn close(&self, owner: i32) {
         if let Ok(mut session) = self.session.lock() {
             if session.as_ref().is_some_and(|s| s.owner == owner) {
@@ -123,7 +147,17 @@ impl Capture {
 
     pub fn sent(&self, owner: i32, mut page: Vec<u8>) {
         if page[14] == 2 {
-            self.close(owner);
+            if let Ok(mut lock) = self.session.lock() {
+                if let Some(s) = lock.as_mut().filter(|s| s.owner == owner) {
+                    if s.drops == 0 && !s.check.is_empty() {
+                        if let Ok(mut done) = self.completed.lock() {
+                            *done = Some((owner, std::mem::take(&mut s.check)));
+                        }
+                    }
+                    self.deadline.store(0, Ordering::Release);
+                    *lock = None;
+                }
+            }
         } else if page[14] == 0 {
             page.truncate(HEADER);
             if let Ok(mut session) = self.session.lock() {
@@ -139,7 +173,7 @@ impl Capture {
         kind: u8,
         time: u64,
         size: usize,
-        write: impl FnOnce(&mut Vec<u8>, Option<&mut Shadow>),
+        write: impl FnOnce(&mut Vec<u8>, Option<&mut Shadow>, Option<&mut Evidence>),
     ) {
         if !self.active() {
             return;
@@ -178,21 +212,27 @@ impl Capture {
         p.push(kind);
         p.extend_from_slice(&time.to_le_bytes());
         let offset = p.len();
-        write(p, s.shadow.first_mut());
+        write(p, s.shadow.first_mut(), s.check.first_mut());
         debug_assert!((size..=size + extra).contains(&(p.len() - offset)));
     }
 
     pub fn imu(&self, time: u64, packet: &[u8; 11], trailing: u8) {
-        self.push(packet[1] - 0x50, time, 7, |p, _| {
+        self.push(packet[1] - 0x50, time, 7, |p, _, _| {
             p.extend_from_slice(&packet[2..8]);
             p.push(trailing);
         });
     }
 
     pub fn gps(&self, t: u64, r: ublox_gps::RmcTiming, f: &ublox_gps::GpsFix) {
-        self.push(4, t, 41, |p, trial| {
+        self.push(4, t, 41, |p, trial, check| {
             if let Some(trial) = trial {
                 trial.gps(t, r, f);
+                if let Some(c) = check {
+                    c.speed = f.speed;
+                    if c.profile.pending != 0 {
+                        c.zero.gps(t, r, f);
+                    }
+                }
             }
             p.extend_from_slice(&r.sequence.to_le_bytes());
             p.extend_from_slice(&r.utc_us.unwrap_or(u64::MAX).to_le_bytes());
@@ -206,9 +246,12 @@ impl Capture {
     }
 
     pub fn prediction(&self, t: u64, flags: u8, values: [f32; 6]) {
-        self.push(5, t, 25, |p, trial| {
+        self.push(5, t, 25, |p, trial, check| {
             if let Some(trial) = trial {
                 trial.predict(t, flags, values);
+                if let Some(c) = check.filter(|c| c.profile.pending != 0) {
+                    c.zero.predict(t, flags, [values[0], 0., 0., 0., 0., 0.]);
+                }
             }
             p.push(flags);
             for v in values {
@@ -218,7 +261,7 @@ impl Capture {
     }
 
     pub fn fix(&self, t: u64, sequence: u32, e: &EkfSample, covariance: &[f32; 7]) {
-        self.push(6, t, 98, |p, trial| {
+        self.push(6, t, 98, |p, trial, check| {
             p.extend_from_slice(&sequence.to_le_bytes());
             for value in [
                 e.ekf_pred_east_mps,
@@ -251,7 +294,19 @@ impl Capture {
                     && e.ekf_gain_east.is_some_and(f32::is_finite)
                     && e.ekf_pred_east_mps.is_finite()
                     && e.ekf_pred_north_mps.is_finite();
+                let mut check = check;
+                let mut zero = None;
+                if let Some(c) = check.as_mut().filter(|c| c.profile.pending != 0) {
+                    c.zero.fix(t, sequence, valid, |r| {
+                        if r.target == 0 {
+                            zero = Some(r.values[0])
+                        }
+                    });
+                }
                 trial.fix(t, sequence, valid, |row| {
+                    if let Some(c) = check.as_mut() {
+                        c.score(&row, e.ekf_pred_east_mps.hypot(e.ekf_pred_north_mps), zero);
+                    }
                     p.push(10);
                     p.extend_from_slice(&t.to_le_bytes());
                     p.extend_from_slice(&sequence.to_le_bytes());
@@ -268,7 +323,7 @@ impl Capture {
     }
 
     pub fn health(&self, t: u64, values: [u32; 6]) {
-        self.push(7, t, 24, |p, _| {
+        self.push(7, t, 24, |p, _, _| {
             for v in values {
                 p.extend_from_slice(&v.to_le_bytes());
             }
@@ -276,9 +331,12 @@ impl Capture {
     }
 
     pub fn gap(&self, t: u64, lost: u32) {
-        self.push(8, t, 4, |p, trial| {
+        self.push(8, t, 4, |p, trial, check| {
             if let Some(trial) = trial {
                 trial.reset();
+            }
+            if let Some(c) = check {
+                c.invalid = true;
             }
             p.extend_from_slice(&lost.to_le_bytes())
         });

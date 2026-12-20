@@ -27,6 +27,7 @@ mod recording_metadata_device;
 mod rgb_led;
 mod shadow;
 mod shadow21;
+mod speed_profile;
 mod speed_trust;
 mod system;
 mod telemetry_http;
@@ -537,6 +538,31 @@ fn main() {
     let acquisition = Acquisition::start(imu_uart, gps_uart, schedule.is_some());
     let mut recalibration: Option<imu_bias_collection::BiasCollection> = None;
     let mut window = gps_log::EkfSample::default();
+    let compatible = m9n
+        && gps_setup.verified
+        && matches!(acquisition, Acquisition::Split(_))
+        && detected_baud != 0
+        && mount_storage.is_some();
+    let context = |mount: calibration::MountCalibration| {
+        let mut b = mount.encode().to_vec();
+        b.extend(detected_baud.to_le_bytes());
+        b.extend(option_env!("GITHUB_SHA").unwrap_or("speed23").as_bytes());
+        calibration::checksum(&b)
+    };
+    let mut binding = context(saved_mount);
+    let mut speed = compatible.then(|| {
+        mount_storage
+            .as_ref()
+            .and_then(|s| s.profile(binding))
+            .unwrap_or_default()
+    });
+    let mut parked_since = None;
+    if let Some(ref mut m) = recording_metadata {
+        m.speed23 = speed;
+        if let Some(s) = &telemetry_state {
+            s.publish_recording_metadata(m.clone());
+        }
+    }
     let mut origin_ready = false;
     let mut coast_after_loss = false;
     let mut yaw_pending = false;
@@ -592,6 +618,12 @@ fn main() {
                         mount_storage.as_mut().ok_or(())?.save(bytes)
                     });
                     if changed {
+                        binding = context(mount_calibrator.status.saved);
+                        speed = compatible.then_some(speed_profile::Profile::default());
+                        sensors.speedometer = None;
+                        if let Some(m) = recording_metadata.as_mut() {
+                            m.speed23 = speed;
+                        }
                         sensor_fusion.set_mount_yaw(mount_calibrator.status.saved.yaw_offset);
                         if let Some(ref mut snapshot) = recording_metadata {
                             let saved = mount_calibrator.status.saved;
@@ -843,6 +875,64 @@ fn main() {
                     ),
             );
         }
+        if let Some(state) = &telemetry_state {
+            use std::sync::atomic::Ordering;
+            let parked = mount_calibrator.status.parked && state.speed_idle(now_ms);
+            if !parked {
+                parked_since = None;
+            }
+            let stable = parked && now_ms.wrapping_sub(*parked_since.get_or_insert(now_ms)) >= 3000;
+            if state.speed_result.load(Ordering::Acquire) == 1 {
+                if let Ok(mut request) = state.speed_request.lock() {
+                    if let Some((start, before, action)) = *request {
+                        if speed != Some(before)
+                            || now_ms.wrapping_sub(start) > 900000
+                            || (action < 75 && !parked)
+                        {
+                            *request = None;
+                            state.speed_result.store(5, Ordering::Release);
+                        } else if stable {
+                            let next = recording_metadata
+                                .as_ref()
+                                .and_then(|m| before.change(m.boot_id, action));
+                            let saved = next.filter(|&p| {
+                                mount_storage
+                                    .as_mut()
+                                    .is_some_and(|s| s.save_profile(binding, p))
+                            });
+                            let result = if let Some(p) = saved {
+                                speed = Some(p);
+                                if let Some(m) = recording_metadata.as_mut() {
+                                    m.speed23 = speed;
+                                    state.publish_recording_metadata(m.clone());
+                                }
+                                sensors.speedometer = None;
+                                if action < 75 {
+                                    6
+                                } else if p.pending == 0 {
+                                    4
+                                } else if p.first == 0 {
+                                    2
+                                } else {
+                                    3
+                                }
+                            } else {
+                                5
+                            };
+                            *request = None;
+                            state.speed_result.store(result, Ordering::Release);
+                        }
+                    }
+                }
+            }
+        }
+        if capture.is_some() {
+            sensors.speedometer = None
+        } else if sensors.speedometer.is_none() {
+            if let Some(p) = speed.filter(|p| p.active != 0) {
+                sensors.speedometer = Some((Box::default(), p.active));
+            }
+        }
         let requested = capture.is_none()
             && telemetry_state
                 .as_ref()
@@ -867,6 +957,9 @@ fn main() {
                 Input::Direct(imu, gps) => (Some(Read::Direct(imu)), Some(Read::Direct(gps)), None),
                 Input::Idle(at) => (None, None, Some(*at)),
                 Input::Queued(Event::Gap(lost, errors)) => {
+                    if let Some((s, _)) = &mut sensors.speedometer {
+                        s.reset();
+                    }
                     if let Some(recorder) = capture {
                         recorder.gap(uart_tasks::now_us(), *lost);
                     }
@@ -964,6 +1057,9 @@ fn main() {
                 sensors.poll_gps(read, telemetry_state.as_deref(), &diagnostics)
             });
             if sensors.take_gps_discontinuity() {
+                if let Some((s, _)) = &mut sensors.speedometer {
+                    s.reset();
+                }
                 sensors.prediction_anchor = None;
                 profile = Default::default();
                 trial.reset();
@@ -1029,6 +1125,13 @@ fn main() {
                                     [dt, forward, ax_e, ay_e, heading_rate, az_b],
                                 );
                             }
+                            if let Some((s, _)) = &mut sensors.speedometer {
+                                s.predict(
+                                    predict_at_us,
+                                    u8::from(fresh),
+                                    [dt, forward, ax_e, ay_e, heading_rate, az_b],
+                                );
+                            }
                             window.imu_forward_cal_dv_mps += forward * dt;
                             window.imu_east_dv_mps += ax_e * dt;
                             window.imu_north_dv_mps += ay_e * dt;
@@ -1046,6 +1149,9 @@ fn main() {
                     estimator.ekf.coast(dt);
                 }
                 if coast {
+                    if let Some((s, _)) = &mut sensors.speedometer {
+                        s.reset();
+                    }
                     if let Some(recorder) = capture {
                         recorder.prediction(predict_at_us, 2, [dt, 0.0, 0.0, 0.0, 0.0, 0.0]);
                     }
@@ -1280,11 +1386,26 @@ fn main() {
                             &estimator.ekf.p,
                         );
                     }
+                    if let Some((s, _)) = &mut sensors.speedometer {
+                        let r = sensors.gps_parser.rmc_timing();
+                        s.gps(gps_now_us, r, sensors.gps_parser.last_fix());
+                        s.fix(
+                            gps_now_us,
+                            r.sequence,
+                            window.ekf_coasts == 0
+                                && window.ekf_gain_east.is_some_and(f32::is_finite)
+                                && window.rx_split == 1,
+                            |_| {},
+                        );
+                    }
                     update = Some(core::mem::take(&mut window));
                 }
                 // GGA and GSA also complete sentences. Only a new fix can
                 // withdraw motion evidence here. Stream loss resets it above.
                 if is_new_fix && update.is_none_or(|w| w.ekf_r_vel.is_none()) {
+                    if let Some((s, _)) = &mut sensors.speedometer {
+                        s.reset();
+                    }
                     trial.reset();
                     motion = Default::default();
                 }

@@ -72,6 +72,8 @@ pub use crate::telemetry_http::TimingTelemetry;
 /// Shared state for telemetry server
 pub struct TelemetryServerState {
     pub capture: crate::capture::Capture,
+    pub speed_request: Mutex<Option<(u32, crate::speed_profile::Profile, u8)>>,
+    pub speed_result: AtomicU8,
     capture_ready: AtomicBool,
     recording_until: AtomicU32,
     gps_log: Mutex<crate::gps_log::GpsLog>,
@@ -99,6 +101,8 @@ impl TelemetryServerState {
     pub fn new() -> Self {
         Self {
             capture: Default::default(),
+            speed_request: Mutex::new(None),
+            speed_result: AtomicU8::new(0),
             capture_ready: AtomicBool::new(false),
             recording_until: AtomicU32::new(0),
             gps_log: Mutex::new(crate::gps_log::GpsLog::new(unsafe {
@@ -122,6 +126,8 @@ impl TelemetryServerState {
     pub fn with_diagnostics(diagnostics: Arc<DiagnosticsState>) -> Self {
         Self {
             capture: Default::default(),
+            speed_request: Mutex::new(None),
+            speed_result: AtomicU8::new(0),
             capture_ready: AtomicBool::new(false),
             recording_until: AtomicU32::new(0),
             gps_log: Mutex::new(crate::gps_log::GpsLog::new(unsafe {
@@ -251,6 +257,17 @@ impl TelemetryServerState {
         }
     }
 
+    pub fn speed_idle(&self, now: u32) -> bool {
+        self.capture_ready.load(Ordering::Acquire)
+            && !self.capture.active()
+            && !(1..=5000).contains(
+                &self
+                    .recording_until
+                    .load(Ordering::Acquire)
+                    .wrapping_sub(now),
+            )
+    }
+
     pub fn set_capture_ready(&self, ready: bool) {
         self.capture_ready.store(ready, Ordering::Release);
     }
@@ -271,6 +288,8 @@ impl TelemetryServerState {
     ) {
         if let Ok(log) = self.gps_log.lock() {
             let (boot_id, event) = log.latest();
+            let result = self.speed_result.load(Ordering::Acquire);
+            timing.sc = (result != 0).then_some(result);
             timing.gps_boot_id = Some(boot_id);
             timing.gps_event = event;
             if let Some(perf) = &mut timing.perf {
@@ -542,9 +561,47 @@ impl TelemetryServer {
             let frame = ws.recv(&mut buf)?;
             let now = (crate::uart_tasks::now_us() / 1000) as u32;
             let page = match (frame, buf[0]) {
-                ((FrameType::Binary(false), 9), 1) if buf[1..] == key.to_be_bytes() => {
+                ((FrameType::Binary(false), 9), 8) if buf[1..] == key.to_be_bytes() => {
+                    let p = logger
+                        .recording_metadata
+                        .lock()
+                        .ok()
+                        .and_then(|m| m.as_ref()?.speed23);
+                    let msg =
+                        serde_json::to_string(&(p, logger.speed_result.load(Ordering::Acquire)))
+                            .unwrap_or_default();
+                    return ws.send(FrameType::Text(false), msg.as_bytes());
+                }
+                ((FrameType::Binary(false), 9), action @ (4..=6 | 75..=100))
+                    if buf[1..] == key.to_be_bytes() =>
+                {
+                    let p = if action >= 75 {
+                        capture.approve(owner, action)
+                    } else {
+                        logger
+                            .recording_metadata
+                            .lock()
+                            .ok()
+                            .and_then(|m| m.as_ref()?.speed23)
+                    };
+                    if let Some(p) = p.filter(|_| logger.speed_idle(now)) {
+                        if let Ok(mut r) = logger.speed_request.lock() {
+                            if r.is_none() {
+                                *r = Some((now, p, action));
+                                logger.speed_result.store(1, Ordering::Release);
+                                drop(r);
+                                return ws.send(FrameType::Text(false), b"queued");
+                            }
+                        }
+                    }
+                    return ws.send(FrameType::Text(false), b"held");
+                }
+                ((FrameType::Binary(false), 9), start @ (1 | 7))
+                    if buf[1..] == key.to_be_bytes() =>
+                {
                     let until = logger.recording_until.load(Ordering::Acquire);
-                    if !logger.capture_ready.load(Ordering::Acquire)
+                    if logger.speed_result.load(Ordering::Acquire) == 1
+                        || !logger.capture_ready.load(Ordering::Acquire)
                         || (1..=5000).contains(&until.wrapping_sub(now))
                         || capture.active()
                     {
@@ -557,7 +614,15 @@ impl TelemetryServer {
                         .and_then(|m| m.clone());
                     metadata.and_then(|m| {
                         let data = serde_json::to_vec(&m).ok()?;
-                        capture.start(owner, now, &data, m.gps.configured_rate_hz == 25)
+                        let page =
+                            capture.start(owner, now, &data, m.gps.configured_rate_hz == 25)?;
+                        if let (7, Some(p)) = (start, m.speed23) {
+                            if capture.arm(owner, p).is_none() {
+                                capture.close(owner);
+                                return None;
+                            }
+                        }
+                        Some(page)
                     })
                 }
                 ((FrameType::Binary(false), 1), action @ (2 | 3)) => {

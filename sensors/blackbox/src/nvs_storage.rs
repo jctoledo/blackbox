@@ -31,3 +31,33 @@ impl NvsStorage {
             .map_err(|_| ())
     }
 }
+
+use crate::speed_profile::Profile;
+impl NvsStorage {
+    pub fn profile(&self, context: u32) -> Option<Profile> {
+        let mut buf = [0u8; 256];
+        let b = self.nvs.get_raw("speed23", &mut buf).ok()??;
+        if b.len() < 9
+            || b[..4] != context.to_le_bytes()
+            || b[b.len() - 4..] != crate::calibration::checksum(&b[..b.len() - 4]).to_le_bytes()
+        {
+            return None;
+        }
+        let p: Profile = serde_json::from_slice(&b[4..b.len() - 4]).ok()?;
+        p.valid().then_some(p)
+    }
+    pub fn save_profile(&mut self, context: u32, p: Profile) -> bool {
+        if !p.valid() {
+            return false;
+        }
+        let Ok(data) = serde_json::to_vec(&p) else {
+            return false;
+        };
+        let mut b = context.to_le_bytes().to_vec();
+        b.extend(data);
+        b.extend(crate::calibration::checksum(&b).to_le_bytes());
+        b.len() <= 256
+            && self.nvs.set_raw("speed23", &b).is_ok()
+            && self.profile(context) == Some(p)
+    }
+}

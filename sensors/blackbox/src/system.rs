@@ -42,6 +42,7 @@ pub struct SensorManager {
     last_angle_us: u64,
     stationary: crate::imu_evidence::StationaryTracker,
     gps_timing: GpsTimingQueue,
+    pub speedometer: Option<(Box<crate::shadow21::Shadow>, u8)>,
     pub prediction_anchor: Option<(u64, f32, f32)>,
     gps_continuity: crate::gps_ingest::Continuity,
 }
@@ -56,6 +57,7 @@ impl SensorManager {
             last_angle_us: 0,
             stationary: crate::imu_evidence::StationaryTracker::default(),
             gps_timing: GpsTimingQueue::new(),
+            speedometer: None,
             prediction_anchor: None,
             gps_continuity: Default::default(),
         }
@@ -735,6 +737,16 @@ impl TelemetryPublisher {
                 gps_speed_mps: (sensors.gps_is_fresh(now_ms) && fix.speed.is_finite())
                     .then_some(fix.speed),
                 ekf_speed_mps: ekf_speed.is_finite().then_some(ekf_speed),
+                sc: None,
+                sv: sensors.speedometer.as_ref().and_then(|(trial, w)| {
+                    if speed_source != VelocitySource::Ekf
+                        || sensors.prediction_anchor.is_none()
+                        || !sensors.gps_is_fresh(now_ms)
+                    {
+                        return None;
+                    }
+                    trial.display(crate::uart_tasks::now_us(), *w, speed_ms)
+                }),
                 display_speed_source: Some(speed_source as u8),
                 map_motion: None,
                 map_rates: None,
