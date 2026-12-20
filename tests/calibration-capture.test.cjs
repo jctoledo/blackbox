@@ -172,6 +172,7 @@ test('bounded fit, fresh boot evidence and pooled tails',async()=>{
     const state={q:{speed:{profile:{fit:1,first:2,pending:91},rows:a,n:3200}},
         info:{boot:2,seconds:{moving:301,accel:15,brake:15,left:9,right:9,steady:50}}};
     assert.match(await c.assess(state),/new device boot/);
+    c.analyze=async({sets,weight,active})=>c.evaluateSpeed(sets,weight,active);
     state.info.boot=3;c.previousEvidence=async()=>null;
     assert.match(await c.assess(state),/Missing first/);
     state.info.lost=1;assert.match(await c.assess(state),/Insufficient/);
@@ -187,4 +188,24 @@ test('score only a matched forecast before correction within 80 ms',()=>{
     c.inspect(frame(2,0,p),2,q);assert.equal(q.speed.n,1);
     assert.equal(q.speed.rows[0],10);assert.equal(q.speed.rows[1],5);
     assert.ok(Math.abs(q.speed.rows[2]-9.99)<.001);
+});
+
+test('analysis worker runs isolated from the device and handles incomplete files',async()=>{
+    const {c}=run();
+    let src;
+    c.Blob=class{constructor(parts){src=parts[0]}};
+    c.URL={createObjectURL(){return 'local'},revokeObjectURL(){}};
+    c.Worker=class{
+        terminate(){}
+        postMessage(data){
+            assert.doesNotMatch(src,/0102030405060708|WebSocket/);
+            const ctx={postMessage:data=>this.onmessage({data})};
+            vm.runInNewContext(src,ctx);
+            ctx.onmessage({data});
+        }
+    };
+    const result=await c.analyze({sets:[evidence(),evidence()],weight:91,active:0});
+    assert.equal(result.reason,'');assert.equal(result.scores[0].n,6400);
+    await assert.rejects(c.analyze({file:{size:0}}));
+    assert.deepEqual([...c.command(91,257)],[91,1,2,3,4,5,6,7,8,1,1,0,0]);
 });

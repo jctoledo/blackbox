@@ -557,11 +557,11 @@ impl TelemetryServer {
             if ws.is_new() {
                 return Ok(());
             }
-            let mut buf = [0u8; 9];
+            let mut buf = [0u8; 13];
             let frame = ws.recv(&mut buf)?;
             let now = (crate::uart_tasks::now_us() / 1000) as u32;
             let page = match (frame, buf[0]) {
-                ((FrameType::Binary(false), 9), 8) if buf[1..] == key.to_be_bytes() => {
+                ((FrameType::Binary(false), 9), 8) if buf[1..9] == key.to_be_bytes() => {
                     let p = logger
                         .recording_metadata
                         .lock()
@@ -572,8 +572,8 @@ impl TelemetryServer {
                             .unwrap_or_default();
                     return ws.send(FrameType::Text(false), msg.as_bytes());
                 }
-                ((FrameType::Binary(false), 9), action @ (4..=6 | 75..=100))
-                    if buf[1..] == key.to_be_bytes() =>
+                ((FrameType::Binary(false), 13), action @ (4..=6 | 75..=100))
+                    if buf[1..9] == key.to_be_bytes() =>
                 {
                     let p = if action >= 75 {
                         capture.approve(owner, action)
@@ -584,7 +584,9 @@ impl TelemetryServer {
                             .ok()
                             .and_then(|m| m.as_ref()?.speed23)
                     };
-                    if let Some(p) = p.filter(|_| logger.speed_idle(now)) {
+                    if let Some(p) = p.filter(|p| {
+                        logger.speed_idle(now) && p.generation.to_le_bytes() == buf[9..13]
+                    }) {
                         if let Ok(mut r) = logger.speed_request.lock() {
                             if r.is_none() {
                                 *r = Some((now, p, action));
@@ -597,7 +599,7 @@ impl TelemetryServer {
                     return ws.send(FrameType::Text(false), b"held");
                 }
                 ((FrameType::Binary(false), 9), start @ (1 | 7))
-                    if buf[1..] == key.to_be_bytes() =>
+                    if buf[1..9] == key.to_be_bytes() =>
                 {
                     let until = logger.recording_until.load(Ordering::Acquire);
                     if logger.speed_result.load(Ordering::Acquire) == 1

@@ -47,6 +47,8 @@ select{display:block;width:100%;margin-top:6px;padding:12px;font:inherit;border-
 </details>
 <div id="library"><h2>Saved on this browser</h2>
 <p>Export the binary file for offline replay. Interrupted captures keep their saved batches. Clearing site data removes recordings.</p>
+<button id="cancel" hidden>Cancel analysis</button>
+<details><summary>Analyze a binary file locally</summary><input type="file" id="import" accept=".bbc"><p>Review only. Imported data cannot change the device.</p></details>
 <div id="list"></div></div>
 </main>
 <script>
@@ -113,6 +115,82 @@ function evaluateSpeed(sets,w,active){
     }
     return result;
 }
+// Offline review is read-only. No worker has the capture key or a write path.
+async function reviewWorker({data:{file,id,sets,weight,active}}){
+    try{
+        if(sets){postMessage({score:evaluateSpeed(sets,weight,active)});return}
+        const q=coverage();q.auto=true;
+        let n=0,done=false;
+        function accept(buf){
+            if(done)throw Error('Data after terminal batch');
+            const r=inspect(buf,n++,q);
+            if(!q.speed||r.lost||r.drops||q.speed.invalid)throw Error('Need complete beta.23 M9N data without loss');
+            done=r.kind===2;
+            if(n%500===0)postMessage({progress:n});
+        }
+        if(file){
+            const reader=new FileReaderSync();
+            let k=0;
+            while(k<file.size){
+                const header=reader.readAsArrayBuffer(file.slice(k,k+16));
+                const end=k+16+new DataView(header).getUint16(12,true);
+                if(end>file.size||end-k>4096)throw Error('Truncated batch');
+                accept(reader.readAsArrayBuffer(file.slice(k,end)));k=end;
+            }
+        }else{
+            await new Promise((resolve,reject)=>{
+                const open=indexedDB.open('blackbox-calibration',2);
+                open.onerror=()=>reject(open.error);
+                open.onsuccess=()=>{
+                    const tx=open.result.transaction('pages');
+                    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+                    const request=tx.objectStore('pages').openCursor(range(id));
+                    request.onsuccess=()=>{
+                        try{const cur=request.result;if(cur){accept(cur.value);cur.continue()}}
+                        catch(e){reject(e);tx.abort()}
+                    };
+                };
+            });
+        }
+        if(!done||!q.speed)throw Error('Incomplete capture');
+        if(missing(q).length)throw Error(coverageText(q));
+        const s=q.speed,rows=s.rows.slice(0,s.n*8),w=s.profile.pending||fitWeight(rows);
+        if(!w||s.n<3000)throw Error('Need more speed changes');
+        const result=evaluateSpeed([rows],w,s.profile.active);
+        if(!result.scores)throw Error(result.reason);
+        const [a,b,...gps]=result.scores;
+        postMessage({message:'Review only · '+w+'% EKF · '+a.n+' fixes · RMSE km/h · fitted '+a.rmse.toFixed(3)+' · standard '+b.rmse.toFixed(3)+' · GPS '+Math.min(...gps.slice(0,4).map(x=>x.rmse)).toFixed(3)+' · p95 '+a.p95.toFixed(3)+' · '+(result.reason||'Requires independent validation')});
+    }catch(e){postMessage({error:e?.message||'Could not read calibration'})}
+}
+let stopReview=null;
+function analyze(input){
+    return new Promise((resolve,reject)=>{
+        const code='const goals='+JSON.stringify(goals)+',labels='+JSON.stringify(labels)+';'+
+            [coverage,breakCoverage,observe,observeSpeed,inspect,range,fitWeight,evaluateSpeed,missing,coverageText,reviewWorker].join('\n')+';onmessage=reviewWorker;';
+        const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+        let worker;
+        try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+        const end=(error,value)=>{
+            clearTimeout(timer);worker.terminate();stopReview=null;
+            if(error)reject(Error(error));else resolve(value);
+        };
+        const timer=setTimeout(()=>end('Analysis timeout'),input.sets?4500:60000);
+        stopReview=()=>end('Analysis cancelled');
+        worker.onerror=()=>end('Analysis unavailable');
+        worker.onmessage=({data})=>{
+            if(data.progress){issue('Analyzing · '+data.progress+' batches');return}
+            end(data.error,data.message||data.score);
+        };
+        worker.postMessage(input);
+    });
+}
+async function review(input){
+    if(current||stopReview)return;
+    el('action').disabled=true;el('cancel').hidden=false;issue('Analyzing locally…');
+    try{issue(await analyze(input))}catch(e){issue(e.message)}
+    finally{el('action').disabled=false;el('cancel').hidden=true}
+}
+
 function previousEvidence(id){
     return new Promise((resolve,reject)=>{
         const req=db.transaction('proof').objectStore('proof').get(id);
@@ -126,12 +204,12 @@ async function assess(c){
     if(info.boot===fit||info.boot===first)return 'Need a new device boot';
     const rows=s.rows.slice(0,s.n*8),w=pending||fitWeight(rows);
     if(!w)return 'Need more speed changes';
-    const trial=evaluateSpeed([rows],w,active);
+    const trial=await analyze({sets:[rows],weight:w,active});
     info.weight=w;info.check=trial;
     if(first&&!trial.reason){
         const old=await previousEvidence([fit,first]);
         if(!old||old.w!==w||old.generation+1!==generation||old.active!==active)return 'Missing first validation on this browser';
-        const pooled=evaluateSpeed([old.rows,rows],w,active);
+        const pooled=await analyze({sets:[old.rows,rows],weight:w,active});
         const repeated=trial.warnings.find(k=>old.warnings.includes(k));
         info.pool=pooled;
         trial.reason=pooled.reason||(repeated?'Regression · '+repeated:'');
@@ -145,12 +223,18 @@ async function assess(c){
     });
     return trial.reason||w;
 }
-function command(action){return new Uint8Array([action,...key.match(/../g).map(x=>parseInt(x,16))])}
+let generation;
+function command(action,revision){
+    const data=new Uint8Array(revision===undefined?9:13);
+    data[0]=action;data.set(key.match(/../g).map(x=>parseInt(x,16)),1);
+    if(data.length===13)new DataView(data.buffer).setUint32(9,revision,true);
+    return data;
+}
 function profileControl(action=8){
-    if(current)return;
+    if(current||stopReview)return;
     const socket=new WebSocket('ws://'+location.host+'/api/capture');
     const timer=setTimeout(()=>socket.close(),3000);
-    socket.onopen=()=>socket.send(command(action));
+    socket.onopen=()=>socket.send(command(action,action===8?undefined:generation));
     socket.onmessage=e=>{
         clearTimeout(timer);socket.close();
         if(action!==8){
@@ -158,8 +242,10 @@ function profileControl(action=8){
             setTimeout(()=>profileControl(),4000);return;
         }
         const [p,status]=JSON.parse(e.data);
+        if(current)return;
         el('controls').hidden=!p;
         if(!p)return;
+        generation=p.generation;
         el('profile').textContent=(p.active?'Speedometer · EKF '+p.active+'%':'Standard speedometer')+
             (p.pending?' · '+p.pending+'% pending · need '+(p.first?'one more fresh boot':'two fresh boots'):'')+
             (status===1?' · waiting to park':status===5?' · last change failed':'');
@@ -272,7 +358,7 @@ function inspect(buffer,n,q){
     if(kind===1){
         const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,16)));
         if(q){q.boot=meta.boot_id;q.rate=meta.gps?.configured_rate_hz===25?25:5}
-        if(q?.auto&&meta.speed23&&q.rate===25&&meta.gps.configuration_verified&&meta.imu?.model==='WT901'&&meta.boot_id&&!meta.simulated){
+        if(q?.auto&&meta.version===1&&meta.build?.target==='esp32c3'&&meta.gps?.configured_model==='NEO-M9N'&&meta.speed23&&q.rate===25&&meta.gps.configuration_verified&&meta.imu?.model==='WT901'&&meta.boot_id&&!meta.simulated){
             q.speed={profile:meta.speed23,n:0,rows:new Float64Array(16000*8)};
         }
         return result;
@@ -344,10 +430,11 @@ function library(){
                 stats.textContent+=' · '+info.weight+'% EKF · '+a.n+' next fixes · RMSE km/h · fitted '+a.rmse.toFixed(3)+' · standard '+b.rmse.toFixed(3)+' · GPS '+Math.min(...gps.slice(0,4).map(x=>x.rmse)).toFixed(3)+' · p95 '+a.p95.toFixed(3)+' · worst '+a.worst.toFixed(3)+' · '+a.misses+' over 0.3'+(info.check.reason?' · '+info.check.reason:'');
             }
             detail.append(heading,stats);item.append(label,detail);
-            for(const text of ['Binary','CSV','Delete']){
+            for(const text of (info.done?['Analyze','Binary','CSV','Delete']:['Binary','CSV','Delete'])){
                 const button=document.createElement('button');button.textContent=text;
                 button.onclick=()=>{
-                    if(current)return;
+                    if(current||stopReview)return;
+                    if(text==='Analyze')return review({id:info.id});
                     if(text!=='Delete')return exportRun(info,text==='CSV');
                     if(!confirm('Delete this calibration recording from this browser?'))return;
                     const tx=db.transaction(['runs','pages','proof'],'readwrite');
@@ -382,7 +469,7 @@ function refresh(){
 function finish(c,message){
     if(c!==current)return;
     clearInterval(c.timer);clearTimeout(c.next);clearTimeout(c.limit);
-    refresh();current=null;c.ws.close();
+    refresh();current=null;c.ws.close();stopReview?.();
     el('auto-status').textContent='';el('extend').hidden=true;
     el('options').hidden=el('library').hidden=el('back').hidden=el('help').hidden=false;
     el('action').disabled=false;el('action').className='';el('action').textContent='Start recording';
@@ -392,7 +479,7 @@ function finish(c,message){
         try{sessionStorage.setItem('bb-auto-result','Calibration saved · '+summary(c.info)+'. '+(c.outcome||'Speedometer unchanged.'))}catch{}
         location.replace('/');return;
     }
-    library();
+    library();if(c.q.speed)profileControl();
 }
 function ask(c){
     if(c!==current||c.waiting)return;
@@ -400,6 +487,7 @@ function ask(c){
     try{c.ws.send(new Uint8Array([c.stop?3:2]))}catch{finish(c,'Connection lost. Saved data is available below.')}
 }
 function begin(){
+    if(stopReview)return;
     if(current){finishCapture(current,'Stopped manually');return}
     const seconds=Number(el('duration').value);
     const auto=seconds===600||seconds===300;
@@ -449,10 +537,11 @@ function begin(){
             if(next.done){
                 if(c.auto&&c.q.speed&&!missing(next).length){
                     c.outcome='Speed check unconfirmed · check profile when parked.';
+                    el('status').textContent='Checking speed…';
                     const decision=await assess(c);
                     if(current!==c)return;
                     if(typeof decision==='number'){
-                        c.submitted=true;c.waiting=true;ws.send(command(decision));return;
+                        c.submitted=true;c.waiting=true;ws.send(command(decision,c.q.speed.profile.generation));return;
                     }
                     c.outcome=decision+' · speedometer unchanged.';
                 }
@@ -467,6 +556,8 @@ function begin(){
 }
 el('extend').onclick=()=>{if(current){current.extended=true;refresh()}};
 el('action').onclick=begin;
+el('cancel').onclick=()=>stopReview?.();
+el('import').onchange=e=>{const file=e.target.files[0];if(file)review({file});e.target.value=''};
 for(const [id,action] of [['undo',4],['discard',5],['reset',6]]){
     el(id).onclick=()=>{if(!current&&confirm('Change speedometer settings while parked?'))profileControl(action)};
 }

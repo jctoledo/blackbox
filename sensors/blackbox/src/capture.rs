@@ -124,6 +124,11 @@ impl Capture {
         check.permits(weight).then_some(check.profile)
     }
     pub fn close(&self, owner: i32) {
+        if let Ok(mut done) = self.completed.lock() {
+            if done.as_ref().is_some_and(|(id, _)| *id == owner) {
+                *done = None;
+            }
+        }
         if let Ok(mut session) = self.session.lock() {
             if session.as_ref().is_some_and(|s| s.owner == owner) {
                 self.deadline.store(0, Ordering::Release);
@@ -397,6 +402,34 @@ mod tests {
         assert_eq!(last[14], 2);
     }
 
+    #[test]
+    fn terminal_evidence_is_single_owner_single_use() {
+        let c = Capture::default();
+        let p = Profile::default();
+        for i in 1..=3 {
+            c.start(i, 0, b"{}", true).unwrap();
+            c.arm(i, p).unwrap();
+            {
+                let mut session = c.session.lock().unwrap();
+                let e = &mut session.as_mut().unwrap().check[0];
+                e.count = 3100;
+                e.xy = 0.9;
+                e.xx = 1.;
+            }
+            assert_eq!(c.approve(i, 90), None);
+            if i == 3 {
+                c.gap(1, 1);
+            }
+            let page = c.take(i, 5, true).unwrap();
+            c.sent(i, page);
+            if i == 2 {
+                c.close(i);
+            }
+            assert_eq!(c.approve(i + 1, 90), None);
+            assert_eq!(c.approve(i, 90), (i == 1).then_some(p));
+            assert_eq!(c.approve(i, 90), None);
+        }
+    }
     #[test]
     fn record_sizes_match_the_reader() {
         let c = Capture::default();

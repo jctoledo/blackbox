@@ -382,6 +382,24 @@ mod tests {
         rows
     }
     #[test]
+    fn display_requires_a_recent_motion_step_and_consistent_velocity() {
+        let mut a = Shadow::default();
+        for i in 1..=25 {
+            sample(&mut a, i, 10. + 0.04 * i as f32);
+        }
+        assert_eq!(a.display(1000000, 100, 11.), None);
+        a.predict(1020000, 1, [0.02, 1., 0., 0., 0., 0.]);
+        assert!(a
+            .display(1020000, 100, 11.)
+            .is_some_and(|v| v > 3960 && v < 3980));
+        assert_eq!(a.display(1020000, 100, 13.), None);
+        assert_eq!(a.display(1046000, 100, 11.), None);
+        a.predict(1081000, 1, [0.061, 1., 0., 0., 0., 0.]);
+        assert_eq!(a.display(1081000, 100, 11.), None);
+        a.reset();
+        assert_eq!(a.display(1020000, 100, 11.), None);
+    }
+    #[test]
     fn isolated_probes_and_resets() {
         let mut a = Shadow::default();
         let mut b = Shadow::default();
