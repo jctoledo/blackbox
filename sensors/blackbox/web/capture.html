@@ -43,12 +43,13 @@ function inspect(buffer,n){
     const d=new DataView(buffer),kind=d.getUint8(14);
     if(d.getUint32(0)!==0x42424331||d.getUint32(4,true)!==n||d.getUint16(12,true)!==buffer.byteLength-16||
        kind>2||(n===0)!==(kind===1)||d.getUint8(15)!==0)throw Error('Unexpected recording sequence');
-    const result={kind,drops:d.getUint32(8,true),gps:0,imu:0,lost:0};
+    const result={kind,drops:d.getUint32(8,true),gps:0,imu:0,forecasts:0,lost:0};
     if(kind===1){JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,16)));return result}
     for(let offset=16;offset<buffer.byteLength;){
         const tag=d.getUint8(offset),bytes=[0,16,16,16,50,34,107,33,13,13,56][tag];
         if(!bytes||offset+bytes>buffer.byteLength)throw Error('Damaged sensor record');
         if(tag===1)result.imu++;
+        if(tag===10)result.forecasts++;
         if(tag===4)result.gps++;
         if(tag===8)result.lost+=d.getUint32(offset+9,true)||1;
         offset+=bytes;
@@ -95,7 +96,7 @@ function library(){
         for(const info of req.result.reverse()){
             const item=document.createElement('article'),label=document.createElement('div');
             label.textContent=new Date(info.id).toLocaleString()+' · '+size(info.bytes)+' · '+(info.done?'Finished':'Interrupted')+
-                ' · '+info.gps+' GPS · '+info.imu+' accel · '+info.drops+' buffer drops · '+info.lost+' acquisition losses';
+                ' · '+info.gps+' GPS · '+info.imu+' accel · '+info.drops+' buffer drops · '+info.lost+' acquisition losses'+(info.forecasts?' · '+info.forecasts+' shadow forecasts':'');
             item.append(label);
             for(const text of ['Binary','CSV','Delete']){
                 const button=document.createElement('button');button.textContent=text;
@@ -118,7 +119,7 @@ function refresh(){
     if(!c)return;
     const s=c.info;
     el('elapsed').textContent=clock(performance.now()-c.start);
-    el('count').textContent=s.gps+' GPS · '+s.imu+' accelerometer · '+size(s.bytes)+' saved';
+    el('count').textContent=s.gps+' GPS · '+s.imu+' accelerometer · '+size(s.bytes)+' saved'+(s.forecasts?' · '+s.forecasts+' shadow forecasts':'');
     if(s.drops||s.lost)issue('Recording with gaps · '+s.drops+' buffer drops · '+s.lost+' acquisition losses');
 }
 function finish(c,message){
@@ -144,7 +145,7 @@ function begin(){
     issue('');
     let ws;
     try{ws=new WebSocket('ws://'+location.host+'/api/capture')}catch{issue('Recorder unavailable.');return}
-    const c=current={ws,info:{id:Date.now(),pages:0,bytes:0,gps:0,imu:0,drops:0,lost:0,done:false},
+    const c=current={ws,info:{id:Date.now(),pages:0,bytes:0,gps:0,imu:0,forecasts:0,drops:0,lost:0,done:false},
         start:performance.now(),waiting:true,stop:false,progress:performance.now()};
     el('library').hidden=el('back').hidden=el('help').hidden=true;
     el('status').textContent='Connecting…';el('action').disabled=true;
@@ -169,7 +170,7 @@ function begin(){
         try{
             const frame=inspect(event.data,c.info.pages);
             const next={...c.info,pages:c.info.pages+1,bytes:c.info.bytes+event.data.byteLength,
-                imu:c.info.imu+frame.imu,gps:c.info.gps+frame.gps,drops:frame.drops,lost:c.info.lost+frame.lost,done:frame.kind===2};
+                forecasts:c.info.forecasts+frame.forecasts,imu:c.info.imu+frame.imu,gps:c.info.gps+frame.gps,drops:frame.drops,lost:c.info.lost+frame.lost,done:frame.kind===2};
             await commit(next,event.data);
             if(current!==c){library();return}
             c.info=next;c.progress=performance.now();c.waiting=false;

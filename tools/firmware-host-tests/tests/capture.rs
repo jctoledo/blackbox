@@ -59,6 +59,10 @@ fn calibration_recording_replays_on_host() {
     assert_eq!(shadow["unmatched"], 0);
     assert_eq!(shadow["scores"]["0"]["candidate"]["n"], 31);
     assert_eq!(shadow["scores"]["0"]["live"]["n"], 31);
+    assert_eq!(shadow["scores"]["80"]["candidate"]["n"], 15);
+    assert_eq!(shadow["scores"]["200"]["candidate"]["n"], 5);
+    assert_eq!(shadow["scores"]["500"]["candidate"]["n"], 2);
+    assert!(shadow["scores"]["500"].get("live").is_none());
     assert!(shadow["max_replay_difference_kmh"].as_f64().unwrap() < 0.001);
     assert_eq!(report["records"]["shadow21"], 39 + 19 + 7 + 3 + 1);
     assert_eq!(report["scores"]["0"]["ekf"]["n"], 31);

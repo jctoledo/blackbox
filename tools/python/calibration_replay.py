@@ -169,7 +169,7 @@ def candidate21(probe, age, zero=False):
 def comparison21(directory):
     """Pair device predictions by both timestamps and both sequences, never by row order."""
     def read(name):
-        with (directory / (name + '.csv')).open(encoding='utf - 8') as source:
+        with (directory / (name + '.csv')).open(encoding='utf-8') as source:
             yield from csv.DictReader(source)
 
     def key(row):
@@ -183,7 +183,7 @@ def comparison21(directory):
     counts = Counter()
     errors = defaultdict(list)
     parity = []
-    with (directory / 'comparison21.csv').open('w', newline='', encoding='utf - 8') as f:
+    with (directory / 'comparison21.csv').open('w', newline='', encoding='utf-8') as f:
         out = csv.writer(f)
         out.writerow(('seq host_us target_ms age_us anchor_seq shadow_mode gps_mps candidate_mps live_prior_mps '
                       'hold_mps guard_mps slope9_mps slope400_mps replay21_mps zero21_mps').split())
@@ -198,7 +198,7 @@ def comparison21(directory):
             if mode not in (0, 1, 2):
                 raise ValueError('Invalid shadow mode')
             target = float(row['gps_mps'])
-            values = {m: float(r[m+'_mps']) for m in ('candidate', 'hold', 'guard', 'slope9', 'slope400')}
+            values = {m: float(r[m + '_mps']) for m in ('candidate', 'hold', 'guard', 'slope9', 'slope400')}
             out.writerow([*k, mode, target, values['candidate'], row['live_prior_mps'], values['hold'],
                           values['guard'], values['slope9'], values['slope400'],
                           row['replay21_mps'], row['zero21_mps']])
@@ -212,8 +212,8 @@ def comparison21(directory):
             values['zero21'] = float(row['zero21_mps'])
             for model, v in values.items():
                 if not math.isfinite(v):
-                    raise ValueError('Non - finite shadow prediction')
-                errors[k[2], model].append(abs(v - target) * 3.6)
+                    raise ValueError('Non-finite shadow prediction')
+                errors[k[2] * 1000, model].append(abs(v - target) * 3.6)
     return dict(counts=counts, unmatched=len(device), max_replay_difference_kmh=max(parity, default=None),
                 scores=metrics(errors))
 
@@ -322,6 +322,7 @@ class Replay:
                                            anchor=anchor, duration=0.,
                                            filter=current if not target else deepcopy(current),
                                            zero=zero if not target else deepcopy(zero))
+
 
 def metrics(errors):
     out = {}

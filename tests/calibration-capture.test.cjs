@@ -55,6 +55,7 @@ test('malformed batches and out-of-order sequences cannot enter storage',()=>{
     }));
     const page=frame(1,2,data);
     assert.equal(c.inspect(page,1).gps,1);
+    assert.equal(c.inspect(page,1).forecasts,1);
     assert.equal(c.csvPage(page).trim().split('\n').length,10);
 });
 test('busy response restores controls without publishing an empty run',async()=>{
