@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""Decode Blackbox BBC1 and replay a causal speed/heading EKF, entirely offline."""
+import argparse
+import csv
+import json
+import math
+import statistics
+import struct
+from collections import Counter, defaultdict
+from contextlib import ExitStack
+from pathlib import Path
+
+HEADER = struct.Struct('<4sIIHBB')
+SCHEMA = {
+    1: ('accel', 'hhhB', 'ax_mps2 ay_mps2 az_mps2 trailing_bytes'),
+    2: ('gyro', 'hhhB', 'wx_rad_s wy_rad_s wz_rad_s trailing_bytes'),
+    3: ('angle', 'hhhB', 'roll_deg pitch_deg yaw_deg trailing_bytes'),
+    4: ('gps', 'IQIBddff', 'seq utc_us date_ddmmyy validity lat lon speed_mps course_rad'),
+    5: ('prediction', 'B6f', 'mode dt_s forward_mps2 east_mps2 north_mps2 heading_rad_s vertical_mps2'),
+    6: ('ekf', 'I20fIIBBHH', 'seq pre_e pre_n post_e post_n bias_e bias_n yaw_rad gain_e r_vel forward_dv '
+        'east_dv north_dv integrated_s p_x p_y p_yaw p_e p_n p_bias_e p_bias_n rx_delay_us imu_poll_gap_us '
+        'depth coasts predictions held'),
+    7: ('health', '6I', 'imu_total gps_total loops_total predicts_total heap_bytes min_heap_bytes'),
+    8: ('loss', 'I', 'lost'),
+    9: ('overflow', 'I', 'lost'),
+}
+FORMATS = {k: struct.Struct('<Q' + spec) for k, (_, spec, _) in SCHEMA.items()}
+FACTORS = {1: 16 * 9.80665 / 32768, 2: math.radians(2000) / 32768, 3: 180 / 32768}
+
+
+def frames(stream, report):
+    """Yield only whole batches. Interrupted downloads remain explicitly partial."""
+    report.update(complete=False, dropped=0, pages=0)
+    while True:
+        block = stream.read(HEADER.size)
+        if not block and report['pages']:
+            return
+        if len(block) != HEADER.size or report['complete']:
+            raise ValueError('Truncated header or data after final page')
+        magic, seq, lost, size, kind, reserved = HEADER.unpack(block)
+        if (magic != b'BBC1' or reserved or seq != report['pages'] or kind > 2 or size > 4080
+                or (kind == 1) != (seq == 0) or lost < report['dropped']):
+            raise ValueError('Invalid BBC1 version, order or length')
+        payload = stream.read(size)
+        if len(payload) != size:
+            raise ValueError('Truncated batch')
+        report.update(complete=kind == 2, dropped=lost, pages=seq + 1)
+        if kind == 1:
+            meta = json.loads(payload)
+            if not isinstance(meta, dict) or meta.get('version') != 1 or 'boot_id' not in meta:
+                raise ValueError('Missing recording identity')
+            report['metadata'] = meta
+            continue
+        offset = 0
+        while offset < size:
+            tag = payload[offset]
+            offset += 1
+            spec = FORMATS.get(tag)
+            if spec is None or offset + spec.size > size:
+                raise ValueError('Unknown or incomplete sensor record')
+            t, *fields = spec.unpack_from(payload, offset)
+            offset += spec.size
+            if tag in FACTORS:
+                fields[:3] = [x * FACTORS[tag] for x in fields[:3]]
+            name, _, columns = SCHEMA[tag]
+            yield name, t, dict(zip(columns.split(), fields))
+
+
+def wrap(x):
+    return math.remainder(x, math.tau)
+
+
+class MotionEKF:
+    """Speed, mathematical ENU heading, residual forward and gyro biases."""
+    def __init__(self, speed, heading):
+        self.x = [speed, heading, 0., 0.]
+        self.p = [[value if i == j else 0. for j in range(4)]
+                  for i, value in enumerate([.0025, .01, .04, .0025])]
+
+    def predict(self, dt, forward, rate):
+        self.x[0] = max(0., self.x[0] + dt * (forward - self.x[2]))
+        self.x[1] = wrap(self.x[1] + dt * (rate - self.x[3]))
+        # F P F' with F[0,2] and F[1,3] equal to -dt.
+        p = [r[:] for r in self.p]
+        for i in range(2):
+            p[i] = [a - dt * b for a, b in zip(p[i], p[i + 2])]
+        for row in p:
+            for i in range(2):
+                row[i] -= dt * row[i + 2]
+        for i, q in enumerate([.04, .003, .0004, .0001]):
+            p[i][i] += q * dt
+        self.p = p
+
+    def correct(self, speed, heading):
+        # Linearize both ENU observations at the same prior. Sequential scalar
+        # updates condition the second residual on the first state increment.
+        v, a = self.x[:2]
+        c, s = math.cos(a), math.sin(a)
+        de = speed * math.cos(heading) - v * c
+        dn = speed * math.sin(heading) - v * s
+        variance = .0025 * min(16., max(1., (de * de + dn * dn) / .25))
+        delta = [0.] * 4
+        for residual, h0, h1 in [(de, c, -v * s), (dn, s, v * c)]:
+            innovation = residual - h0 * delta[0] - h1 * delta[1]
+            ph = [row[0] * h0 + row[1] * h1 for row in self.p]
+            den = variance + h0 * ph[0] + h1 * ph[1]
+            for i in range(4):
+                gain = ph[i] / den
+                delta[i] += gain * innovation
+                for j in range(4):
+                    self.p[i][j] -= gain * ph[j]
+        self.x = [v + d for v, d in zip(self.x, delta)]
+        self.x[0] = max(0., self.x[0])
+        self.x[1] = wrap(self.x[1] + (math.pi if v + delta[0] < 0 else 0.))
+        return variance
+
+
+def slope(samples):
+    mt = statistics.mean(t for t, _ in samples)
+    return sum((t - mt) * v for t, v in samples) / sum((t - mt)**2 for t, _ in samples)
+
+
+class Replay:
+    def __init__(self, writer):
+        self.writer = writer
+        self.errors = defaultdict(list)
+        self.resets = Counter()
+        self.lost = 0
+        self.gps = None
+        self.reset('start')
+
+    def reset(self, reason):
+        self.resets[reason] += 1
+        self.previous = None
+        self.history = []
+        self.probes = {}
+        self.gps = None
+        self.last_step = None
+
+    def accept(self, name, t, r):
+        if name in ('loss', 'overflow'):
+            self.lost += r['lost'] if name == 'loss' else 0
+            self.reset(name)
+        elif name == 'prediction':
+            dt, acc, rate = (r[k] for k in ('dt_s', 'forward_mps2', 'heading_rad_s'))
+            if (r['mode'] not in (0, 1) or not 0 < dt <= .08 or not math.isfinite(acc + rate)
+                    or (self.last_step is not None and not 0 < t - self.last_step <= 80000)):
+                self.reset('coast_or_time')
+                return
+            self.last_step = t
+            for probe in self.probes.values():
+                probe['filter'].predict(dt, acc, rate)
+                probe['imu'] += dt * acc
+        elif name == 'gps':
+            if self.gps or r['validity'] != 3 or not 2 < r['speed_mps'] < 100 or not math.isfinite(r['course_rad']):
+                self.reset('unmatched_or_stationary')
+            if (r['validity'] == 3 and 2 < r['speed_mps'] < 100 and math.isfinite(r['course_rad'])
+                    and r['utc_us'] < 86401000000 and r['date_ddmmyy']):
+                self.gps = t, r
+        elif name == 'ekf':
+            if (not self.gps or self.gps[0] != t or self.gps[1]['seq'] != r['seq'] or r['coasts']
+                    or not math.isfinite(r['pre_e'] + r['pre_n'] + r['gain_e'])):
+                self.reset('unpaired')
+                return
+            _, gps = self.gps
+            self.gps = None
+            self.fix(t, gps, r)
+
+    def fix(self, t, gps, r):
+        from copy import deepcopy
+        speed, angle = gps['speed_mps'], math.pi / 2 - gps['course_rad']
+        utc, seq = gps['utc_us'], gps['seq']
+        if self.previous:
+            prev_t, prev = self.previous
+            if (seq != (prev['seq'] + 1) % 2**32 or prev['date_ddmmyy'] != gps['date_ddmmyy']
+                    or not 0 < t - prev_t <= 160000 or not 0 < utc - prev['utc_us'] <= 160000
+                    or self.last_step is None or not prev_t < self.last_step <= t or t - self.last_step > 25000):
+                self.reset('discontinuity')
+        if self.previous is None:
+            current = MotionEKF(speed, angle)
+        else:
+            current = self.probes[0]['filter']
+            for target, probe in list(self.probes.items()):
+                age = t - probe['time']
+                if age < target:
+                    continue
+                ekf = probe['filter']
+                predictions = {'ekf': ekf.x[0], 'hold': probe['speed'], 'forward': max(0., probe['imu'])}
+                if probe['slope'] is not None:
+                    predictions['trend'] = max(0., probe['speed'] + probe['slope'] * age / 1e6)
+                if not target:
+                    predictions['live'] = math.hypot(r['pre_e'], r['pre_n'])
+                # A common target set for aggregate comparisons.
+                if 'trend' in predictions:
+                    for model, estimate in predictions.items():
+                        self.errors[target, model].append(abs(estimate - speed) * 3.6)
+                self.writer.writerow([seq, t, target // 1000, age, speed, predictions['ekf'],
+                                      predictions.get('live'), predictions['hold'], predictions.get('trend'),
+                                      predictions['forward'], *ekf.x[1:], ekf.p[0][0], wrap(ekf.x[1] - angle)])
+                del self.probes[target]
+            current.correct(speed, angle)
+        self.previous = t, gps
+        self.history = (self.history + [(utc / 1e6, speed)])[-9:]
+        trend = slope(self.history) if len(self.history) == 9 and utc / 1e6 - self.history[0][0] < .55 else None
+        for target in (0, 80000, 200000, 500000, 1000000):
+            if target not in self.probes:
+                self.probes[target] = dict(time=t, speed=speed, slope=trend, imu=speed,
+                                           filter=current if not target else deepcopy(current))
+
+    def metrics(self):
+        out = {}
+        for (target, model), values in sorted(self.errors.items()):
+            out.setdefault(str(target // 1000), {})[model] = dict(
+                n=len(values), rmse_kmh=math.sqrt(statistics.mean(x*x for x in values)),
+                p95_kmh=sorted(values)[math.ceil(.95 * len(values)) - 1],
+                misses_over_0_3=sum(x > .3 for x in values), worst_kmh=max(values))
+        return out
+
+
+def replay(source, directory):
+    directory.mkdir(parents=True, exist_ok=False)
+    report = {}
+    counts = Counter()
+    with ExitStack() as stack:
+        def writer(name, header):
+            file = stack.enter_context((directory / (name + '.csv')).open('w', newline='', encoding='utf-8'))
+            result = csv.writer(file)
+            result.writerow(header.split())
+            return result
+
+        engine = Replay(writer('forecasts', 'seq host_us target_ms age_us gps_mps ekf_prior_mps live_prior_mps '
+                               'hold_mps trend_mps forward_mps heading_rad accel_bias_mps2 gyro_bias_rad_s '
+                               'speed_variance heading_error_rad'))
+        writers = {}
+        with source.open('rb') as stream:
+            for name, t, fields in frames(stream, report):
+                if name not in writers:
+                    writers[name] = writer(name, 'host_us ' + ' '.join(fields))
+                writers[name].writerow([t, *fields.values()])
+                counts[name] += 1
+                engine.accept(name, t, fields)
+    report.update(records=counts, acquisition_lost=engine.lost, resets=engine.resets, scores=engine.metrics())
+    (directory / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    return report
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('file', type=Path)
+    parser.add_argument('--output', type=Path, help='New directory for CSVs and summary.json')
+    args = parser.parse_args()
+    result = replay(args.file, args.output or args.file.with_suffix('.replay'))
+    print(json.dumps({k: v for k, v in result.items() if k != 'metadata'}, indent=2))
