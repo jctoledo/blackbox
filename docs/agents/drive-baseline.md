@@ -199,3 +199,41 @@ The packed full-rate velocity reconstruction on 1,177 of 1,343 intermediate turn
 Development replay on December 15, 16 and 17 calibrated recordings using the same inputs as the beta.15 controls. Beta.18 retains the earlier live model. Reconstructed covariance and aggregated forward impulses approximate device behavior. Cut at discontinuities. Score the first returning host fix without intermediate velocity corrections, disjoint within each forced horizon. Use centered differences for labels only. Best GPS is the lowest pooled error per row among hold, guarded trend, bounded slope, raw nine-fix and raw 400 ms slope. No per-fix oracle. Within 30–50 ms (15,877) G scores 0.1530 vs live 0.1745 and GPS 0.1532. Across all next fixes (26,956) G scores 0.1624 vs live 0.1754. For ≤80 ms acceleration, braking, cornering and steady G scores 0.3529, 0.2796, 0.3630 and 0.1070 vs live 0.4072, 0.3436, 0.4408 and 0.1161. Raw GPS slope still wins braking and turns.
 
 Per drive next ≤80 ms live to G was 0.159 to 0.143 (10,358), 0.186 to 0.167 (12,932), 0.184 to 0.172 (1,125). The December 19 01:23 projection lacks calibrated forward data. Its separate 500 ms proxy regressed 0.748 to 1.355 (305). Later moving exports lack usable diagnostics. Prior experiments E (local offset), F (mixed delays) and H (stronger quieting) scored 0.8184, 0.7583 and 0.7822 at 500 ms. Preserve all trials. Selection used these drives. Require fresh boots, coverage and tail checks before promotion. No independent track, crossing or physical accuracy evidence.
+
+## 2026-12-19 · beta.20 GPS trust candidate
+
+| 500 ms speed RMSE km/h | Windows | Live reconstruction | Hold | Best GPS | Beta.19 G | Beta.20 D | Without IMU | Limit |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Acceleration |68|1.8471|2.8613|1.6869|1.5219|1.5219|2.1575|1.6624|
+| Braking |117|2.7811|3.8184|2.5785|2.4398|2.4398|3.1601|2.5030|
+| Cornering |47|2.0622|2.1952|2.0268|1.8023|1.8023|2.0257|1.8560|
+| Steady |938|0.4009|0.2498|0.2490|0.2633|0.2633|0.2609|0.2490|
+
+**Hold promotion.** No historical anchor changed in D. All G speed scores, tails and low-speed limitations above carry forward. Local development replay reconstructed beta.19 at 24,415 next fixes within 80 ms and disjoint 80/200/500/1000 ms gaps with no intervening velocity corrections. At ≤80 ms G and D score 0.1571 vs 0.1750 live and 0.1588 best GPS. No new credit for G gains. Of 11 unique GPS exports only Dec 15, 16 and 17 had moving calibrated impulses. 29,545 of 40,319 moving observations supported the detector under historical quality proxies. Firmware also vetoes trial gaps and coasts. Other exports lack the channel or moving detail. No timing, positioning or fresh boot claims.
+
+The M9N normally trusts small velocity innovations. A succession of small steps can produce a large cumulative speed discrepancy. The Dec 16 event includes a 110.5 ms IMU polling gap. Restarting after gaps, D flags 18 fixes in that region and one elsewhere. No independent ground truth establishes which sensor failed. More aggressive historical corrections A (four intervals), B (consecutive changes) and C (bounded ramp) worsened next-fix receiver agreement to 0.2087, 0.2262 and 0.1678 respectively. A and B also altered 858 and 444 first clean returns after simulated ramps.
+
+Paired fault screen on 1,350 moving archive starts every 25 fixes within continuous segments with ten prior and twelve following samples, tested in both directions. Count abstentions. Target at least 30% lower mean absolute anchor error for each fault type. Against the unchanged sample, isolated ±4 m/s faults fell to 2.546 m/s (36.4%, pass), almost identical to zero impulse at 2.548. Ten-step ±0.5 m/s per fix ramps triggered warnings in 96.3% of trials but retained 2.75 m/s error (fail). D left every first clean return unchanged. No synthetic result is an on-road improvement. In a separate ±8 m/s² ten-step stress test, paired GPS and simultaneous matching IMU changes generated 2 warnings in 2,700 trials vs 2,226 using zero impulse. Relative sensor delay may undermine this idealized benefit.
+
+Keep beta.19 installed. Require fresh boots, review rapid onsets, sustained braking and turns, measure trial coverage and compare with independent wheel speed or another receiver before using trust in live corrections. Retest the 10 Hz dashboard target with diagnostics.
+
+Timing sensitivity for D on 1,938 paired ±8 m/s² ramps lasting 400 ms, with at least 800 ms of prehistory. At IMU leads of 0/80/160/200/400/600 ms the warning counts were 2/2/733/817/1,366/1,428. The same velocity ramp without a corresponding IMU change generated 1,428 warnings. No speed adjustments triggered in this stress test. A retrospective same-direction acceleration check using earlier four-step blocks appeared to reduce the 600 ms count to 135, but retaining only continuous history yielded 1,422. Keep that check out of firmware. Never infer that a disagreement proves GPS failure.
+
+### 2026-12-19 · dynamic alignment and velocity covariance
+
+[Matched beta.20 alignment replay, four maneuvers, thresholds and failed designs](beta20-alignment.md). Hold. Keep the live estimator and beta.19 flash recommendation. The parallel estimator varies GPS velocity covariance during EKF diagnostics. Dynamic lag reduced impulse disagreement but failed to improve next-fix speed. Keep the preceding scalar trust experiment separate.
+
+### 2026-12-20 · exclusive calibration capture and offline replay
+
+| 500 ms RMSE km/h | n | Beta.19 reconstruction | GPS hold | Best GPS | Forward only | Offline speed projection | Offline no IMU | Limit | p95 / misses / peak |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Acceleration |20|1.437|2.320|0.804|0.535|0.550|1.833|0.804|0.992 / 10 / 1.597|
+| Braking |31|1.065|3.666|0.769|0.674|0.447|2.405|0.769|0.850 / 9 / 1.991|
+| Cornering |41|1.184|1.402|0.740|0.395|0.407|1.124|0.740|0.823 / 13 / 1.597|
+| Steady |67|0.557|0.339|0.339|0.361|0.288|0.492|0.339|0.691 / 10 / 1.234|
+
+Hold estimator promotion. Release the recorder for field validation. The two December 19 evening sessions share one boot. Beta.19 published 24.72 Hz during diagnostic acquisition, the dashboard accepted 0.894 Hz, 10 acquisition losses occurred and only 33 G forecasts matched at the next fix under the frozen protocol. No matched G forecasts for the four 500 ms rows. Calibrated forward increments remained available independently of optional trials.
+
+A secondary local replay fixed heading to a common axis because the earlier CSVs lack complete per-step gyro measurements. Propagate the new bias EKF with each measured calibrated increment and integration time. Score priors before correction. Withhold intermediate velocity through disjoint first returns. Exclude missing inputs, lost sequences, coasts and incomplete steps. On 288 matched 500 ms windows, live reconstruction 0.819, GPS 0.539, forward 0.413, offline 0.340, zero impulse 1.145. Offline 0.392 over 182 windows and 0.222 over 106. At 80/200/1000 ms offline scored 0.186/0.243/0.644 on 1315/672/127. Next fix ≤80 ms over 4,584 targets scored 0.138 vs live 0.151, guard 0.132 and forward 0.127. The 0.1257 goal misses. On the older three calibrated drives the same approximation regressed at next fix (0.322 vs 0.174 live reconstruction on 24,049 targets) and in acceleration (2.900 vs 2.018 on 50 windows). Do not treat these scores as full inertial replay, a timing improvement or a hardware benchmark.
+
+For a fresh [calibration capture](../CALIBRATION_CAPTURE.md) verify event continuity, timestamp order, free heap, receiver and IMU rates, page and acquisition losses, and export completion. Compare the four-state filter with the paired zero-input control on fresh boots before tuning. Keep interrupted sessions separate and never count the resumed prefix as continuous. The only hardware recommendation here is to test the C3 recorder.

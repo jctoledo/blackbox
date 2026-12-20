@@ -1,0 +1,298 @@
+//! Single-owner calibration recorder. No network I/O or allocation in the producer.
+use crate::gps_log::EkfSample;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
+
+const PAGE: usize = 4096;
+const HEADER: usize = 16;
+const LEASE_MS: u32 = 5000;
+
+struct Session {
+    owner: i32,
+    serial: u32,
+    drops: u32,
+    pending: u32,
+    stopped: bool,
+    ready: VecDeque<Vec<u8>>,
+    free: Vec<Vec<u8>>,
+}
+
+fn header(page: &mut [u8], serial: u32, drops: u32, kind: u8) {
+    let len = (page.len() - HEADER) as u16;
+    page[..4].copy_from_slice(b"BBC1");
+    page[4..8].copy_from_slice(&serial.to_le_bytes());
+    page[8..12].copy_from_slice(&drops.to_le_bytes());
+    page[12..14].copy_from_slice(&len.to_le_bytes());
+    page[14] = kind;
+    page[15] = 0;
+}
+
+#[derive(Default)]
+pub struct Capture {
+    session: Mutex<Option<Session>>,
+    deadline: AtomicU32,
+}
+
+impl Capture {
+    pub fn active(&self) -> bool {
+        self.deadline.load(Ordering::Acquire) != 0
+    }
+
+    fn renew(&self, now: u32) {
+        self.deadline
+            .store(now.wrapping_add(LEASE_MS).max(1), Ordering::Release);
+    }
+
+    pub fn expire(&self, now: u32) {
+        let expired = || {
+            let end = self.deadline.load(Ordering::Acquire);
+            end != 0 && now.wrapping_sub(end) < 0x8000_0000
+        };
+        if expired() {
+            if let Ok(mut session) = self.session.lock() {
+                if expired() {
+                    self.deadline.store(0, Ordering::Release);
+                    *session = None;
+                }
+            }
+        }
+    }
+
+    pub fn start(&self, owner: i32, now: u32, metadata: &[u8]) -> Option<Vec<u8>> {
+        if self.active() || metadata.len() > PAGE - HEADER {
+            return None;
+        }
+        let mut free = Vec::with_capacity(4);
+        for _ in 0..4 {
+            let mut v = Vec::new();
+            v.try_reserve_exact(PAGE).ok()?;
+            v.resize(HEADER, 0);
+            free.push(v);
+        }
+        let mut first = vec![0; HEADER];
+        first.extend_from_slice(metadata);
+        header(&mut first, 0, 0, 1);
+        let mut session = self.session.lock().ok()?;
+        if session.is_some() {
+            return None;
+        }
+        *session = Some(Session {
+            owner,
+            serial: 0,
+            drops: 0,
+            pending: 0,
+            stopped: false,
+            ready: VecDeque::with_capacity(4),
+            free,
+        });
+        self.renew(now);
+        Some(first)
+    }
+
+    pub fn close(&self, owner: i32) {
+        if let Ok(mut session) = self.session.lock() {
+            if session.as_ref().is_some_and(|s| s.owner == owner) {
+                self.deadline.store(0, Ordering::Release);
+                *session = None;
+            }
+        }
+    }
+
+    // Stop freezes production immediately, then drains complete records in order.
+    pub fn take(&self, owner: i32, now: u32, stop: bool) -> Option<Vec<u8>> {
+        let mut guard = self.session.lock().ok()?;
+        let s = guard.as_mut().filter(|s| s.owner == owner)?;
+        self.renew(now);
+        s.stopped |= stop;
+        let mut page = s.ready.pop_front().or_else(|| s.free.pop())?;
+        s.serial = s.serial.wrapping_add(1);
+        let end = s.stopped && s.ready.is_empty();
+        header(&mut page, s.serial, s.drops, if end { 2 } else { 0 });
+        Some(page)
+    }
+
+    pub fn sent(&self, owner: i32, mut page: Vec<u8>) {
+        if page[14] == 2 {
+            self.close(owner);
+        } else if page[14] == 0 {
+            page.truncate(HEADER);
+            if let Ok(mut session) = self.session.lock() {
+                if let Some(s) = session.as_mut().filter(|s| s.owner == owner) {
+                    s.free.push(page);
+                }
+            }
+        }
+    }
+
+    fn push(&self, kind: u8, time: u64, size: usize, write: impl FnOnce(&mut Vec<u8>)) {
+        if !self.active() {
+            return;
+        }
+        let Ok(mut guard) = self.session.lock() else {
+            return;
+        };
+        let Some(s) = guard.as_mut().filter(|s| !s.stopped) else {
+            return;
+        };
+        let needed = 9 + size + if s.pending > 0 { 13 } else { 0 };
+        if s.ready.back().is_none_or(|p| p.len() + needed > PAGE) {
+            let Some(page) = s.free.pop() else {
+                s.drops = s.drops.saturating_add(1);
+                s.pending = s.pending.saturating_add(1);
+                return;
+            };
+            s.ready.push_back(page);
+        }
+        let p = s.ready.back_mut().unwrap();
+        if s.pending > 0 {
+            p.push(9);
+            p.extend_from_slice(&time.to_le_bytes());
+            p.extend_from_slice(&s.pending.to_le_bytes());
+            s.pending = 0;
+        }
+        p.push(kind);
+        p.extend_from_slice(&time.to_le_bytes());
+        let offset = p.len();
+        write(p);
+        debug_assert_eq!(p.len() - offset, size);
+    }
+
+    pub fn imu(&self, time: u64, packet: &[u8; 11], trailing: u8) {
+        self.push(packet[1] - 0x50, time, 7, |p| {
+            p.extend_from_slice(&packet[2..8]);
+            p.push(trailing);
+        });
+    }
+
+    pub fn gps(&self, t: u64, r: ublox_gps::RmcTiming, f: &ublox_gps::GpsFix) {
+        self.push(4, t, 41, |p| {
+            p.extend_from_slice(&r.sequence.to_le_bytes());
+            p.extend_from_slice(&r.utc_us.unwrap_or(u64::MAX).to_le_bytes());
+            p.extend_from_slice(&r.date_ddmmyy.unwrap_or(0).to_le_bytes());
+            p.push(u8::from(f.valid) | (u8::from(r.status_active) << 1));
+            p.extend_from_slice(&f.lat.to_le_bytes());
+            p.extend_from_slice(&f.lon.to_le_bytes());
+            p.extend_from_slice(&f.speed.to_le_bytes());
+            p.extend_from_slice(&f.course.to_le_bytes());
+        });
+    }
+
+    pub fn prediction(&self, t: u64, flags: u8, values: [f32; 6]) {
+        self.push(5, t, 25, |p| {
+            p.push(flags);
+            for v in values {
+                p.extend_from_slice(&v.to_le_bytes());
+            }
+        });
+    }
+
+    pub fn fix(&self, t: u64, sequence: u32, e: &EkfSample, covariance: &[f32; 7]) {
+        self.push(6, t, 98, |p| {
+            p.extend_from_slice(&sequence.to_le_bytes());
+            for value in [
+                e.ekf_pred_east_mps,
+                e.ekf_pred_north_mps,
+                e.ekf_post_east_mps,
+                e.ekf_post_north_mps,
+                e.ekf_bias_east_mps2,
+                e.ekf_bias_north_mps2,
+                e.ekf_yaw_rad,
+                e.ekf_gain_east.unwrap_or(f32::NAN),
+                e.ekf_r_vel.unwrap_or(f32::NAN),
+                e.imu_forward_cal_dv_mps,
+                e.imu_east_dv_mps,
+                e.imu_north_dv_mps,
+                e.imu_integrated_s,
+            ] {
+                p.extend_from_slice(&value.to_le_bytes());
+            }
+            for v in covariance {
+                p.extend_from_slice(&v.to_le_bytes());
+            }
+            p.extend_from_slice(&e.rx_delay_us.to_le_bytes());
+            p.extend_from_slice(&e.imu_max_poll_gap_us.to_le_bytes());
+            p.push(e.rx_depth);
+            p.push(e.ekf_coasts.min(255) as u8);
+            p.extend_from_slice(&e.ekf_predictions.to_le_bytes());
+            p.extend_from_slice(&e.ekf_held.to_le_bytes());
+        });
+    }
+
+    pub fn health(&self, t: u64, values: [u32; 6]) {
+        self.push(7, t, 24, |p| {
+            for v in values {
+                p.extend_from_slice(&v.to_le_bytes());
+            }
+        });
+    }
+
+    pub fn gap(&self, t: u64, lost: u32) {
+        self.push(8, t, 4, |p| p.extend_from_slice(&lost.to_le_bytes()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exclusive_until_stop_drains_and_expiry_is_wrap_safe() {
+        let c = Capture::default();
+        let meta = c.start(4, u32::MAX - 100, b"{}").unwrap();
+        assert_eq!(&meta[..4], b"BBC1");
+        assert_eq!(meta[14], 1);
+        assert!(c.start(5, 1, b"{}").is_none());
+        c.close(5);
+        assert!(c.take(5, 1, true).is_none());
+        c.expire(1);
+        assert!(c.active());
+        for i in 0..400 {
+            c.prediction(i, 1, [0.0; 6]);
+        }
+        let mut bytes = 0;
+        while c.active() {
+            let page = c.take(4, 2, true).unwrap();
+            assert_eq!((page.len() - HEADER) % 34, 0);
+            bytes += page.len() - HEADER;
+            c.gap(1000, 5);
+            c.sent(4, page);
+        }
+        assert_eq!(bytes, 400 * 34);
+        c.start(6, 100, b"{}").unwrap();
+        c.expire(5100);
+        assert!(!c.active());
+    }
+
+    #[test]
+    fn overflow_is_explicit_and_whole_records_are_preserved() {
+        let c = Capture::default();
+        c.start(1, 100, b"{}").unwrap();
+        for i in 0..1100 {
+            c.imu(i, &[0x51; 11], 0);
+        }
+        let first = c.take(1, 200, false).unwrap();
+        assert_eq!(first.len(), PAGE);
+        assert_eq!(&first[8..12], &80u32.to_le_bytes());
+        c.sent(1, first);
+        c.gap(1100, 42);
+        for _ in 0..3 {
+            let p = c.take(1, 300, false).unwrap();
+            c.sent(1, p);
+        }
+        let last = c.take(1, 400, true).unwrap();
+        assert_eq!(last[HEADER], 9);
+        assert_eq!(last[HEADER + 13], 8);
+        assert_eq!(last[14], 2);
+    }
+
+    #[test]
+    fn record_sizes_match_the_reader() {
+        let c = Capture::default();
+        c.start(1, 0, b"{}").unwrap();
+        c.gps(1, Default::default(), &Default::default());
+        c.fix(2, 3, &Default::default(), &[0.0; 7]);
+        c.health(3, [0; 6]);
+        assert_eq!(c.take(1, 1, true).unwrap().len(), HEADER + 50 + 107 + 33);
+    }
+}

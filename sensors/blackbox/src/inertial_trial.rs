@@ -44,6 +44,8 @@ pub struct Trial {
     pub trailing: [u32; 4],
     pub baud: u32,
     shadow: crate::shadow::Shadow,
+    trust: crate::speed_trust::SpeedTrust,
+    pub aligned: crate::aligned_ekf::AlignedEkf,
     last_sample: Option<u64>,
     pitch: Option<f32>,
     heading: Option<f32>,
@@ -57,6 +59,8 @@ pub struct Trial {
 impl Trial {
     pub fn reset(&mut self) {
         self.shadow.clear();
+        self.aligned.reset();
+        self.trust = Default::default();
         self.history.clear();
         self.probes.fill(None);
         self.total = 0.0;
@@ -228,6 +232,7 @@ impl Trial {
         out: &mut EkfSample,
     ) {
         let delayed = self.delayed(host);
+        out.speed_trust = self.trust.observe(host, utc, speed, out);
         self.shadow.fix(host, utc, speed, trend, delayed, out);
     }
 

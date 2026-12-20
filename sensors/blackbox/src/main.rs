@@ -1,6 +1,8 @@
 mod acquisition;
+mod aligned_ekf;
 mod binary_telemetry;
 mod calibration;
+mod capture;
 mod config;
 mod diagnostics;
 #[cfg(test)]
@@ -24,6 +26,7 @@ mod recording_metadata;
 mod recording_metadata_device;
 mod rgb_led;
 mod shadow;
+mod speed_trust;
 mod system;
 mod telemetry_http;
 mod uart_tasks;
@@ -504,6 +507,7 @@ fn main() {
     let mut last_connectivity_check_ms = 0u32;
     let mut loop_count = 0u32;
     let mut last_metadata_ms = 0u64;
+    let mut last_capture_ms = 0u32;
 
     // Track previous connectivity state to detect changes
     let mut was_wifi_connected = true;
@@ -554,6 +558,23 @@ fn main() {
         let now_ms = (pass_start / 1000) as u32;
         loop_count += 1;
         diagnostics.record_loop();
+        let capture = telemetry_state.as_ref().and_then(|s| {
+            s.capture.expire(now_ms);
+            s.capture.active().then_some(&s.capture)
+        });
+        if let Some(recorder) = capture {
+            if now_ms.wrapping_sub(last_capture_ms) >= 1000 {
+                let [imu, gps, loops, _] = diagnostics.performance_counts();
+                // SAFETY: ESP-IDF heap counters take no arguments.
+                let free = unsafe { esp_idf_svc::sys::esp_get_free_heap_size() };
+                let low = unsafe { esp_idf_svc::sys::esp_get_minimum_free_heap_size() };
+                recorder.health(
+                    pass_start,
+                    [imu, gps, loops, estimator.ekf.prediction_count(), free, low],
+                );
+                last_capture_ms = now_ms;
+            }
+        }
         window.loop_passes = window.loop_passes.saturating_add(1);
 
         mount_calibrator.tick(now_ms);
@@ -811,9 +832,20 @@ fn main() {
             log::warn!("Recalibration timed out, retaining previous bias");
         }
         // Never let a later IMU read affect an earlier GPS correction.
-        let requested = telemetry_state
-            .as_ref()
-            .is_some_and(|state| state.trials_requested(now_ms));
+        if let Some(state) = &telemetry_state {
+            state.set_capture_ready(
+                recalibration.is_none()
+                    && mount_calibrator.status.state != "collecting"
+                    && matches!(
+                        lap_timer.state(),
+                        sensor_fusion::lap_timer::LapTimerState::Idle
+                    ),
+            );
+        }
+        let requested = capture.is_none()
+            && telemetry_state
+                .as_ref()
+                .is_some_and(|state| state.trials_requested(now_ms));
         for input in acquisition.batch() {
             let delay = match &input {
                 Input::Queued(Event::Data(data)) => data.delay_us,
@@ -834,6 +866,9 @@ fn main() {
                 Input::Direct(imu, gps) => (Some(Read::Direct(imu)), Some(Read::Direct(gps)), None),
                 Input::Idle(at) => (None, None, Some(*at)),
                 Input::Queued(Event::Gap(lost, errors)) => {
+                    if let Some(recorder) = capture {
+                        recorder.gap(uart_tasks::now_us(), *lost);
+                    }
                     motion = Default::default();
                     trial.reset();
                     fresh_accel = false;
@@ -872,7 +907,7 @@ fn main() {
             let mut count = 0;
             let mut usable = true;
             let imu_batch = imu_read.and_then(|read| {
-                sensors.poll_imu(read, |sample, fresh, trailing| {
+                sensors.poll_imu(read, capture, |sample, fresh, trailing| {
                     if run_trials && received.is_some() {
                         usable &= fresh;
                         batch[count] = sample;
@@ -968,6 +1003,9 @@ fn main() {
                         let (east, north) = motion.input(predict_at_us, ax_e, ay_e);
                         estimator.predict(east, north, heading_rate, dt);
                         if dt <= 0.2 {
+                            if let Some(shadow) = trial.aligned.filter.as_mut() {
+                                shadow.predict(east, north, heading_rate, dt);
+                            }
                             coast = false;
                             if fresh {
                                 window.ekf_fresh = window.ekf_fresh.saturating_add(1);
@@ -983,6 +1021,13 @@ fn main() {
                             } else {
                                 x
                             };
+                            if let Some(recorder) = capture {
+                                recorder.prediction(
+                                    predict_at_us,
+                                    u8::from(fresh),
+                                    [dt, forward, ax_e, ay_e, heading_rate, az_b],
+                                );
+                            }
                             window.imu_forward_cal_dv_mps += forward * dt;
                             window.imu_east_dv_mps += ax_e * dt;
                             window.imu_north_dv_mps += ay_e * dt;
@@ -1000,6 +1045,10 @@ fn main() {
                     estimator.ekf.coast(dt);
                 }
                 if coast {
+                    if let Some(recorder) = capture {
+                        recorder.prediction(predict_at_us, 2, [dt, 0.0, 0.0, 0.0, 0.0, 0.0]);
+                    }
+                    trial.aligned.reset();
                     sensors.prediction_anchor = None;
                     profile = Default::default();
                     window.ekf_coasts = window.ekf_coasts.saturating_add(1);
@@ -1093,6 +1142,7 @@ fn main() {
                             window.trial_gaps = window.trial_gaps.saturating_add(1);
                         }
                     }
+                    let mut aligned_epoch = None;
                     // Always update position from GPS first (even when stationary)
                     // This prevents EKF from diverging during extended stops
                     if let (Some((x, y)), Some((vx, vy))) = (
@@ -1103,18 +1153,17 @@ fn main() {
                             let timing = sensors.gps_parser.rmc_timing();
                             if let (Some(utc_us), Some(date)) = (timing.utc_us, timing.date_ddmmyy)
                             {
-                                estimator.update_position(
-                                    x,
-                                    y,
-                                    vx,
-                                    vy,
-                                    sensor_fusion::position_recovery::ReceiverEpoch {
-                                        host_us: gps_now_us,
-                                        utc_us,
-                                        date,
-                                        sequence: timing.sequence,
-                                    },
-                                );
+                                let epoch = sensor_fusion::position_recovery::ReceiverEpoch {
+                                    host_us: gps_now_us,
+                                    utc_us,
+                                    date,
+                                    sequence: timing.sequence,
+                                };
+                                if run_trials && m9n && window.rx_split == 1 {
+                                    trial.aligned.position([x, y], [vx, vy], epoch);
+                                    aligned_epoch = Some(epoch);
+                                }
+                                estimator.update_position(x, y, vx, vy, epoch);
                             } else {
                                 estimator.ekf.update_position(x, y);
                                 estimator.invalidate_position_recovery();
@@ -1172,6 +1221,19 @@ fn main() {
                             let p = estimator.ekf.p[3];
                             window.ekf_gain_east = Some(p / (p + r));
                             window.ekf_r_vel = Some(r);
+                            if let Some(epoch) = aligned_epoch {
+                                let started = uart_tasks::now_us();
+                                trial.aligned.correct(
+                                    &estimator.ekf,
+                                    epoch,
+                                    [vx, vy],
+                                    prior,
+                                    &mut window,
+                                );
+                                window.trial_cost_us += (uart_tasks::now_us() - started) as u32;
+                            } else {
+                                trial.aligned.reset();
+                            }
                             estimator.update_velocity(vx, vy);
                             if m9n {
                                 let utc = sensors.gps_parser.rmc_timing().utc_us;
@@ -1209,6 +1271,14 @@ fn main() {
                     window.ekf_bias_north_mps2 = by;
                     window.ekf_yaw_rad = estimator.ekf.yaw();
                     window.ekf_update_us = uart_tasks::now_us();
+                    if let Some(recorder) = capture {
+                        recorder.fix(
+                            gps_now_us,
+                            sensors.gps_parser.rmc_timing().sequence,
+                            &window,
+                            &estimator.ekf.p,
+                        );
+                    }
                     update = Some(core::mem::take(&mut window));
                 }
                 // GGA and GSA also complete sentences. Only a new fix can
@@ -1245,7 +1315,9 @@ fn main() {
         );
 
         // Publish telemetry at configured rate
-        if now_ms.wrapping_sub(last_telemetry_ms) >= config.telemetry.interval_ms {
+        if capture.is_some() {
+            last_telemetry_ms = now_ms;
+        } else if now_ms.wrapping_sub(last_telemetry_ms) >= config.telemetry.interval_ms {
             if let Some(ref state) = telemetry_state {
                 state.publish_mount_status(&mount_calibrator.status);
             }

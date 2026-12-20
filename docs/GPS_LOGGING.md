@@ -191,3 +191,24 @@ After warm-up reset Performance once. With Dashboard visible, measure at least 6
 The device dashboard requests compact version 4. It appends a sixth detail element with four optional forecast pairs in integer mm/s. Versions 1–3 retain their positional layouts. Version 4 supports the same bounded catch-up as version 3. The CSV appends shadow_{next,200,500,1000}_g_mps and the corresponding g_noimu_mps values in m/s. Pair by shadow age, boot and sequence. A blank is missing evidence. Zero is a real forecast. EKF recording and a clean M9N interval are required. Recheck the beta.18 performance targets with this payload.
 
 Both forecasts freeze the same nine-fix slope, speed and four-interval speed residual before the gap. The short forecast permits up to 8 m/s² of fitted trend for 80 ms, fading to the live 5 m/s² cap at 200 ms. A bounded residual trims speed near cruise. The inertial arm uses the existing aligned raw and leveled increments then transitions to a mean of increments delayed by 400, 600 and 800 ms. The comparison arm receives zero impulse. Both use the same disagreement and cruise weights. The delay is an empirical receiver-agreement model. It does not measure sensor latency. Neither forecast steers navigation, display or lap decisions.
+
+### Beta.20 candidate · speed disagreement
+
+During M9N EKF logging, compact 5 adds a seventh detail element. Older compact formats retain their layouts. An absent test produces null and four blank CSV fields. Compare consecutive moving fixes with calibrated forward impulse. Require both clock steps in (0, 80] ms, measured integration within 25 ms of host time, packets present, maximum IMU poll gap ≤50 ms, no coasts or trial gaps and plausible integrated acceleration. Missing evidence clears history. No state feeds the live EKF, display, lap timer or map.
+
+| trust_state | Meaning | Shadow response |
+|---|---|---|
+| Blank | Unavailable or warming up | No evidence |
+| 0 | No active intervention | Full GPS |
+| 1 | Same-sign discrepancies ≥0.25 m/s accumulating above 1.2 m/s | Flag only for up to 400 ms, clear sooner on recovery |
+| 2 | Single discrepancy above 1.6 m/s after two steps below 0.25 m/s | Reduce GPS weight for this anchor only |
+
+The signed trust_residual_mps is previous raw speed plus forward impulse minus new GPS speed, accumulated during a warning. The effective trust_gps_weight is the scalar GPS contribution after limiting the change to ±5 m/s. It can reach 0.15. The signed trust_delta_mps is added to the raw speed to reconstruct the experimental anchor. Pair each G forecast with its **starting** fix by subtracting the recorded shadow age from the target host timestamp within one continuous boot. Add only that anchor adjustment to G and floor at zero. Never use the returning fix to improve its own prediction. Blank evidence keeps the original forecast in coverage comparisons. Check warnings separately from changes. This trial cannot diagnose absolute location, course, or physical speed errors.
+
+### Beta.20 candidate · aligned EKF
+
+Compact 6 wraps each compact 5 detail as [detail, alignment]. The optional alignment tuple contains the selected delay in ms, signed GPS minus aligned IMU speed change in mm/s, velocity variance multiplier in thousandths and the parallel EKF speed **before** this fix in mm/s. CSV fields are aligned_lag_ms, aligned_residual_mps, aligned_variance_scale and aligned_prior_mps. The scalar trust columns describe a different experiment. Never apply both to one prediction.
+
+A zero delay marker leaves lag and residual blank when a diverged filter is still running without current delay evidence. The nominal multiplier is 1. Before divergence an absent tuple means no separate prior was emitted. Keep the live prior in the fallback cohort and count missing diagnostic rows separately. Compare the current prior to the current raw speed. The multiplier affects this correction and subsequent predictions only.
+
+The filter requires eight informative pairs per candidate and at least 20% lower decayed clipped loss than zero delay to select a lag. A new lag must beat a retained lag by 15%. Evidence expires after ten seconds. Two preceding stable changes under 0.20 m/s are required. Above 0.20 m/s absolute discrepancy, variance increases quadratically to 16 times nominal at 0.60 m/s. Neither the GPS timestamp nor any logged observation is shifted. Check CPU workload, heap and the 10 Hz dashboard target on a fresh C3 recording.
