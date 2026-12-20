@@ -12,6 +12,8 @@ pub struct RecordingMetadata {
     pub gps: Gps,
     pub imu: Imu,
     pub calibration: Calibration,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub speed23: Option<crate::speed_profile::Profile>,
 }
 impl RecordingMetadata {
     /// Assemble a snapshot with pending IMU selection and unknown calibration.
@@ -25,6 +27,7 @@ impl RecordingMetadata {
             gps,
             imu: Imu::default(),
             calibration: Calibration::default(),
+            speed23: None,
         }
     }
 }

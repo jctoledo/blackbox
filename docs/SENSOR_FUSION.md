@@ -170,3 +170,9 @@ The production filter and crossing logic remain unchanged. Request compact GPS p
 Each horizon records its own host elapsed microseconds. Match the anchor by subtracting that age from host_parse_us within the same boot and uninterrupted sequence. Empty cells indicate unavailable evidence. The existing trial columns retain the previous experiment. trial_cost_us and loop_work_us are elapsed work times including preemption, not whole-chip CPU utilization. The loop counter charges completed passes to the current window. Aggregate across many fixes.
 
 During timing the dashboard can reconstruct a separate lateral offset from up to 16 consecutive GPS velocities by trapezoidal integration with linear endpoint closure. Inspect velocityOffsetsMm in exported lap map traces. Missing history leaves gaps. This array never contributes an extra vote or changes timing lines. See the [measurement decision](agents/drive-baseline.md).
+
+## Beta.23 speedometer
+
+On supported M9N units the [Auto profile](CALIBRATION_CAPTURE.md) may enable the four-state predictor for the dashboard. It receives the same corrected forward acceleration and yaw rate as calibration. A new valid moving fix anchors a forecast. The display requires a later IMU step within 25 ms, an anchor no older than 80 ms, a trusted reference EKF and a fitted value above 2 m/s within 0.75 m/s of both GPS and the standard reading. Loss, coast and discontinuity clear prediction. Without evidence the regular speed selector remains in force.
+
+The optional timing sidecar field `sv` is integer hundredths of km/h. `sc` describes a requested profile change. Both travel on the existing live connection. Ordinary packet speed, course, velocity, map samples and crossing logic keep their existing source. Dashboard smoothing and rounding still apply. Next-fix replay measures prediction agreement with the receiver, not physical speedometer accuracy or the frequency of visible updates.

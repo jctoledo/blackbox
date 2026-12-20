@@ -4626,7 +4626,9 @@ function process(buf,timing=null){
     const gx=mag<noise?0:emaGx,gy=mag<noise?0:emaGy;
 
     const freshGps=gpsOk===1&&Number.isFinite(timing?.gps_age_ms)&&timing.gps_age_ms>=0&&timing.gps_age_ms<=300;
-    updateLiveSpeed(freshGps?sp:null,freshGps?'':gpsOk===1?'GPS stale':'Waiting for GPS');
+    const fitted=freshGps&&Number.isInteger(timing?.sv)&&timing.sv>720&&timing.sv<36000&&Math.abs(timing.sv/100-sp)<2.72;
+    const profileStatus=['','Calibration · waiting to park','Fitted · need two fresh boots','Validated once · need one fresh boot','Speed profile active','Speed change failed','Speed settings saved'][timing?.sc];
+    updateLiveSpeed(freshGps?(fitted?timing.sv/100:sp):null,freshGps?(profileStatus||(fitted?'Calibrated EKF':'')):gpsOk===1?'GPS stale':'Waiting for GPS');
     const speedEl=$('speed');
     if(freshGps&&liveSpeed>peak){
         peak=liveSpeed;speedEl.classList.add('peak');

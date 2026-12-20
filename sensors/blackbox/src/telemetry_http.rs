@@ -22,6 +22,10 @@ pub struct TimingTelemetry {
     pub gps_event: Option<crate::gps_log::GpsEvent>,
     pub gps_speed_mps: Option<f32>,
     pub ekf_speed_mps: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sv: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sc: Option<u8>,
     pub display_speed_source: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub map_motion: Option<(f32, f32)>,

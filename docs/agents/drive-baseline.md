@@ -291,3 +291,36 @@ Goal before release. Finish within a ten-minute recording target or earlier with
 Local BBC1 replay through the browser coverage reader on the two beta.20 boots. Simulate next-fix shadow counts from the beta.21 computer replay since those earlier devices did not emit tag 10. At ten minutes, boot 1 had 472 moving seconds, 259 steady, 26 accelerating, 30 braking, 9 left and 18 right with no continuity breaks. Coverage first qualified at about 395 seconds. Boot 2 had 467 moving seconds, 246 steady, 40 accelerating, 31 braking, 0.12 left and 19 right with five receiver gaps. Its time limit would report missing left turns. Actual browser elapsed time, exit behavior and C3 load require verification. These are overlapping coverage durations, not an estimator gain. No raw route data is published.
 
 After release, test beta.22 on the M9N with Auto, check coverage, session recovery, zero loss, dashboard return and Binary export. Preserve all forecasts and compare the unchanged shadow candidate against the live and GPS controls on fresh boots. The normal dashboard architecture and automatic fitting remain separate work.
+
+### 2026-12-20 · beta.23 · speedometer profile only
+
+Target before field validation. Beat standard next-fix RMSE by 5%, beat GPS controls and zero-input replay, preserve p95 and avoid repeated maneuver losses. José authorized a separate **display-only** gate on two fresh boots and the pool following an independent fitting boot. See [the exact rules](../CALIBRATION_CAPTURE.md#what-passes). It cannot promote navigation. Preserve v2 weights 35/25/20/15/5 and the 80-point general rule, paired v1 diagnostics and the fresh-boot requirement. No points for unmeasured track or independent crossings. The existing development baseline was .140701 standard vs .110845 for reconstructed shadow and .119086 guarded GPS at the next fix. Both historical fits selected 100%. No new model accuracy gain over that shadow is claimed.
+
+Local development replay on both original beta.20 BBC1 boots with calibration_replay.py, matching anchor, host time and horizon to the archived beta.21 comparison. Fitted weight on one boot and applied to the other and vice versa. The underlying model had already seen both. Standard is the recorded pre-correction EKF shared with beta.22 at next fix and a reconstruction for gaps. For each forced gap, withhold intervening velocity updates until the first returning fix. GPS is the strongest whole-row control among hold, guard and unmodified nine-fix and 400 ms slopes. Zero repeats the fitted estimator without inertial inputs. Errors in km/h. Absolute tails and misses above .3 are for the fitted forecast.
+
+| Target | Motion | Windows | Standard | GPS | Zero | Fitted | p95 | Misses | Worst |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|500 ms|Acceleration|135|1.221|.696|1.805|.381|.684|40|2.139|
+|500 ms|Braking|182|1.295|.776|2.688|.418|.681|43|3.152|
+|500 ms|Turning|125|1.861|.776|1.219|.409|.727|45|2.121|
+|500 ms|Steady|1196|.515|.212|.412|.205|.383|102|1.404|
+|Next|Acceleration|1869|.164|.128|.180|.122|.222|32|1.018|
+|Next|Braking|2346|.165|.135|.199|.125|.212|48|1.402|
+|Next|Turning|1599|.219|.146|.155|.137|.263|42|1.165|
+|Next|Steady|15519|.112|.098|.093|.093|.176|139|.955|
+
+| Target | Median age ms | Windows | Standard | Hold | Guard | Slope 9 | Slope 400 | Zero | Fitted | p95 | Misses | Worst |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|Next|39.99|31734|.1407|.1486|.1191|.1248|.1227|.1265|.1108|.2061|549|1.402|
+|80|115.09|12301|.2533|.3086|.2026|.2201|.2136|.2492|.1841|.3443|871|2.209|
+|200|233.09|5699|.4184|.5717|.2909|.3243|.3044|.4628|.2313|.4274|673|2.955|
+|500|520|2434|.8646|1.245|.7905|.5707|.5296|1.035|.3035|.5590|422|3.152|
+|1000|1034.08|1233|1.731|2.377|1.929|1.161|1.090|1.976|.5327|1.047|454|4.214|
+
+Next-fix fitted vs standard by boot, with fitted p95, misses and peak. First 15,454 at .1081 vs .1284, .2058, 224 and 1.310. Second 16,280 at .1134 vs .1515, .2065, 325 and 1.402. Pooled 30–50 ms 31,501 at .1107 vs .1407. Left 231 at .1142 vs .1599, right 1,368 at .1404 vs .2279, launch 326 at .0981 vs .1200, approach 376 at .1005 vs .1266, intermediate 12,000 at .1265 vs .1636. These are matched windows, not independent events. Worst right turn 1.165 vs .867 for GPS hold. Steady gains over the ablation are small.
+
+Replaying Auto coverage and browser scoring with reconstructed forecasts gave 8,156 next fixes on the first route at .1019 vs .1238. The second route reached ten minutes with only .12 s left turns, so no acceptance despite .1037 vs .1392 over 11,641. Both beta.20 recordings had zero reported acquisition and buffer losses, IMU 199.87/199.96 Hz, loops 94.87/93.54 Hz, predictions 173.86/173.93 Hz and GPS 25/24.99 Hz. Five doubled GPS intervals occurred on boot two. Beta.23 overhead, speedometer update rate, fallback share, phone behavior and hardware readback remain unmeasured.
+
+Screened 14 distinct older GPS exports. Three Dec 15–17 calibrated-impulse archives permit an approximate replay only. Next .1670 vs .1692 guard over 26,352, with 500 ms acceleration 2.9188 vs 2.0184 beta.14 over 50. Two Dec 19 evening files with usable excerpts gave 4,584 broad next .1262 vs .1506 recorded and .1325 guard. Nine exports lack moving calibrated input. Historical approximations do not validate the display. No new physical gates, held-out laps or absolute position measurements. Keep release as a test beta, standard until qualified. **Insufficient evidence** for general promotion. Preserve raw files locally. Local tables in outputs/imu-drive-review/dec20/b23.
+
+**15-minute follow-up.** Repeated the coverage replay without the 600 s cutoff. Route one still finishes at approximately 394.64 s of GPS time. Route two adds 4,639 matched forecasts through the last fix at 789.12 s, but only reaches .24 s of eligible left turns. Both recordings end before 900 s. The extended ceiling offers extra opportunity without delaying a complete drive. It has not demonstrated a higher acceptance rate. Validation thresholds unchanged.

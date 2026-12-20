@@ -1,5 +1,4 @@
-//! Calibration-only M9N trial. All state belongs to one recording.
-//! Compare speed before correction. Never feed this state into live estimation.
+//! M9N motion predictor. Navigation stays independent of speedometer calibration.
 use std::f32::consts::FRAC_PI_2;
 use ublox_gps::{GpsFix, RmcTiming};
 
@@ -383,6 +382,24 @@ mod tests {
         rows
     }
     #[test]
+    fn display_requires_a_recent_motion_step_and_consistent_velocity() {
+        let mut a = Shadow::default();
+        for i in 1..=25 {
+            sample(&mut a, i, 10. + 0.04 * i as f32);
+        }
+        assert_eq!(a.display(1000000, 100, 11.), None);
+        a.predict(1020000, 1, [0.02, 1., 0., 0., 0., 0.]);
+        assert!(a
+            .display(1020000, 100, 11.)
+            .is_some_and(|v| v > 3960 && v < 3980));
+        assert_eq!(a.display(1020000, 100, 13.), None);
+        assert_eq!(a.display(1046000, 100, 11.), None);
+        a.predict(1081000, 1, [0.061, 1., 0., 0., 0., 0.]);
+        assert_eq!(a.display(1081000, 100, 11.), None);
+        a.reset();
+        assert_eq!(a.display(1020000, 100, 11.), None);
+    }
+    #[test]
     fn isolated_probes_and_resets() {
         let mut a = Shadow::default();
         let mut b = Shadow::default();
@@ -427,5 +444,17 @@ mod tests {
             }
             assert!((point.0 - x).hypot(point.1 - y) < 0.0002);
         }
+    }
+}
+impl Shadow {
+    pub fn display(&self, now: u64, weight: u8, live: f32) -> Option<u16> {
+        let a = self.probes[0]?;
+        let age = now.checked_sub(a.t)?;
+        if a.flags == 2 || age > 80000 || self.step <= a.t || now.checked_sub(self.step)? > 25000 {
+            return None;
+        }
+        let candidate = a.forecast(age as f32 * 1e-6)[0];
+        crate::speed_profile::blended(weight, a.v, candidate, live)
+            .map(|v| (v * 360.).round() as u16)
     }
 }

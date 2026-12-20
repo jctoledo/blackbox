@@ -156,3 +156,98 @@ test('local progress names only missing evidence and never promises activation',
     info.drops=0;info.seconds.moving=0;
     assert.equal(c.coverageText(info),'Waiting for movement');
 });
+
+function evidence(bad=false){
+    const rows=new Float64Array(3200*8);
+    for(let i=0;i<3200;i++)rows.set([10,10.05,bad?10.2:10.01,9.90,10.04,10.03,10.03,2<<(i%8)],i*8);
+    return rows;
+}
+test('bounded fit, fresh boot evidence and pooled tails',async()=>{
+    const {c}=run(),a=evidence(),b=evidence(true);
+    assert.equal(c.fitWeight(a),91);
+    assert.equal(c.fitWeight(b),75);
+    assert.equal(c.evaluateSpeed([a,a],91,0).scores[0].n,6400);
+    assert.equal(c.evaluateSpeed([a,a],91,0).reason,'');
+    assert.match(c.evaluateSpeed([a,b],91,0).reason,/gain/);
+    const state={q:{speed:{profile:{fit:1,first:2,pending:91},rows:a,n:3200}},
+        info:{boot:2,seconds:{moving:301,accel:15,brake:15,left:9,right:9,steady:50}}};
+    assert.match(await c.assess(state),/new device boot/);
+    c.analyze=async({sets,weight,active})=>c.evaluateSpeed(sets,weight,active);
+    state.info.boot=3;c.previousEvidence=async()=>null;
+    assert.match(await c.assess(state),/Missing first/);
+    state.info.lost=1;assert.match(await c.assess(state),/Insufficient/);
+});
+test('score only a matched forecast before correction within 80 ms',()=>{
+    const {c}=run(),q=c.coverage();
+    q.speed={n:0,rows:new Float64Array(8)};
+    const g=gps(1,10,1),e=Buffer.alloc(107),p=Buffer.alloc(56);
+    e[0]=6;e.writeUInt32LE(1,9);e.writeFloatLE(3,13);e.writeFloatLE(4,17);
+    p[0]=10;p.writeUInt32LE(1,9);p.writeUInt32LE(80001,17);
+    c.inspect(frame(1,0,Buffer.concat([g,e,p])),1,q);assert.equal(q.speed.n,0);
+    p.writeUInt32LE(40000,17);p.writeFloatLE(9.99,24);
+    c.inspect(frame(2,0,p),2,q);assert.equal(q.speed.n,1);
+    assert.equal(q.speed.rows[0],10);assert.equal(q.speed.rows[1],5);
+    assert.ok(Math.abs(q.speed.rows[2]-9.99)<.001);
+});
+
+test('analysis worker runs isolated from the device and handles incomplete files',async()=>{
+    const {c}=run();
+    let src;
+    c.Blob=class{constructor(parts){src=parts[0]}};
+    c.URL={createObjectURL(){return 'local'},revokeObjectURL(){}};
+    c.Worker=class{
+        terminate(){}
+        postMessage(data){
+            assert.doesNotMatch(src,/0102030405060708|WebSocket/);
+            const ctx={postMessage:data=>this.onmessage({data})};
+            vm.runInNewContext(src,ctx);
+            ctx.onmessage({data});
+        }
+    };
+    const result=await c.analyze({sets:[evidence(),evidence()],weight:91,active:0});
+    assert.equal(result.reason,'');assert.equal(result.scores[0].n,6400);
+    await assert.rejects(c.analyze({file:{size:0}}));
+    assert.deepEqual([...c.command(91,257)],[91,1,2,3,4,5,6,7,8,1,1,0,0]);
+});
+
+test('Auto posts the fit only after saving the terminal frame and checking scores',async()=>{
+    const r=run(),{c}=r;let url='',notice='';
+    c.location.replace=u=>url=u;c.sessionStorage={setItem:(k,v)=>notice=v};
+    c.analyze=async({sets,weight,active})=>c.evaluateSpeed(sets,weight,active);
+    c.fake={transaction(){
+        const tx={objectStore(){return {put(){}}}};
+        queueMicrotask(()=>tx.oncomplete());return tx;
+    }};
+    vm.runInContext('db=fake',c);
+    r.el.duration={value:'600'};c.begin();r.socket.onopen();
+    assert.equal(r.sends[0][0],7);
+    const meta={version:1,build:{target:'esp32c3'},boot_id:101,imu:{model:'WT901'},
+        gps:{configured_rate_hz:25,configured_model:'NEO-M9N',configuration_verified:true},
+        speed23:{active:0,pending:0,first:0,fit:0,generation:3}};
+    const first=r.socket.onmessage({data:frame(0,1,Buffer.from(JSON.stringify(meta)))});
+    r.release();await first;
+    const q=vm.runInContext('current.q',c);
+    q.speed.rows.set(evidence());q.speed.n=q.active=3200;
+    Object.assign(q.seconds,{moving:301,accel:15,brake:15,left:9,right:9,steady:50});
+    c.begin();
+    const end=r.socket.onmessage({data:frame(1,2,Buffer.alloc(0))});
+    assert.equal(r.sends.at(-1)[0],3);r.release();await end;
+    assert.deepEqual(r.sends.at(-1),[91,1,2,3,4,5,6,7,8,3,0,0,0]);
+    assert.equal(url,'');await r.socket.onmessage({data:'queued'});
+    assert.equal(url,'/');assert.match(notice,/queued/);
+});
+
+test('15 minute default permits late evidence and stops early with coverage',()=>{
+    const {c,el}=run();
+    assert.match(html,/<select id="duration">\s*<option value="900">/);
+    el.duration={value:'900'};c.begin();
+    const state=vm.runInContext('current',c);
+    assert.equal(state.limitMs,900000);
+    state.info={pages:2,rate:25,active:19000,seconds:{moving:650,accel:15,brake:15,left:.2,right:8,steady:60}};
+    state.start=-780000;assert.equal(c.autoReason(state),'');
+    state.info.seconds.left=6;assert.equal(c.autoReason(state),'Coverage target');
+    state.info.seconds.left=.2;state.start=-900000;assert.equal(c.autoReason(state),'Time limit');
+    const rows=new Float64Array(22500*8);
+    for(let i=0;i<22500;i++)rows.set([10,10.05,10.01,9.9,10.04,10.03,10.03,2<<(i%8)],i*8);
+    assert.equal(c.evaluateSpeed([rows],91,0).reason,'');
+});
