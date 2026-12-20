@@ -54,6 +54,12 @@ fn calibration_recording_replays_on_host() {
     let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(report["complete"], true);
     assert_eq!(report["records"]["accel"], 40);
+    let shadow = &report["shadow21"];
+    assert_eq!(shadow["counts"]["missing"].as_u64().unwrap_or_default(), 0);
+    assert_eq!(shadow["unmatched"], 0);
+    assert_eq!(shadow["scores"]["0"]["candidate"]["n"], 31);
+    assert_eq!(shadow["scores"]["0"]["live"]["n"], 31);
+    assert!(shadow["max_replay_difference_kmh"].as_f64().unwrap() < 0.001);
     assert_eq!(report["records"]["shadow21"], 39 + 19 + 7 + 3 + 1);
     assert_eq!(report["scores"]["0"]["ekf"]["n"], 31);
     assert!(report["scores"]["0"]["ekf"]["rmse_kmh"].as_f64().unwrap() < 0.001);
