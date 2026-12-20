@@ -37,3 +37,6 @@ pub mod inertial_trial;
 pub mod shadow;
 #[path = "../../../sensors/blackbox/src/speed_trust.rs"]
 pub mod speed_trust;
+
+#[path = "../../../sensors/blackbox/src/capture.rs"]
+pub mod capture;

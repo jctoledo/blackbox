@@ -271,6 +271,7 @@ impl SensorManager {
     pub fn poll_imu(
         &mut self,
         read: Read<'_>,
+        capture: Option<&crate::capture::Capture>,
         mut on_accel: impl FnMut(wt901::ImuData, bool, usize),
     ) -> Option<(f32, u64, u32)> {
         let now_us = read.time();
@@ -280,6 +281,13 @@ impl SensorManager {
         read.visit(|buf| {
             for (i, &byte) in buf.iter().enumerate() {
                 if let Some(packet_type) = self.imu_parser.feed_byte(byte, now_us) {
+                    if let Some(recorder) = capture {
+                        recorder.imu(
+                            now_us,
+                            self.imu_parser.packet_bytes(),
+                            (buf.len() - 1 - i) as u8,
+                        );
+                    }
                     if packet_type == PacketType::Gyro {
                         self.last_gyro_us = now_us;
                     }

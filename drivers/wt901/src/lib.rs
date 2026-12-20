@@ -208,6 +208,11 @@ impl Wt901Parser {
         Some(packet_type)
     }
 
+    /// Read immediately after feed_byte returns a validated packet type.
+    pub fn packet_bytes(&self) -> &[u8; PACKET_SIZE] {
+        &self.buffer
+    }
+
     /// Get reference to current IMU data
     pub fn data(&self) -> &ImuData {
         &self.data

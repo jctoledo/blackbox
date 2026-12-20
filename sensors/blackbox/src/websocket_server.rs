@@ -71,6 +71,9 @@ pub use crate::telemetry_http::TimingTelemetry;
 
 /// Shared state for telemetry server
 pub struct TelemetryServerState {
+    pub capture: crate::capture::Capture,
+    capture_ready: AtomicBool,
+    recording_until: AtomicU32,
     gps_log: Mutex<crate::gps_log::GpsLog>,
     recording_metadata: Mutex<Option<crate::recording_metadata::RecordingMetadata>>,
     mount_command: AtomicU8,
@@ -95,6 +98,9 @@ pub struct TelemetryServerState {
 impl TelemetryServerState {
     pub fn new() -> Self {
         Self {
+            capture: Default::default(),
+            capture_ready: AtomicBool::new(false),
+            recording_until: AtomicU32::new(0),
             gps_log: Mutex::new(crate::gps_log::GpsLog::new(unsafe {
                 esp_idf_svc::sys::esp_random()
             })),
@@ -115,6 +121,9 @@ impl TelemetryServerState {
     /// Create with diagnostics state for diagnostics page support
     pub fn with_diagnostics(diagnostics: Arc<DiagnosticsState>) -> Self {
         Self {
+            capture: Default::default(),
+            capture_ready: AtomicBool::new(false),
+            recording_until: AtomicU32::new(0),
             gps_log: Mutex::new(crate::gps_log::GpsLog::new(unsafe {
                 esp_idf_svc::sys::esp_random()
             })),
@@ -221,6 +230,7 @@ impl TelemetryServerState {
         fix: &ublox_gps::GpsFix,
         host_us: u64,
     ) -> u64 {
+        self.capture.gps(host_us, timing, fix);
         self.gps_log
             .lock()
             .map_or(0, |mut log| log.stage(timing, fix, host_us))
@@ -239,6 +249,10 @@ impl TelemetryServerState {
         if let Ok(mut log) = self.gps_log.lock() {
             log.finish(sample);
         }
+    }
+
+    pub fn set_capture_ready(&self, ready: bool) {
+        self.capture_ready.store(ready, Ordering::Release);
     }
 
     pub fn trials_requested(&self, now_ms: u32) -> bool {
@@ -456,6 +470,7 @@ pub struct TelemetryServer {
 }
 
 /// Combined dashboard + diagnostics single-page app with IndexedDB recording
+const CAPTURE_HTML: &str = include_str!("../web/capture.html");
 const DASHBOARD_HTML: &str = include_str!("../web/dashboard.html");
 
 impl TelemetryServer {
@@ -472,7 +487,7 @@ impl TelemetryServer {
 
         let server_config = Configuration {
             http_port: port,
-            max_uri_handlers: 13,
+            max_uri_handlers: 15,
             max_open_sockets: 8,
             stack_size: 14336,
             ..Default::default()
@@ -485,10 +500,96 @@ impl TelemetryServer {
         });
 
         // Serve the combined dashboard + diagnostics HTML
+        // Serve the recorder separately. Loading it runs no dashboard scripts.
+        // A same-origin page supplies the boot-specific start capability.
+        let key = unsafe {
+            let hi = esp_idf_svc::sys::esp_random() as u64;
+            (hi << 32) | esp_idf_svc::sys::esp_random() as u64
+        };
+        server.fn_handler(
+            "/capture",
+            esp_idf_svc::http::Method::Get,
+            move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                let mut response = req.into_response(
+                    200,
+                    None,
+                    &[
+                        ("Content-Type", "text/html; charset=utf-8"),
+                        ("Cache-Control", "no-store"),
+                        ("X-Frame-Options", "DENY"),
+                    ],
+                )?;
+                let (before, after) = CAPTURE_HTML.split_once("CAPTURE_KEY").unwrap();
+                response.write_all(before.as_bytes())?;
+                response.write_all(format!("{key:016x}").as_bytes())?;
+                response.write_all(after.as_bytes())?;
+                Ok(())
+            },
+        )?;
+        let logger = state.clone();
+        server.ws_handler("/api/capture", move |ws| {
+            use esp_idf_svc::ws::FrameType;
+            let owner = ws.session();
+            let capture = &logger.capture;
+            if ws.is_closed() {
+                capture.close(owner);
+                return Ok(());
+            }
+            if ws.is_new() {
+                return Ok(());
+            }
+            let mut buf = [0u8; 9];
+            let frame = ws.recv(&mut buf)?;
+            let now = (crate::uart_tasks::now_us() / 1000) as u32;
+            let page = match (frame, buf[0]) {
+                ((FrameType::Binary(false), 9), 1) if buf[1..] == key.to_be_bytes() => {
+                    let until = logger.recording_until.load(Ordering::Acquire);
+                    if !logger.capture_ready.load(Ordering::Acquire)
+                        || (1..=5000).contains(&until.wrapping_sub(now))
+                        || capture.active()
+                    {
+                        return ws.send(FrameType::Text(false), b"busy");
+                    }
+                    let metadata = logger.recording_metadata.lock().ok().and_then(|m| m.clone());
+                    metadata
+                        .and_then(|m| serde_json::to_vec(&m).ok())
+                        .and_then(|data| capture.start(owner, now, &data))
+                }
+                ((FrameType::Binary(false), 1), action @ (2 | 3)) => {
+                    capture.take(owner, now, action == 3)
+                }
+                _ => return ws.send(FrameType::Close, &[]),
+            };
+            let Some(page) = page else {
+                return ws.send(FrameType::Text(false), b"unavailable");
+            };
+            let result = ws.send(FrameType::Binary(false), &page);
+            if result.is_ok() {
+                capture.sent(owner, page);
+            } else {
+                capture.close(owner);
+            }
+            result
+        })?;
+
+        macro_rules! dashboard_only {
+            ($state:expr, $req:expr) => {
+                if $state.capture.active() {
+                    let mut response = $req.into_response(
+                        423,
+                        Some("Calibration recording"),
+                        &[("Cache-Control", "no-store")],
+                    )?;
+                    return response.write_all(b"Calibration recording in progress. Stop it in the recording tab, then reload.");
+                }
+            };
+        }
+        let home = state.clone();
         server.fn_handler(
             "/",
             esp_idf_svc::http::Method::Get,
-            |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+            move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(home, req);
                 let html_bytes = DASHBOARD_HTML.as_bytes();
                 let content_length = html_bytes.len().to_string();
                 let mut response = req.into_response(
@@ -512,6 +613,7 @@ impl TelemetryServer {
             "/api/gps-log",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(gps_state, req);
                 let query = req.uri().split_once('?').map_or("", |(_, q)| q);
                 let parameter = |name: &str| {
                     query.split('&').find_map(|item| {
@@ -531,6 +633,12 @@ impl TelemetryServer {
                 let cursor = parameter("boot")
                     .and_then(|b| b.parse::<u32>().ok())
                     .zip(parameter("after").and_then(|s| s.parse::<u64>().ok()));
+                if compact != 0 {
+                    let now = (crate::uart_tasks::now_us() / 1000) as u32;
+                    gps_state
+                        .recording_until
+                        .store(now.wrapping_add(5000), Ordering::Release);
+                }
                 let ekf = parameter("diag") == Some("1");
                 let crossings = parameter("crossings") == Some("1");
                 if ekf {
@@ -577,6 +685,7 @@ impl TelemetryServer {
             "/api/recording-metadata",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(metadata_state, req);
                 // Clone the typed value under a brief lock; serialize after releasing it.
                 let snapshot = metadata_state
                     .recording_metadata
@@ -615,6 +724,9 @@ impl TelemetryServer {
             if !matches!(frame, (FrameType::Binary(false), 1)) || request != [1] {
                 return ws.send(FrameType::Close, &[]);
             }
+            if live.capture.active() {
+                return ws.send(FrameType::Text(false), b"capture");
+            }
             ws.send(FrameType::Text(false), live.telemetry_json().as_bytes())
         })?;
 
@@ -623,6 +735,7 @@ impl TelemetryServer {
             "/api/telemetry",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(state_poll, req);
                 let json = state_poll.telemetry_json();
 
                 let mut response = req.into_response(
@@ -669,6 +782,7 @@ impl TelemetryServer {
             "/api/mount-calibration",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(mount_get, req);
                 let body = mount_get
                     .mount_status
                     .lock()
@@ -693,6 +807,7 @@ impl TelemetryServer {
             "/api/mount-calibration",
             esp_idf_svc::http::Method::Post,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(mount_post, req);
                 let command = match req.uri().split_once('?').map(|(_, q)| q) {
                     Some("action=start") => 1,
                     Some("action=cancel") => 2,
@@ -732,6 +847,7 @@ impl TelemetryServer {
             "/api/calibrate",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(state_calib, req);
                 info!(">>> /api/calibrate endpoint called - requesting calibration");
                 state_calib.request_calibration();
                 let mut response = req.into_response(
@@ -750,6 +866,7 @@ impl TelemetryServer {
         // Get current settings
         let state_get = state.clone();
         server.fn_handler("/api/settings", esp_idf_svc::http::Method::Get, move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(state_get, req);
             let s = state_get.get_settings();
             let json = format!(
                 r#"{{"acc":{:.2},"acc_exit":{:.2},"brake":{:.2},"brake_exit":{:.2},"lat":{:.2},"lat_exit":{:.2},"yaw":{:.3},"min_speed":{:.1}}}"#,
@@ -773,6 +890,7 @@ impl TelemetryServer {
         // Update settings via query params
         let state_set = state.clone();
         server.fn_handler("/api/settings/set", esp_idf_svc::http::Method::Get, move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(state_set, req);
             let uri = req.uri();
             let mut settings = state_set.get_settings();
 
@@ -827,6 +945,7 @@ impl TelemetryServer {
             "/api/diagnostics",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(state_diag_api, req);
                 let json = if let Some(diag_state) = state_diag_api.diagnostics() {
                     crate::telemetry_http::diagnostics_json(&diag_state.snapshot())
                 } else {
@@ -859,6 +978,7 @@ impl TelemetryServer {
             "/api/laptimer/configure",
             esp_idf_svc::http::Method::Get,
             move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
+                dashboard_only!(state_laptimer, req);
                 let uri = req.uri();
                 let (json, status) = parse_lap_timer_config(uri, &state_laptimer);
 

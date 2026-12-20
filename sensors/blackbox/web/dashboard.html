@@ -1234,6 +1234,7 @@ label.bbRow:has(input[type=checkbox]){min-height:52px;gap:12px;cursor:pointer}
     <div class="bbGrid">
     <section class="bbDiagCard">
         <div class="bbCardHead">Recording</div>
+        <button class="bbRecBtn" id="capture-mode" hidden>Calibration mode</button>
         <label class="bbRow"><span class="bbLbl">Record EKF diagnostics</span><input type="checkbox" id="capture-fusion"></label>
         <label class="bbRow"><span class="bbLbl">Record crossing diagnostics</span><input type="checkbox" id="capture-crossings"></label>
         <div class="bbRow"><span class="bbLbl">Status</span><span class="bbVal" id="rec-status">Inactive</span></div>
@@ -4697,6 +4698,7 @@ async function requestDevice(url,{timeoutMs=3000,maxBytes=64*1024,...options}={}
     },timeoutMs)});
     const read=async()=>{
         const response=await fetch(url,{...options,signal:controller.signal});
+        if(response.status===423&&typeof leaveForCapture==='function')leaveForCapture();
         reader=response.body?response.body.getReader():null;
         if(controller.signal.aborted){cleanReader();throw new Error('Device request timed out')}
         const decoder=new TextDecoder('utf-8',{fatal:true});let size=0,text='',value,parseError;
@@ -4797,6 +4799,9 @@ function startLiveTransport(){
     ws.onerror=ws.onclose=fallback;
     ws.onmessage=event=>{
         if(stopped)return;
+        if(event.data==='capture'){
+            stopped=true;clearInterval(timer);ws.close();leaveForCapture();return;
+        }
         if(!pending.length)return fallback();
         if(performance.now()-pending.shift()>300){
             if(++late>=3)return fallback();
@@ -5945,6 +5950,18 @@ openDB().then(async()=>{
 openTrackDB().catch(e=>console.log('Track DB error:',e));
 
 resize();setTimeout(()=>{resize();drawG()},50);
+function leaveForCapture(){
+    location.replace('/capture');
+}
+if(!document.getElementById('demo-note')&&location.protocol==='http:'){
+    $('capture-mode').hidden=false;
+    $('capture-mode').onclick=()=>{
+        if(rec||recordingBusy||activeTrack||lapTimerActive){
+            alert('Stop recording and clear track timing before calibration.');return;
+        }
+        leaveForCapture();
+    };
+}
 startLiveTransport();
 updateDiag();
 </script></body></html>
