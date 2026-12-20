@@ -123,6 +123,7 @@ def slope(samples):
 class Replay:
     def __init__(self, writer):
         self.writer = writer
+        self.max_interval = 160000
         self.errors = defaultdict(list)
         self.resets = Counter()
         self.lost = 0
@@ -150,6 +151,7 @@ class Replay:
             self.last_step = t
             for probe in self.probes.values():
                 probe['filter'].predict(dt, acc, rate)
+                probe['zero'].predict(dt, 0., 0.)
                 probe['imu'] += dt * acc
         elif name == 'gps':
             if self.gps or r['validity'] != 3 or not 2 < r['speed_mps'] < 100 or not math.isfinite(r['course_rad']):
@@ -158,7 +160,8 @@ class Replay:
                     and r['utc_us'] < 86401000000 and r['date_ddmmyy']):
                 self.gps = t, r
         elif name == 'ekf':
-            if (not self.gps or self.gps[0] != t or self.gps[1]['seq'] != r['seq'] or r['coasts']
+            if (not self.gps or not 0 <= t - self.gps[0] <= 80000
+                    or self.gps[1]['seq'] != r['seq'] or r['coasts']
                     or not math.isfinite(r['pre_e'] + r['pre_n'] + r['gain_e'])):
                 self.reset('unpaired')
                 return
@@ -173,45 +176,51 @@ class Replay:
         if self.previous:
             prev_t, prev = self.previous
             if (seq != (prev['seq'] + 1) % 2**32 or prev['date_ddmmyy'] != gps['date_ddmmyy']
-                    or not 0 < t - prev_t <= 160000 or not 0 < utc - prev['utc_us'] <= 160000
+                    or not 0 < t - prev_t <= self.max_interval or not 0 < utc - prev['utc_us'] <= self.max_interval
                     or self.last_step is None or not prev_t < self.last_step <= t or t - self.last_step > 25000):
                 self.reset('discontinuity')
         if self.previous is None:
             current = MotionEKF(speed, angle)
+            zero = MotionEKF(speed, angle)
         else:
             current = self.probes[0]['filter']
+            zero = self.probes[0]['zero']
             for target, probe in list(self.probes.items()):
                 age = t - probe['time']
                 if age < target:
                     continue
                 ekf = probe['filter']
                 predictions = {'ekf': ekf.x[0], 'hold': probe['speed'], 'forward': max(0., probe['imu'])}
+                predictions['no_imu'] = probe['zero'].x[0]
                 if probe['slope'] is not None:
                     predictions['trend'] = max(0., probe['speed'] + probe['slope'] * age / 1e6)
                 if not target:
                     predictions['live'] = math.hypot(r['pre_e'], r['pre_n'])
                 # A common target set for aggregate comparisons.
-                if 'trend' in predictions:
+                if 'trend' in predictions or self.max_interval == 360000:
                     for model, estimate in predictions.items():
                         self.errors[target, model].append(abs(estimate - speed) * 3.6)
                 self.writer.writerow([seq, t, target // 1000, age, speed, predictions['ekf'],
                                       predictions.get('live'), predictions['hold'], predictions.get('trend'),
-                                      predictions['forward'], *ekf.x[1:], ekf.p[0][0], wrap(ekf.x[1] - angle)])
+                                      predictions['forward'], predictions['no_imu'], *ekf.x[1:], ekf.p[0][0],
+                                      wrap(ekf.x[1] - angle)])
                 del self.probes[target]
             current.correct(speed, angle)
+            zero.correct(speed, angle)
         self.previous = t, gps
         self.history = (self.history + [(utc / 1e6, speed)])[-9:]
         trend = slope(self.history) if len(self.history) == 9 and utc / 1e6 - self.history[0][0] < .55 else None
         for target in (0, 80000, 200000, 500000, 1000000):
             if target not in self.probes:
                 self.probes[target] = dict(time=t, speed=speed, slope=trend, imu=speed,
-                                           filter=current if not target else deepcopy(current))
+                                           filter=current if not target else deepcopy(current),
+                                           zero=zero if not target else deepcopy(zero))
 
     def metrics(self):
         out = {}
         for (target, model), values in sorted(self.errors.items()):
             out.setdefault(str(target // 1000), {})[model] = dict(
-                n=len(values), rmse_kmh=math.sqrt(statistics.mean(x*x for x in values)),
+                n=len(values), rmse_kmh=math.sqrt(statistics.mean(x * x for x in values)),
                 p95_kmh=sorted(values)[math.ceil(.95 * len(values)) - 1],
                 misses_over_0_3=sum(x > .3 for x in values), worst_kmh=max(values))
         return out
@@ -221,6 +230,9 @@ def replay(source, directory):
     directory.mkdir(parents=True, exist_ok=False)
     report = {}
     counts = Counter()
+    health = []
+    limits = {}
+    peak_delay = 0
     with ExitStack() as stack:
         def writer(name, header):
             file = stack.enter_context((directory / (name + '.csv')).open('w', newline='', encoding='utf-8'))
@@ -229,16 +241,36 @@ def replay(source, directory):
             return result
 
         engine = Replay(writer('forecasts', 'seq host_us target_ms age_us gps_mps ekf_prior_mps live_prior_mps '
-                               'hold_mps trend_mps forward_mps heading_rad accel_bias_mps2 gyro_bias_rad_s '
+                               'hold_mps trend_mps forward_mps no_imu_mps heading_rad accel_bias_mps2 gyro_bias_rad_s '
                                'speed_variance heading_error_rad'))
         writers = {}
         with source.open('rb') as stream:
             for name, t, fields in frames(stream, report):
+                meta = report['metadata']
+                if meta.get('gps', {}).get('configured_rate_hz') == 5:
+                    engine.max_interval = 360000
+                if name == 'health':
+                    health.append((t, fields))
+                if name == 'ekf':
+                    peak_delay = max(peak_delay, fields['rx_delay_us'])
+                limits.setdefault(name, [t, t])[1] = t
+                if name in ('accel', 'gyro', 'angle'):
+                    baud = meta.get('imu', {}).get('configured_uart_baud')
+                    back = round(fields['trailing_bytes'] * 10_000_000 / baud) if baud else None
+                    fields['estimated_packet_us'] = max(0, t - back) if back is not None else None
                 if name not in writers:
                     writers[name] = writer(name, 'host_us ' + ' '.join(fields))
                 writers[name].writerow([t, *fields.values()])
                 counts[name] += 1
                 engine.accept(name, t, fields)
+    report['record_rates_hz'] = {key: round((counts[key] - 1) * 1e6 / (end - start), 2)
+                                 for key, (start, end) in limits.items() if end > start}
+    report['peak_queue_delay_us'] = peak_delay
+    if len(health) >= 2 and health[-1][0] > health[0][0]:
+        seconds = (health[-1][0] - health[0][0]) / 1e6
+        report['device_hz'] = {k: round(((health[-1][1][k] - health[0][1][k]) % 2**32) / seconds, 2)
+                               for k in ('imu_total', 'gps_total', 'loops_total', 'predicts_total')}
+        report['min_free_heap_bytes'] = min(r['heap_bytes'] for _, r in health)
     report.update(records=counts, acquisition_lost=engine.lost, resets=engine.resets, scores=engine.metrics())
     (directory / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     return report

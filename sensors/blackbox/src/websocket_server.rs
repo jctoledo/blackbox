@@ -870,7 +870,7 @@ impl TelemetryServer {
         // Get current settings
         let state_get = state.clone();
         server.fn_handler("/api/settings", esp_idf_svc::http::Method::Get, move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
-                dashboard_only!(state_get, req);
+            dashboard_only!(state_get, req);
             let s = state_get.get_settings();
             let json = format!(
                 r#"{{"acc":{:.2},"acc_exit":{:.2},"brake":{:.2},"brake_exit":{:.2},"lat":{:.2},"lat_exit":{:.2},"yaw":{:.3},"min_speed":{:.1}}}"#,
@@ -894,7 +894,7 @@ impl TelemetryServer {
         // Update settings via query params
         let state_set = state.clone();
         server.fn_handler("/api/settings/set", esp_idf_svc::http::Method::Get, move |req| -> Result<(), esp_idf_svc::io::EspIOError> {
-                dashboard_only!(state_set, req);
+            dashboard_only!(state_set, req);
             let uri = req.uri();
             let mut settings = state_set.get_settings();
 
