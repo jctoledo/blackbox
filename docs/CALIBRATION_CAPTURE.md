@@ -1,6 +1,23 @@
-# Calibration recording · v0.0.9-beta.22
+# Calibration recording · v0.0.9-beta.23
 
-Capture a drive for offline estimation on a computer. The installed live estimator stays unchanged. This mode records sensor data and preserves saved accelerometer bias and mounting calibration.
+**Auto can now change the speedometer.** It preserves the main navigation estimator, lap timing, maps, recorded speed, accelerometer bias and mounting alignment. Use Manual to collect without fitting. Only a verified 25 Hz M9N with split acquisition, detected IMU baud and available storage supports profile changes. The 6M only records.
+
+## Three drives on the same device and browser
+
+1. With the mount fixed, start Auto while parked. Starting Auto authorizes a speedometer update if the checks below pass. A qualifying first drive fits one parameter, the fraction of predicted speed change to use above the latest GPS speed. The phone fits this from the existing binary stream after save. A 100% setting uses the full GPS and IMU prediction. GPS still corrects the filter.
+2. Keep power on after Dashboard returns. **Waiting to park** means the change is queued. Allow three continuous stationary seconds with fresh GPS and quiet IMU, no recording and no timing. Wait for **Fitted** before switching off. The request expires after 15 minutes or on power loss. A traffic stop may qualify. No reboot is initiated.
+3. Start the device on a new boot, repeat Auto for validation and wait for **Validated once**. Retain that recording on this browser. On another new boot repeat Auto for the second check. The profile must pass both drives and the combined comparison. Repeating on the same boot cannot advance validation. **Speed profile active** confirms write and readback. After a restart, open Calibration mode to check the active percentage.
+4. If the route lacks a maneuver, repeat on a suitable route. Leave the mount unchanged between drives. The device cannot detect a physical remount. Reset the profile if moved. While parked use **Discard pending** to start over, **Revert** to exchange active and previous settings, or **Reset speedometer** for defaults. Keep the device powered until the result appears. If disconnected, recheck the profile before retrying.
+
+## What passes
+
+The phone fits the least-squares fraction of the predicted change, rounded to a whole percent between 75 and 100. It freezes that value before validation. Only matched moving forecasts after warmup through 80 ms are eligible. At least 3,000 are required with coverage below, including 40 labeled examples each for acceleration, braking, steady speed and both turn directions. These are samples, not independent laps. No recorder or acquisition loss is allowed.
+
+On each validation boot and the pool, next-fix speed RMSE must fall by at least 5% versus the standard EKF and beat GPS hold, guarded trend, nine-fix and 400 ms slopes and any active profile. The device independently checks the per-boot speed results including an identical zero-input estimator. Passing each boot against that control also guarantees a pooled squared-error win. The phone requires p95 no higher than standard, active and GPS controls, no extra misses over 0.3 km/h versus standard and a worst error no higher than the larger of 2 km/h or standard worst plus 0.5. Repeated RMSE or p95 losses versus standard within a maneuver with at least 20 samples on each boot veto activation. Launch, approach to stop and intermediate motion are included when available. The speed-only decision never promotes the navigation estimator.
+
+**Analyze** reads saved beta.23 M9N batches or a local .bbc in a browser worker. This read-only check is limited to 16,000 next fixes. A five-minute timer will rarely permit five full moving minutes. Choose ten minutes for validation. A manual file or imported result cannot authorize device changes. The browser retains the first validation speed comparisons locally for pooling. Deleting that recording before the second validation requires discarding the pending profile and starting again.
+
+The capture key binds commands to the current device boot on its local network. Use a trusted AP and phone. The phone checks pooled results and tails, so this is not protection against an untrusted client on the device network. Apply requests use the recording connection and revision, with one use of the completed evidence. The device checks bounds, boot IDs and prediction errors. Build revision, detected baud and saved mount bind the checksummed profile. No positions or full recordings are sent back. Physical flash interruption, phone compatibility and runtime throughput still require field checks.
 
 ## Record
 
@@ -12,7 +29,7 @@ Capture a drive for offline estimation on a computer. The installed live estimat
 
 ## Auto mode
 
-The phone updates one local status line from the existing binary stream. **Waiting for movement** is normal while parked. **Still missing** lists the examples with little accumulated time. **Recording has gaps** means the recorder or acquisition reported losses. A gap prevents a coverage-based early finish. **Coverage target met** only describes the sample mix. Auto does not install a profile, reboot the C3 or promote the experimental estimator.
+The phone updates one local status line from the existing binary stream. **Waiting for movement** is normal while parked. **Still missing** lists the examples with little accumulated time. **Recording has gaps** means the recorder or acquisition reported losses. A gap prevents a coverage-based early finish. **Coverage target met** only describes the sample mix. Coverage alone never activates a profile.
 
 The recording limit includes stationary time. Allow a little extra time for the final transfer and storage. Auto can finish earlier on the 25 Hz receiver after at least five moving minutes, 45 seconds steady, ten seconds each accelerating and braking, five seconds turning each way and 3,000 next-fix forecasts after warmup. A five-minute recording will normally finish on its timer. The 5 Hz receiver uses the timer or extended stop only.
 
@@ -26,13 +43,13 @@ Storage is in the browser on that device origin. The recorder writes batches to 
 
 ## Beta.21 shadow recording
 
-On the 25 Hz M9N, starting Calibration mode also starts the experimental estimator. It cannot steer the live filter, dashboard, maps or official timing. Normal recording does not run this experiment. The 5 Hz receiver retains the existing recording format.
+On the 25 Hz M9N, starting Calibration mode also starts the experimental estimator. The recorder keeps the original prior even when a speed profile is active. The speedometer may separately use a validated profile outside capture. The 5 Hz receiver retains the existing recording format.
 
 While stationary, expect no shadow forecasts. The first valid moving fix above 2 m/s seeds the filter. Subsequent moving fixes add forecasts. The counter includes multiple intervals, so it can exceed the GPS count. Check it after parking. Save the .bbc file. One export per boot is sufficient. Keep each recording separate and confirm zero loss before interpreting the scores. Collect two independent boots with normal speed changes, steady sections, braking transitions and both turn directions.
 
 ## Replay
 
-Use Python 3.10 or newer, with the standard library. Download [calibration_replay.py](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.22/tools/python/calibration_replay.py) or use the copy under tools/python in this release. From the directory containing the script run
+Use Python 3.10 or newer, with the standard library. Download [calibration_replay.py](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.23/tools/python/calibration_replay.py) or use the copy under tools/python in this release. From the directory containing the script run
 
 ```sh
 python3 calibration_replay.py drive.bbc --output drive-review

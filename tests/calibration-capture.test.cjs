@@ -209,3 +209,30 @@ test('analysis worker runs isolated from the device and handles incomplete files
     await assert.rejects(c.analyze({file:{size:0}}));
     assert.deepEqual([...c.command(91,257)],[91,1,2,3,4,5,6,7,8,1,1,0,0]);
 });
+
+test('Auto posts the fit only after saving the terminal frame and checking scores',async()=>{
+    const r=run(),{c}=r;let url='',notice='';
+    c.location.replace=u=>url=u;c.sessionStorage={setItem:(k,v)=>notice=v};
+    c.analyze=async({sets,weight,active})=>c.evaluateSpeed(sets,weight,active);
+    c.fake={transaction(){
+        const tx={objectStore(){return {put(){}}}};
+        queueMicrotask(()=>tx.oncomplete());return tx;
+    }};
+    vm.runInContext('db=fake',c);
+    r.el.duration={value:'600'};c.begin();r.socket.onopen();
+    assert.equal(r.sends[0][0],7);
+    const meta={version:1,build:{target:'esp32c3'},boot_id:101,imu:{model:'WT901'},
+        gps:{configured_rate_hz:25,configured_model:'NEO-M9N',configuration_verified:true},
+        speed23:{active:0,pending:0,first:0,fit:0,generation:3}};
+    const first=r.socket.onmessage({data:frame(0,1,Buffer.from(JSON.stringify(meta)))});
+    r.release();await first;
+    const q=vm.runInContext('current.q',c);
+    q.speed.rows.set(evidence());q.speed.n=q.active=3200;
+    Object.assign(q.seconds,{moving:301,accel:15,brake:15,left:9,right:9,steady:50});
+    c.begin();
+    const end=r.socket.onmessage({data:frame(1,2,Buffer.alloc(0))});
+    assert.equal(r.sends.at(-1)[0],3);r.release();await end;
+    assert.deepEqual(r.sends.at(-1),[91,1,2,3,4,5,6,7,8,3,0,0,0]);
+    assert.equal(url,'');await r.socket.onmessage({data:'queued'});
+    assert.equal(url,'/');assert.match(notice,/queued/);
+});

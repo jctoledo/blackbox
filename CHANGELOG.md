@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.23] - 2026-12-20
+
+### Added
+- Auto can now calibrate the speedometer on a verified 25 Hz NEO-M9N with WT901. The first qualifying drive fits a profile. Two more drives on separate fresh boots must pass individually and together. Use the same phone and browser. Keep power on until the parked result appears.
+- The device checks each drive, waits for a stationary interval, writes the inactive storage slot and verifies it before switching. Revert, discard pending or reset from Calibration mode. Manual and 6M remain recording only.
+- Review compatible recordings locally with Analyze. Imported files cannot authorize changes. The fitted EKF is limited to fresh speed readings between fixes. Navigation, timing, recorded packet speed and maps are unchanged. [Validation and field test](https://github.com/jctoledo/blackbox/blob/v0.0.9-beta.23/docs/CALIBRATION_CAPTURE.md)
+
 ## [0.0.9-beta.22] - 2026-12-20
 
 ### Added
