@@ -836,7 +836,10 @@ fn main() {
             state.set_capture_ready(
                 recalibration.is_none()
                     && mount_calibrator.status.state != "collecting"
-                    && matches!(lap_timer.state(), sensor_fusion::lap_timer::LapTimerState::Idle),
+                    && matches!(
+                        lap_timer.state(),
+                        sensor_fusion::lap_timer::LapTimerState::Idle
+                    ),
             );
         }
         let requested = capture.is_none()

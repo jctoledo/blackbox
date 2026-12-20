@@ -550,7 +550,11 @@ impl TelemetryServer {
                     {
                         return ws.send(FrameType::Text(false), b"busy");
                     }
-                    let metadata = logger.recording_metadata.lock().ok().and_then(|m| m.clone());
+                    let metadata = logger
+                        .recording_metadata
+                        .lock()
+                        .ok()
+                        .and_then(|m| m.clone());
                     metadata
                         .and_then(|m| serde_json::to_vec(&m).ok())
                         .and_then(|data| capture.start(owner, now, &data))
