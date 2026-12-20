@@ -156,3 +156,35 @@ test('local progress names only missing evidence and never promises activation',
     info.drops=0;info.seconds.moving=0;
     assert.equal(c.coverageText(info),'Waiting for movement');
 });
+
+function evidence(bad=false){
+    const rows=new Float64Array(3200*8);
+    for(let i=0;i<3200;i++)rows.set([10,10.05,bad?10.2:10.01,9.90,10.04,10.03,10.03,2<<(i%8)],i*8);
+    return rows;
+}
+test('bounded fit, fresh boot evidence and pooled tails',async()=>{
+    const {c}=run(),a=evidence(),b=evidence(true);
+    assert.equal(c.fitWeight(a),91);
+    assert.equal(c.fitWeight(b),75);
+    assert.equal(c.evaluateSpeed([a,a],91,0).scores[0].n,6400);
+    assert.equal(c.evaluateSpeed([a,a],91,0).reason,'');
+    assert.match(c.evaluateSpeed([a,b],91,0).reason,/gain/);
+    const state={q:{speed:{profile:{fit:1,first:2,pending:91},rows:a,n:3200}},
+        info:{boot:2,seconds:{moving:301,accel:15,brake:15,left:9,right:9,steady:50}}};
+    assert.match(await c.assess(state),/new device boot/);
+    state.info.boot=3;c.previousEvidence=async()=>null;
+    assert.match(await c.assess(state),/Missing first/);
+    state.info.lost=1;assert.match(await c.assess(state),/Insufficient/);
+});
+test('score only a matched forecast before correction within 80 ms',()=>{
+    const {c}=run(),q=c.coverage();
+    q.speed={n:0,rows:new Float64Array(8)};
+    const g=gps(1,10,1),e=Buffer.alloc(107),p=Buffer.alloc(56);
+    e[0]=6;e.writeUInt32LE(1,9);e.writeFloatLE(3,13);e.writeFloatLE(4,17);
+    p[0]=10;p.writeUInt32LE(1,9);p.writeUInt32LE(80001,17);
+    c.inspect(frame(1,0,Buffer.concat([g,e,p])),1,q);assert.equal(q.speed.n,0);
+    p.writeUInt32LE(40000,17);p.writeFloatLE(9.99,24);
+    c.inspect(frame(2,0,p),2,q);assert.equal(q.speed.n,1);
+    assert.equal(q.speed.rows[0],10);assert.equal(q.speed.rows[1],5);
+    assert.ok(Math.abs(q.speed.rows[2]-9.99)<.001);
+});
