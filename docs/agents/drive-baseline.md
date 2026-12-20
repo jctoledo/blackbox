@@ -222,3 +222,18 @@ Timing sensitivity for D on 1,938 paired ±8 m/s² ramps lasting 400 ms, with at
 ### 2026-12-19 · dynamic alignment and velocity covariance
 
 [Matched beta.20 alignment replay, four maneuvers, thresholds and failed designs](beta20-alignment.md). Hold. Keep the live estimator and beta.19 flash recommendation. The parallel estimator varies GPS velocity covariance during EKF diagnostics. Dynamic lag reduced impulse disagreement but failed to improve next-fix speed. Keep the preceding scalar trust experiment separate.
+
+### 2026-12-20 · exclusive calibration capture and offline replay
+
+| 500 ms RMSE km/h | n | Beta.19 reconstruction | GPS hold | Best GPS | Forward only | Offline speed projection | Offline no IMU | Limit | p95 / misses / peak |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Acceleration |20|1.437|2.320|0.804|0.535|0.550|1.833|0.804|0.992 / 10 / 1.597|
+| Braking |31|1.065|3.666|0.769|0.674|0.447|2.405|0.769|0.850 / 9 / 1.991|
+| Cornering |41|1.184|1.402|0.740|0.395|0.407|1.124|0.740|0.823 / 13 / 1.597|
+| Steady |67|0.557|0.339|0.339|0.361|0.288|0.492|0.339|0.691 / 10 / 1.234|
+
+Hold estimator promotion. Release the recorder for field validation. The two December 19 evening sessions share one boot. Beta.19 published 24.72 Hz during diagnostic acquisition, the dashboard accepted 0.894 Hz, 10 acquisition losses occurred and only 33 G forecasts matched at the next fix under the frozen protocol. No matched G forecasts for the four 500 ms rows. Calibrated forward increments remained available independently of optional trials.
+
+A secondary local replay fixed heading to a common axis because the earlier CSVs lack complete per-step gyro measurements. Propagate the new bias EKF with each measured calibrated increment and integration time. Score priors before correction. Withhold intermediate velocity through disjoint first returns. Exclude missing inputs, lost sequences, coasts and incomplete steps. On 288 matched 500 ms windows, live reconstruction 0.819, GPS 0.539, forward 0.413, offline 0.340, zero impulse 1.145. Offline 0.392 over 182 windows and 0.222 over 106. At 80/200/1000 ms offline scored 0.186/0.243/0.644 on 1315/672/127. Next fix ≤80 ms over 4,584 targets scored 0.138 vs live 0.151, guard 0.132 and forward 0.127. The 0.1257 goal misses. On the older three calibrated drives the same approximation regressed at next fix (0.322 vs 0.174 live reconstruction on 24,049 targets) and in acceleration (2.900 vs 2.018 on 50 windows). Do not treat these scores as full inertial replay, a timing improvement or a hardware benchmark.
+
+For a fresh [calibration capture](../CALIBRATION_CAPTURE.md) verify event continuity, timestamp order, free heap, receiver and IMU rates, page and acquisition losses, and export completion. Compare the four-state filter with the paired zero-input control on fresh boots before tuning. Keep interrupted sessions separate and never count the resumed prefix as continuous. The only hardware recommendation here is to test the C3 recorder.

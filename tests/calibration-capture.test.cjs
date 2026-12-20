@@ -64,7 +64,7 @@ test('busy response restores controls without publishing an empty run',async()=>
     assert.match(r.el.notice.textContent,/busy/);
 });
 test('aborted disk write stops the transport and allows a fresh start',async()=>{
-    const r=run();r.c.store=async()=>{throw new Error('storage full')};
+    const r=run();r.c.commit=async()=>{throw new Error('storage full')};
     r.c.begin();r.socket.onopen();
     await r.socket.onmessage({data:frame(0,1,Buffer.from('{}'))});
     assert.equal(r.socket.closed,true);

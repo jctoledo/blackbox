@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.20] - 2026-12-20
+
+### Added
+- Dedicated Calibration mode under Diagnostics → Recording. It replaces the dashboard while recording binary sensor data in the browser. Clear track timing first. Keep the phone awake and export Binary after stopping.
+- Offline EKF replay with bias estimation, covariance, sensor continuity, prediction baselines and gap checks. [Recording guide](https://github.com/jctoledo/blackbox/blob/v0.0.9-beta.20/docs/CALIBRATION_CAPTURE.md) · [Python replay tool](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.20/tools/python/calibration_replay.py)
+- Normal EKF diagnostic recording includes parallel GPS trust and dynamic alignment experiments. Live navigation, lap timing and saved-map estimation keep the existing model. Device throughput requires field confirmation.
+
 ## [0.0.9-beta.19] - 2026-12-19
 
 ### Added
