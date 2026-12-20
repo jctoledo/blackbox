@@ -237,3 +237,49 @@ Hold estimator promotion. Release the recorder for field validation. The two Dec
 A secondary local replay fixed heading to a common axis because the earlier CSVs lack complete per-step gyro measurements. Propagate the new bias EKF with each measured calibrated increment and integration time. Score priors before correction. Withhold intermediate velocity through disjoint first returns. Exclude missing inputs, lost sequences, coasts and incomplete steps. On 288 matched 500 ms windows, live reconstruction 0.819, GPS 0.539, forward 0.413, offline 0.340, zero impulse 1.145. Offline 0.392 over 182 windows and 0.222 over 106. At 80/200/1000 ms offline scored 0.186/0.243/0.644 on 1315/672/127. Next fix ≤80 ms over 4,584 targets scored 0.138 vs live 0.151, guard 0.132 and forward 0.127. The 0.1257 goal misses. On the older three calibrated drives the same approximation regressed at next fix (0.322 vs 0.174 live reconstruction on 24,049 targets) and in acceleration (2.900 vs 2.018 on 50 windows). Do not treat these scores as full inertial replay, a timing improvement or a hardware benchmark.
 
 For a fresh [calibration capture](../CALIBRATION_CAPTURE.md) verify event continuity, timestamp order, free heap, receiver and IMU rates, page and acquisition losses, and export completion. Compare the four-state filter with the paired zero-input control on fresh boots before tuning. Keep interrupted sessions separate and never count the resumed prefix as continuous. The only hardware recommendation here is to test the C3 recorder.
+
+### 2026-12-20 · first two beta.20 calibration boots
+
+Hold. Keep beta.20. Both C3 recordings finished with zero buffer drops and acquisition losses. Two boots, 39,314 GPS observations. Five 80 ms receiver intervals on the second boot. No track or independent gate measurements.
+
+| 500 ms RMSE km/h | n | Live reconstruction | Best GPS | Frozen EKF and blend A | A without IMU | V1 limit |
+|---|---:|---:|---:|---:|---:|---:|
+|Acceleration|135|1.221|.696|.451|1.831|.696|
+|Braking|182|1.295|.776|.473|2.693|.776|
+|Cornering|125|1.861|.776|.519|1.268|.776|
+|Steady|1196|.515|.212|.250|.479|.212|
+
+| Next fix RMSE km/h | n | Live prior | Best GPS | Frozen EKF | Blend A | A without IMU |
+|---|---:|---:|---:|---:|---:|---:|
+|Acceleration|1869|.1640|.1284|.1416|.1228|.1904|
+|Braking|2346|.1649|.1353|.1519|.1285|.2000|
+|Cornering|1599|.2194|.1458|.1621|.1410|.1589|
+|Steady|15519|.1115|.0975|.1069|.0987|.0976|
+
+The frozen offline EKF missed .1257 with .1303 next. Development A blends 60% direct forward integration and 40% frozen guarded trend through 40 ms, fading linearly to 100% offline EKF by 200 ms. A over 31,734 paired next fixes .1163 vs live .1407 and GPS .1191. Per boot .11455 and .11795. At 80/200/500/1000 ms .1844/.2384/.3609/.6105. Steady 500 ms fails v1. Further attenuation at low anchor slope improved steady to .200 but worsened braking peak from 3.15 to 4.91. Older speed-axis approximation regressed in 500 ms acceleration on 50 windows from 2.018 to 2.900. No promotion. Under v2 the speed categories alone cover 55 of 100 points. Keep 25 position and 20 crossing points separate. Require two new boots and pool, no regression veto and 80 points. Local detail in outputs/imu-drive-review/dec20/README.md.
+
+### 2026-12-20 · beta.21 offline candidate C
+
+Hold. Same two beta.20 calibration boots as above. Development evidence only. Keep beta.20 installed. The pre-drive model's parameters were fixed before the recordings. A and C saw both drives. C predicts speed using the four-state filter's learned forward bias, integrated acceleration, and prior GPS minus IMU speed changes over up to 20 fixes. Preserve A and earlier scores.
+
+| 500 ms RMSE km/h | n | Live reconstruction | GPS | A | C | C zero | V1 limit |
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Acceleration|135|1.221|.696|.451|.381|1.805|.696|
+|Braking|182|1.295|.776|.473|.418|2.688|.776|
+|Cornering|125|1.861|.776|.519|.409|1.219|.776|
+|Steady|1196|.515|.212|.250|.205|.412|.212|
+
+| Next fix RMSE km/h | n | Live | GPS | A | C | C zero |
+|---|---:|---:|---:|---:|---:|---:|
+|Acceleration|1869|.1640|.1284|.1228|.1212|.1771|
+|Braking|2346|.1649|.1353|.1285|.1253|.1992|
+|Cornering|1599|.2194|.1458|.1410|.1369|.1554|
+|Steady|15519|.1115|.0975|.0987|.0927|.0934|
+
+C next .110785 vs .140701 live and .119086 GPS, p95 .205928 and 549 misses over .3 on 31,734 windows. Normal 30–50 ms .110678 on 31,501. Forced 80/200/500/1000 ms .18396/.231323/.303497/.532654. Boot 1 steady 500 ms misses GPS .2153 vs .2100. Pooled steady 200 ms .1570 vs .1506 hold. At one second C misses 454 vs 409 for A. Older approximate replay still regresses in half-second acceleration. V1 pooled headline limits pass. V2 weights 35/25/20/15/5 unchanged. No new position or crossing evidence. Require 80/100 and two fresh boots plus pool without regression veto. Local outputs/imu-drive-review/dec20/b21/REPORT.md includes prior trials, historical controls and replay method.
+
+### 2026-12-20 · beta.21 shadow port
+
+The recording-specific implementation starts GPS trend history anew after stops and invalid intervals. Replay the two beta.20 binaries using the updated calibration reader before hardware testing. Compare the same matched targets as C above. At 500 ms the four scores are unchanged. Next-fix acceleration is .122159 vs .121223 for C and .180319 with inertial inputs zeroed. Braking, cornering and steady scores are unchanged to six decimals. Next .110845 / .206097 p95 / 549 misses / 1.402243 worst on 31,734. Per boot .108053 and .113433. At 80/200/500/1000 ms .184063/.231252/.303497/.532654 on 12,301/5,699/2,434/1,233. These are computer estimates, not beta.21 device scores. See the [racing physics review](../REVIEW.md) for the separate arc and failed position tail check.
+
+Flash beta.21 for M9N calibration only after release validation. Keep live promotion on hold. Compare mode counts, anchor parity, reset behavior, fresh and held rates, CPU and storage continuity against beta.20. Repeat on two new boots before tuning. Collect independent timing and held-out map data separately. No raw locations in source control.

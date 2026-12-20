@@ -26,6 +26,7 @@ mod recording_metadata;
 mod recording_metadata_device;
 mod rgb_led;
 mod shadow;
+mod shadow21;
 mod speed_trust;
 mod system;
 mod telemetry_http;

@@ -396,3 +396,25 @@ independent UART readers against main before carrying them into a new build.
 For the original firmware changes compare ef85dc0b with a03c9f41 directly.
 Git already considers that line merged. A future merge of the same tag will
 not reapply those changes.
+
+## 2026-12-20 · beta.21 racing physics review
+
+**Decision.** Keep the existing live estimator, lap crossings and map. Add the M9N experiment only during dedicated calibration. The existing motion history replaces 85% of the longitudinal acceleration with a GPS trend during the first second. A second turn acceleration applied to that earth-frame input could count the same lateral motion twice. The experiment instead derives a separate path from the last measured course, gyro heading change and predicted speed change. Its short-angle series avoids cancellation near straight travel. The existing lap motion profile still interpolates only inside GPS brackets. No time or position correction feeds it from this trial.
+
+**Local measurements.** Two beta.20 binary recordings, separate boots. Compare the first returning host fix with intermediate GPS velocity corrections withheld from each probe. Targets, resets and matched speed controls are in the [drive log](agents/drive-baseline.md). Forward speed varies linearly over the arc. Integrating it with the measured turn gives a different lateral displacement from assuming constant speed at turn entry. Heading is counterclockwise from east and local left is positive. This approximation does not measure sideslip.
+
+| Turn displacement, median / p95 metres | N | Horizontal | Along | Cross |
+|---|---:|---:|---:|---:|
+|Next hold position|1599|.4823 / 1.1760|.4823 / 1.1759|.0121 / .0278|
+|Next constant GPS velocity|1599|.0250 / .1089|.0180 / .1070|.0121 / .0278|
+|Next live reconstruction|1599|.0260 / .1099|.0181 / .1081|.0133 / .0302|
+|Next variable-speed arc|1599|.0237 / .1090|.0183 / .1069|.0102 / .0252|
+|500 ms hold position|125|6.258 / 15.259|6.194 / 15.247|.521 / .857|
+|500 ms constant GPS velocity|125|.538 / .868|.077 / .365|.521 / .857|
+|500 ms live reconstruction|125|.502 / 1.110|.086 / .437|.491 / 1.058|
+|500 ms constant-speed gyro|125|.175 / .382|.075 / .349|.136 / .256|
+|500 ms variable-speed arc|125|.150 / .312|.050 / .173|.135 / .254|
+
+Turn median cross-track cleared the 10% target at the next fix on both boots (.0100 to .0088 m and .0136 to .0114 m). Left and right medians .0075 and .0106 m over 231 and 1,368 windows. Overall horizontal p95 slightly worsened vs constant GPS velocity (.161624 to .161702 m across 31,734). The no-regression gate fails. At 500 ms across 2,434 windows the horizontal median / p95 changed from .1098 / .4433 to .0685 / .2413 m. Only 19 left turns vs 106 right turn windows at that horizon. Using the returning receiver epoch retrospectively changes next-fix horizontal median / p95 to .0097 / .0204 m for the arc and .0099 / .0210 m for GPS velocity. Host jitter matters. The returning timestamp is unavailable to a live forecast.
+
+These are displacements against the receiver from the same anchor. They cannot establish absolute position, gate accuracy, repeatability or held-out map quality. Recheck pressure on the calibration buffer, CPU and heap on the C3. Stops and coasts invalidate open probes. No measured track crossings, maps or independent gate timestamps were present.

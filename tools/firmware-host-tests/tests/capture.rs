@@ -5,7 +5,9 @@ use std::process::Command;
 #[test]
 fn calibration_recording_replays_on_host() {
     let c = Capture::default();
-    let mut bytes = c.start(1, 1, br#"{"version":1,"boot_id":42}"#).unwrap();
+    let mut bytes = c
+        .start(1, 1, br#"{"version":1,"boot_id":42}"#, true)
+        .unwrap();
     let mut packets = [0u8; 11];
     packets[1] = 0x51;
     packets[2..4].copy_from_slice(&2048i16.to_le_bytes());
@@ -52,6 +54,17 @@ fn calibration_recording_replays_on_host() {
     let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(report["complete"], true);
     assert_eq!(report["records"]["accel"], 40);
+    let shadow = &report["shadow21"];
+    assert_eq!(shadow["counts"]["missing"].as_u64().unwrap_or_default(), 0);
+    assert_eq!(shadow["unmatched"], 0);
+    assert_eq!(shadow["scores"]["0"]["candidate"]["n"], 31);
+    assert_eq!(shadow["scores"]["0"]["live"]["n"], 31);
+    assert_eq!(shadow["scores"]["80"]["candidate"]["n"], 15);
+    assert_eq!(shadow["scores"]["200"]["candidate"]["n"], 5);
+    assert_eq!(shadow["scores"]["500"]["candidate"]["n"], 2);
+    assert!(shadow["scores"]["500"].get("live").is_none());
+    assert!(shadow["max_replay_difference_kmh"].as_f64().unwrap() < 0.001);
+    assert_eq!(report["records"]["shadow21"], 39 + 19 + 7 + 3 + 1);
     assert_eq!(report["scores"]["0"]["ekf"]["n"], 31);
     assert!(report["scores"]["0"]["ekf"]["rmse_kmh"].as_f64().unwrap() < 0.001);
     std::fs::remove_dir_all(dir).unwrap();

@@ -555,9 +555,10 @@ impl TelemetryServer {
                         .lock()
                         .ok()
                         .and_then(|m| m.clone());
-                    metadata
-                        .and_then(|m| serde_json::to_vec(&m).ok())
-                        .and_then(|data| capture.start(owner, now, &data))
+                    metadata.and_then(|m| {
+                        let data = serde_json::to_vec(&m).ok()?;
+                        capture.start(owner, now, &data, m.gps.configured_rate_hz == 25)
+                    })
                 }
                 ((FrameType::Binary(false), 1), action @ (2 | 3)) => {
                     capture.take(owner, now, action == 3)

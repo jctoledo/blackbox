@@ -65,7 +65,7 @@ pub fn descriptor_text(bytes: &[u8]) -> Option<String> {
 #[derive(Clone, Debug, Serialize)]
 pub struct Gps {
     configured_model: &'static str,
-    configured_rate_hz: u8,
+    pub(crate) configured_rate_hz: u8,
     configured_uart_baud: u32,
     configuration_verified: bool,
 }

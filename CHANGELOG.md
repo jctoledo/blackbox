@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.21] - 2026-12-20
+
+### Added
+- NEO-M9N 25 Hz Calibration mode now records a parallel speed estimator and a curved path that accounts for changing speed. The dashboard, lap timer, map and live estimator keep beta.20 behavior. NEO-6M keeps its previous recording path.
+- The recorder counts saved shadow forecasts after moving. Export Binary while parked. The [recording guide](https://github.com/jctoledo/blackbox/blob/v0.0.9-beta.21/docs/CALIBRATION_CAPTURE.md) and [replay tool](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.21/tools/python/calibration_replay.py) cover paired GPS, live and shadow comparisons. Device throughput and accuracy require fresh drives.
+
 ## [0.0.9-beta.20] - 2026-12-20
 
 ### Added

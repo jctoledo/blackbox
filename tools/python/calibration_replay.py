@@ -23,6 +23,8 @@ SCHEMA = {
     7: ('health', '6I', 'imu_total gps_total loops_total predicts_total heap_bytes min_heap_bytes'),
     8: ('loss', 'I', 'lost'),
     9: ('overflow', 'I', 'lost'),
+    10: ('shadow21', 'IIIHB8f', 'seq anchor_seq age_us target_ms shadow_mode candidate_mps hold_mps guard_mps '
+         'slope9_mps slope400_mps turn_rad along_m left_m'),
 }
 FORMATS = {k: struct.Struct('<Q' + spec) for k, (_, spec, _) in SCHEMA.items()}
 FACTORS = {1: 16 * 9.80665 / 32768, 2: math.radians(2000) / 32768, 3: 180 / 32768}
@@ -120,6 +122,102 @@ def slope(samples):
     return sum((t - mt) * v for t, v in samples) / sum((t - mt)**2 for t, _ in samples)
 
 
+def anchor21(history):
+    """Freeze the available speed history, guard and residuals at the anchor."""
+    end = history[-1]
+    recent = [(t, v) for t, v, *_ in history if end[0] - t <= .40000001]
+    prior = [(t, v) for t, v, *_ in history if end[0] - t <= .80000001 and t <= recent[0][0]]
+    guard = 0.
+    raw = slope(recent) if len(recent) >= 4 else 0.
+    if len(prior) >= 4:
+        guard = statistics.median([raw, slope(prior), 0.])
+        if abs(guard) < .35:
+            guard = 0.
+    return end[4], guard, history
+
+
+def candidate21(probe, age, zero=False):
+    _, guard, history = probe['anchor']
+    model = probe['zero' if zero else 'filter']
+    v, d, bias = probe['speed'], probe['duration'], model.x[2]
+    impulse = 0. if zero else probe['imu'] - v
+    trend = probe['slope']
+    if trend is None:
+        return 2, v
+    change = guard * min(.25, age)
+    w = min(1., max(0., (age - .04) / .27))
+    elapsed = 0.
+    residual = [0.]
+    total = 0.
+    for newer, older in zip(reversed(history), reversed(history[:-1])):
+        elapsed += newer[3]
+        total += 0. if zero else newer[2]
+        residual.append(v - older[1] - total)
+    z = residual
+    if len(z) < 21 or elapsed < .6 or abs(z[20] + bias * elapsed) > .4:
+        return 1, v + (1 - w) * (.6 * max(-v, impulse) + .4 * change) + w * (model.x[0] - v)
+    fast = (.27 * z[1] - .04 * z[2] - .06 * z[3] - .05 * z[4] - .02 * z[5]
+            - .03 * z[6] - .04 * z[8] - .05 * z[10] + .04 * z[20])
+    slow = (.3 * z[1] - .07 * z[2] - .30 * z[3] - .13 * z[5] - .16 * z[6]
+            - .10 * z[8] - .08 * z[10] + .43 * z[20])
+    short = .35 * impulse - .7 * bias * d + .25 * change + .35 * trend * d + fast
+    long = .81 * impulse - .38 * bias * d + .28 * change + .05 * trend * d + slow * d / .52
+    quiet = max(0., 1. - max(abs(trend), abs(guard)) / .6)
+    return 0, v + (1 - w) * short + w * long * (1 - .3 * quiet)
+
+
+def comparison21(directory):
+    """Pair device predictions by both timestamps and both sequences, never by row order."""
+    def read(name):
+        with (directory / (name + '.csv')).open(encoding='utf-8') as source:
+            yield from csv.DictReader(source)
+
+    def key(row):
+        return tuple(int(row[k]) for k in ('seq', 'host_us', 'target_ms', 'age_us', 'anchor_seq'))
+
+    device = {}
+    for r in read('shadow21'):
+        if key(r) in device:
+            raise ValueError('Duplicate shadow forecast')
+        device[key(r)] = r
+    counts = Counter()
+    errors = defaultdict(list)
+    parity = []
+    with (directory / 'comparison21.csv').open('w', newline='', encoding='utf-8') as f:
+        out = csv.writer(f)
+        out.writerow(('seq host_us target_ms age_us anchor_seq shadow_mode gps_mps candidate_mps live_prior_mps '
+                      'hold_mps guard_mps slope9_mps slope400_mps replay21_mps zero21_mps').split())
+        for row in read('forecasts'):
+            k = key(row)
+            r = device.pop(k, None)
+            if r is None:
+                counts['missing'] += 1
+                continue
+            mode = int(r['shadow_mode'])
+            counts[str(mode)] += 1
+            if mode not in (0, 1, 2):
+                raise ValueError('Invalid shadow mode')
+            target = float(row['gps_mps'])
+            values = {m: float(r[m + '_mps']) for m in ('candidate', 'hold', 'guard', 'slope9', 'slope400')}
+            out.writerow([*k, mode, target, values['candidate'], row['live_prior_mps'], values['hold'],
+                          values['guard'], values['slope9'], values['slope400'],
+                          row['replay21_mps'], row['zero21_mps']])
+            if mode != int(row['mode21']):
+                counts['mode_mismatch'] += 1
+            parity.append(abs(values['candidate'] - float(row['replay21_mps'])) * 3.6)
+            if mode == 2 or not row['trend_mps'] or (not k[2] and k[3] > 80000):
+                continue
+            if not k[2]:
+                values['live'] = float(row['live_prior_mps'])
+            values['zero21'] = float(row['zero21_mps'])
+            for model, v in values.items():
+                if not math.isfinite(v):
+                    raise ValueError('Non-finite shadow prediction')
+                errors[k[2] * 1000, model].append(abs(v - target) * 3.6)
+    return dict(counts=counts, unmatched=len(device), max_replay_difference_kmh=max(parity, default=None),
+                scores=metrics(errors))
+
+
 class Replay:
     def __init__(self, writer):
         self.writer = writer
@@ -134,6 +232,7 @@ class Replay:
         self.resets[reason] += 1
         self.previous = None
         self.history = []
+        self.history21 = []
         self.probes = {}
         self.gps = None
         self.last_step = None
@@ -153,6 +252,7 @@ class Replay:
                 probe['filter'].predict(dt, acc, rate)
                 probe['zero'].predict(dt, 0., 0.)
                 probe['imu'] += dt * acc
+                probe['duration'] += dt
         elif name == 'gps':
             if self.gps or r['validity'] != 3 or not 2 < r['speed_mps'] < 100 or not math.isfinite(r['course_rad']):
                 self.reset('unmatched_or_stationary')
@@ -179,10 +279,13 @@ class Replay:
                     or not 0 < t - prev_t <= self.max_interval or not 0 < utc - prev['utc_us'] <= self.max_interval
                     or self.last_step is None or not prev_t < self.last_step <= t or t - self.last_step > 25000):
                 self.reset('discontinuity')
+        dv = duration = 0.
         if self.previous is None:
             current = MotionEKF(speed, angle)
             zero = MotionEKF(speed, angle)
         else:
+            dv = self.probes[0]['imu'] - self.probes[0]['speed']
+            duration = self.probes[0]['duration']
             current = self.probes[0]['filter']
             zero = self.probes[0]['zero']
             for target, probe in list(self.probes.items()):
@@ -203,27 +306,32 @@ class Replay:
                 self.writer.writerow([seq, t, target // 1000, age, speed, predictions['ekf'],
                                       predictions.get('live'), predictions['hold'], predictions.get('trend'),
                                       predictions['forward'], predictions['no_imu'], *ekf.x[1:], ekf.p[0][0],
-                                      wrap(ekf.x[1] - angle)])
+                                      wrap(ekf.x[1] - angle), probe['anchor'][0],
+                                      *candidate21(probe, age / 1e6), candidate21(probe, age / 1e6, True)[1]])
                 del self.probes[target]
             current.correct(speed, angle)
             zero.correct(speed, angle)
         self.previous = t, gps
         self.history = (self.history + [(utc / 1e6, speed)])[-9:]
         trend = slope(self.history) if len(self.history) == 9 and utc / 1e6 - self.history[0][0] < .55 else None
+        self.history21 = (self.history21 + [(utc / 1e6, speed, dv, duration, seq)])[-21:]
+        anchor = anchor21(self.history21)
         for target in (0, 80000, 200000, 500000, 1000000):
             if target not in self.probes:
                 self.probes[target] = dict(time=t, speed=speed, slope=trend, imu=speed,
+                                           anchor=anchor, duration=0.,
                                            filter=current if not target else deepcopy(current),
                                            zero=zero if not target else deepcopy(zero))
 
-    def metrics(self):
-        out = {}
-        for (target, model), values in sorted(self.errors.items()):
-            out.setdefault(str(target // 1000), {})[model] = dict(
-                n=len(values), rmse_kmh=math.sqrt(statistics.mean(x * x for x in values)),
-                p95_kmh=sorted(values)[math.ceil(.95 * len(values)) - 1],
-                misses_over_0_3=sum(x > .3 for x in values), worst_kmh=max(values))
-        return out
+
+def metrics(errors):
+    out = {}
+    for (target, model), values in sorted(errors.items()):
+        out.setdefault(str(target // 1000), {})[model] = dict(
+            n=len(values), rmse_kmh=math.sqrt(statistics.mean(x * x for x in values)),
+            p95_kmh=sorted(values)[math.ceil(.95 * len(values)) - 1],
+            misses_over_0_3=sum(x > .3 for x in values), worst_kmh=max(values))
+    return out
 
 
 def replay(source, directory):
@@ -242,7 +350,7 @@ def replay(source, directory):
 
         engine = Replay(writer('forecasts', 'seq host_us target_ms age_us gps_mps ekf_prior_mps live_prior_mps '
                                'hold_mps trend_mps forward_mps no_imu_mps heading_rad accel_bias_mps2 gyro_bias_rad_s '
-                               'speed_variance heading_error_rad'))
+                               'speed_variance heading_error_rad anchor_seq mode21 replay21_mps zero21_mps'))
         writers = {}
         with source.open('rb') as stream:
             for name, t, fields in frames(stream, report):
@@ -271,7 +379,9 @@ def replay(source, directory):
         report['device_hz'] = {k: round(((health[-1][1][k] - health[0][1][k]) % 2**32) / seconds, 2)
                                for k in ('imu_total', 'gps_total', 'loops_total', 'predicts_total')}
         report['min_free_heap_bytes'] = min(r['heap_bytes'] for _, r in health)
-    report.update(records=counts, acquisition_lost=engine.lost, resets=engine.resets, scores=engine.metrics())
+    report.update(records=counts, acquisition_lost=engine.lost, resets=engine.resets, scores=metrics(engine.errors))
+    if counts['shadow21']:
+        report['shadow21'] = comparison21(directory)
     (directory / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     return report
 
