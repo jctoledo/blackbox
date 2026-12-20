@@ -255,12 +255,9 @@ impl Shadow {
         if self.pending.is_some() {
             self.reset();
         }
-        if !f.valid
-            || !r.status_active
-            || !(f.speed > 2. && f.speed < 100.)
-            || !f.course.is_finite()
-            || r.date_ddmmyy.unwrap_or(0) == 0
-            || r.utc_us.unwrap_or(u64::MAX) >= 86401000000
+        let moving =
+            f.valid && r.status_active && f.speed > 2. && f.speed < 100. && f.course.is_finite();
+        if !moving || r.date_ddmmyy.unwrap_or(0) == 0 || r.utc_us.unwrap_or(u64::MAX) >= 86401000000
         {
             self.reset();
             return;

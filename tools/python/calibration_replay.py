@@ -125,49 +125,51 @@ def slope(samples):
 def anchor21(history):
     """Freeze the available speed history, guard and residuals at the anchor."""
     end = history[-1]
-    recent = [(t, v) for t, v, *_ in history if end[0]-t <= .40000001]
-    prior = [(t, v) for t, v, *_ in history if end[0]-t <= .80000001 and t <= recent[0][0]]
+    recent = [(t, v) for t, v, *_ in history if end[0] - t <= .40000001]
+    prior = [(t, v) for t, v, *_ in history if end[0] - t <= .80000001 and t <= recent[0][0]]
     guard = 0.
     raw = slope(recent) if len(recent) >= 4 else 0.
     if len(prior) >= 4:
         guard = statistics.median([raw, slope(prior), 0.])
         if abs(guard) < .35:
             guard = 0.
-    return end[4], guard, raw, history
+    return end[4], guard, history
 
 
 def candidate21(probe, age, zero=False):
-    seq, guard, raw, history = probe['anchor']
+    _, guard, history = probe['anchor']
     model = probe['zero' if zero else 'filter']
     v, d, bias = probe['speed'], probe['duration'], model.x[2]
-    impulse = 0. if zero else probe['imu']-v
+    impulse = 0. if zero else probe['imu'] - v
     trend = probe['slope']
     if trend is None:
         return 2, v
-    change = guard*min(.25, age)
-    w = min(1., max(0., (age-.04)/.27))
+    change = guard * min(.25, age)
+    w = min(1., max(0., (age - .04) / .27))
     elapsed = 0.
     residual = [0.]
     total = 0.
     for newer, older in zip(reversed(history), reversed(history[:-1])):
         elapsed += newer[3]
         total += 0. if zero else newer[2]
-        residual.append(v-older[1]-total)
+        residual.append(v - older[1] - total)
     z = residual
-    if len(z) < 21 or elapsed < .6 or abs(z[20]+bias*elapsed) > .4:
-        return 1, v+(1-w)*(.6*max(-v, impulse)+.4*change)+w*(model.x[0]-v)
-    fast = (.27*z[1]-.04*z[2]-.06*z[3]-.05*z[4]-.02*z[5]-.03*z[6]-.04*z[8]-.05*z[10]+.04*z[20])
-    slow = .3*z[1]-.07*z[2]-.30*z[3]-.13*z[5]-.16*z[6]-.10*z[8]-.08*z[10]+.43*z[20]
-    short = .35*impulse-.7*bias*d+.25*change+.35*trend*d+fast
-    long = .81*impulse-.38*bias*d+.28*change+.05*trend*d+slow*d/.52
-    quiet = max(0., 1.-max(abs(trend), abs(guard))/.6)
-    return 0, v+(1-w)*short+w*long*(1-.3*quiet)
+    if len(z) < 21 or elapsed < .6 or abs(z[20] + bias * elapsed) > .4:
+        return 1, v + (1 - w) * (.6 * max(-v, impulse) + .4 * change) + w * (model.x[0] - v)
+    fast = (.27 * z[1] - .04 * z[2] - .06 * z[3] - .05 * z[4] - .02 * z[5]
+            - .03 * z[6] - .04 * z[8] - .05 * z[10] + .04 * z[20])
+    slow = (.3 * z[1] - .07 * z[2] - .30 * z[3] - .13 * z[5] - .16 * z[6]
+            - .10 * z[8] - .08 * z[10] + .43 * z[20])
+    short = .35 * impulse - .7 * bias * d + .25 * change + .35 * trend * d + fast
+    long = .81 * impulse - .38 * bias * d + .28 * change + .05 * trend * d + slow * d / .52
+    quiet = max(0., 1. - max(abs(trend), abs(guard)) / .6)
+    return 0, v + (1 - w) * short + w * long * (1 - .3 * quiet)
 
 
 def comparison21(directory):
     """Pair device predictions by both timestamps and both sequences, never by row order."""
     def read(name):
-        with (directory / (name+'.csv')).open(encoding='utf-8') as source:
+        with (directory / (name + '.csv')).open(encoding='utf - 8') as source:
             yield from csv.DictReader(source)
 
     def key(row):
@@ -181,7 +183,7 @@ def comparison21(directory):
     counts = Counter()
     errors = defaultdict(list)
     parity = []
-    with (directory/'comparison21.csv').open('w', newline='', encoding='utf-8') as f:
+    with (directory / 'comparison21.csv').open('w', newline='', encoding='utf - 8') as f:
         out = csv.writer(f)
         out.writerow(('seq host_us target_ms age_us anchor_seq shadow_mode gps_mps candidate_mps live_prior_mps '
                       'hold_mps guard_mps slope9_mps slope400_mps replay21_mps zero21_mps').split())
@@ -198,10 +200,11 @@ def comparison21(directory):
             target = float(row['gps_mps'])
             values = {m: float(r[m+'_mps']) for m in ('candidate', 'hold', 'guard', 'slope9', 'slope400')}
             out.writerow([*k, mode, target, values['candidate'], row['live_prior_mps'], values['hold'],
-                          values['guard'], values['slope9'], values['slope400'], row['replay21_mps'], row['zero21_mps']])
+                          values['guard'], values['slope9'], values['slope400'],
+                          row['replay21_mps'], row['zero21_mps']])
             if mode != int(row['mode21']):
                 counts['mode_mismatch'] += 1
-            parity.append(abs(values['candidate']-float(row['replay21_mps']))*3.6)
+            parity.append(abs(values['candidate'] - float(row['replay21_mps'])) * 3.6)
             if mode == 2 or not row['trend_mps'] or (not k[2] and k[3] > 80000):
                 continue
             if not k[2]:
@@ -209,8 +212,8 @@ def comparison21(directory):
             values['zero21'] = float(row['zero21_mps'])
             for model, v in values.items():
                 if not math.isfinite(v):
-                    raise ValueError('Non-finite shadow prediction')
-                errors[k[2], model].append(abs(v-target)*3.6)
+                    raise ValueError('Non - finite shadow prediction')
+                errors[k[2], model].append(abs(v - target) * 3.6)
     return dict(counts=counts, unmatched=len(device), max_replay_difference_kmh=max(parity, default=None),
                 scores=metrics(errors))
 
@@ -304,14 +307,14 @@ class Replay:
                                       predictions.get('live'), predictions['hold'], predictions.get('trend'),
                                       predictions['forward'], predictions['no_imu'], *ekf.x[1:], ekf.p[0][0],
                                       wrap(ekf.x[1] - angle), probe['anchor'][0],
-                                      *candidate21(probe, age/1e6), candidate21(probe, age/1e6, True)[1]])
+                                      *candidate21(probe, age / 1e6), candidate21(probe, age / 1e6, True)[1]])
                 del self.probes[target]
             current.correct(speed, angle)
             zero.correct(speed, angle)
         self.previous = t, gps
         self.history = (self.history + [(utc / 1e6, speed)])[-9:]
         trend = slope(self.history) if len(self.history) == 9 and utc / 1e6 - self.history[0][0] < .55 else None
-        self.history21 = (self.history21+[(utc/1e6, speed, dv, duration, seq)])[-21:]
+        self.history21 = (self.history21 + [(utc / 1e6, speed, dv, duration, seq)])[-21:]
         anchor = anchor21(self.history21)
         for target in (0, 80000, 200000, 500000, 1000000):
             if target not in self.probes:
