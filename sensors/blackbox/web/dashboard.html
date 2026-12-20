@@ -5955,6 +5955,14 @@ function leaveForCapture(){
 }
 if(!document.getElementById('demo-note')&&location.protocol==='http:'){
     $('capture-mode').hidden=false;
+    try{
+        const result=sessionStorage.getItem('bb-auto-result');
+        if(result){
+            sessionStorage.removeItem('bb-auto-result');
+            notifyUser(result+' Export Binary from Calibration mode after parking.');
+            setTimeout(()=>{if($('app-notice-text').textContent.startsWith('Calibration saved · '))$('app-notice').hidden=true},8000);
+        }
+    }catch{}
     $('capture-mode').onclick=()=>{
         if(rec||recordingBusy||activeTrack||lapTimerActive){
             alert('Stop recording and clear track timing before calibration.');return;
