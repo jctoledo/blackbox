@@ -284,7 +284,7 @@ class Replay:
             current = MotionEKF(speed, angle)
             zero = MotionEKF(speed, angle)
         else:
-            dv = self.probes[0]['imu']-self.probes[0]['speed']
+            dv = self.probes[0]['imu'] - self.probes[0]['speed']
             duration = self.probes[0]['duration']
             current = self.probes[0]['filter']
             zero = self.probes[0]['zero']

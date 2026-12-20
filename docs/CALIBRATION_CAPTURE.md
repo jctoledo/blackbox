@@ -1,4 +1,4 @@
-# Calibration recording · v0.0.9-beta.20
+# Calibration recording · v0.0.9-beta.21
 
 Capture a drive for offline estimation on a computer. The installed live estimator stays unchanged. This mode records sensor data and preserves saved accelerometer bias and mounting calibration.
 
@@ -11,9 +11,15 @@ Capture a drive for offline estimation on a computer. The installed live estimat
 
 Storage is in the browser on that device origin. The recorder writes batches to IndexedDB before asking for more. A dropped link, storage failure, page exit or suspended browser can leave a partial recording. Return to the same browser and device address to export saved batches. A file with no terminal frame is incomplete. The firmware releases an abandoned session after five seconds without a request. A disconnect does not automatically resume. There is no permanent copy on the ESP32. Check the exported file before deleting a recording or clearing site data.
 
+## Beta.21 shadow recording
+
+On the 25 Hz M9N, starting Calibration mode also starts the experimental estimator. It cannot steer the live filter, dashboard, maps or official timing. Normal recording does not run this experiment. The 5 Hz receiver retains the existing recording format.
+
+While stationary, expect no shadow forecasts. The first valid moving fix above 2 m/s seeds the filter. Subsequent moving fixes add forecasts. The counter includes multiple intervals, so it can exceed the GPS count. Check it after parking. Save the .bbc file. One export per boot is sufficient. Keep each recording separate and confirm zero loss before interpreting the scores. Collect two independent boots with normal speed changes, steady sections, braking transitions and both turn directions.
+
 ## Replay
 
-Use Python 3.10 or newer, with the standard library. Download [calibration_replay.py](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.20/tools/python/calibration_replay.py) or use the copy under tools/python in this release. From the directory containing the script run
+Use Python 3.10 or newer, with the standard library. Download [calibration_replay.py](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.21/tools/python/calibration_replay.py) or use the copy under tools/python in this release. From the directory containing the script run
 
 ```sh
 python3 calibration_replay.py drive.bbc --output drive-review
@@ -22,6 +28,8 @@ python3 calibration_replay.py drive.bbc --output drive-review
 Replace drive.bbc with the downloaded file name. Use a new output directory. The reader checks frame order, lengths and record boundaries. It writes one CSV per recorded event type, forecasts.csv and summary.json. Files contain location data. Missing motion produces missing scores. A completed transfer may still contain buffer or acquisition losses.
 
 Check complete, dropped, acquisition_lost, record_rates_hz, device_hz, peak_queue_delay_us and min_free_heap_bytes first. Verify counts against a warm, parked minute. On M9N target approximately 12,000 accelerometer packets and 1,500 GPS fixes, zero losses and sustained output. Check elapsed device time and health counter differences before relying on averages. Health counters span the boot. The summary samples heap during the recording. There is no live dashboard refresh measurement in this mode.
+
+With beta.21 data, shadow21.csv contains the on-device predictions. comparison21.csv matches those records with the original live prior, returning GPS speed, GPS-only forecasts, computer replay and a second replay with inertial inputs zeroed. The shadow21 section in summary.json lists scores by interval in milliseconds. A missing section means no device trial was recorded. Inspect missing, unmatched, mode_mismatch and max_replay_difference_kmh before comparing. Never combine two boots across a gap. Earlier files can supply a computer reconstruction only.
 
 ## What is being compared
 
@@ -36,3 +44,14 @@ Only the binary capture socket operates from the recorder during recording. The 
 Four 4,096-byte pages are allocated on entry and released on exit. With 600 total WT901 packets/s, 174 prediction steps/s and 25 paired GPS/EKF events/s, the sensor payload is about 19.5 kB/s or 70 MB/hour before protocol and storage overhead. The page pool covers at most about 0.84 s at that rate, less during transmission. A full page every 125 ms would carry about 32.6 kB/s. These are budgets, not C3 benchmarks. Prefer binary export for long sessions because the wider CSV is much larger.
 
 Each little-endian frame starts with BBC1, a u32 page index, u32 cumulative buffer drops, u16 payload length, u8 frame type and a reserved byte. Type 1 carries the boot metadata as UTF-8 JSON. Types 0 and 2 carry whole records, with 2 marking the end. Records start with a u8 tag and u64 host microseconds. The decoder's SCHEMA lists all payloads. Accelerometer, gyro and angle packets retain the three original signed axis counts and the number of trailing UART bytes. GPS validity uses bit 0 for valid and bit 1 for active. Prediction modes are 0 held, 1 fresh and 2 coast. EKF records contain prior and posterior vectors, biases, yaw, gain, measurement variance, integrated increments, covariance diagonal, queue timing and counters. Health records are sampled every second. Tags 8 and 9 identify acquisition loss and recorder overflow.
+
+
+## Shadow packet and scoring details
+
+BBC1 tag 10 is 56 bytes including tag and host time. It carries three u32 fields (return sequence, anchor sequence and actual age in microseconds), target milliseconds as u16, one mode byte and eight f32 fields. These are candidate, GPS hold, guarded trend, nine-fix slope and 400 ms slope speeds in m/s, then integrated heading change in radians and forward and left displacement in metres relative to the anchor course. Left turns are positive. A constant turn rate and linear change in speed over the interval approximate the path.
+
+Mode 0 uses the recent GPS minus IMU history and four-state filter. Mode 1 falls back to the direct blend and filter during limited history or strong disagreement. Mode 2 holds GPS during startup. The summary counts all modes and includes mode 1 in matched results. It excludes startup without a nine-fix trend and next-fix intervals beyond 80 ms. Keep the other rows for coverage review. The 400 ms slope uses available history. The guard requires two successive slope windows with consistent signs. Gaps, invalid observations and stops clear the history. The comparison tool preserves mode differences rather than replacing measured output with the replay.
+
+An interval of zero means the very next fix. Each longer trial starts with its own saved state and ignores later GPS corrections until the first return at or beyond its target. The continuously corrected live prior is a direct comparison only at the next fix. The GPS controls and trial use the same host elapsed time. Error is measured against the returning GPS speed before correction. Position and gate timing require separate checks.
+
+At sustained movement the extra records add roughly 2.5 kB/s to the base recording budget. Allow about 80 MB/hour plus browser overhead. The 16 KiB pool is shared by all records.
