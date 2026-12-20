@@ -236,3 +236,18 @@ test('Auto posts the fit only after saving the terminal frame and checking score
     assert.equal(url,'');await r.socket.onmessage({data:'queued'});
     assert.equal(url,'/');assert.match(notice,/queued/);
 });
+
+test('15 minute default permits late evidence and stops early with coverage',()=>{
+    const {c,el}=run();
+    assert.match(html,/<select id="duration">\s*<option value="900">/);
+    el.duration={value:'900'};c.begin();
+    const state=vm.runInContext('current',c);
+    assert.equal(state.limitMs,900000);
+    state.info={pages:2,rate:25,active:19000,seconds:{moving:650,accel:15,brake:15,left:.2,right:8,steady:60}};
+    state.start=-780000;assert.equal(c.autoReason(state),'');
+    state.info.seconds.left=6;assert.equal(c.autoReason(state),'Coverage target');
+    state.info.seconds.left=.2;state.start=-900000;assert.equal(c.autoReason(state),'Time limit');
+    const rows=new Float64Array(22500*8);
+    for(let i=0;i<22500;i++)rows.set([10,10.05,10.01,9.9,10.04,10.03,10.03,2<<(i%8)],i*8);
+    assert.equal(c.evaluateSpeed([rows],91,0).reason,'');
+});

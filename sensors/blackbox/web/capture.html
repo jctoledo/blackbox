@@ -28,6 +28,7 @@ select{display:block;width:100%;margin-top:6px;padding:12px;font:inherit;border-
 <p id="help">Start while parked. Auto fits the speedometer and applies a passing profile after two additional boots. Manual only records. Keep this tab visible and your phone awake. No live instruments or lap timing.</p>
 <label id="options">Finish recording
 <select id="duration">
+<option value="900">Auto · up to 15 minutes</option>
 <option value="600">Auto · up to 10 minutes</option>
 <option value="300">Auto · up to 5 minutes</option>
 <option value="0">Manual · stop when ready</option>
@@ -70,7 +71,7 @@ function observeSpeed(q,d,k,tag){
     if(tag===6){s.live=seq===s.gps?Math.hypot(f(13),f(17)):null;return}
     if(tag!==10||d.getUint16(k+21,true)!==0||d.getUint8(k+23)===2||d.getUint32(k+17,true)>80000)return;
     const values=[s.y,s.live,f(24),f(28),f(32),f(36),f(40),q.motion||0];
-    if(seq!==s.gps||!values.every(Number.isFinite)||s.n>=16000){s.invalid=true;return}
+    if(seq!==s.gps||!values.every(Number.isFinite)||s.n>=24000){s.invalid=true;return}
     s.rows.set(values,s.n++*8);
 }
 function fitWeight(rows){
@@ -85,7 +86,7 @@ function evaluateSpeed(sets,w,active){
     const groups=['all','acceleration','braking','steady','left turns','right turns','intermediate','launch','stop approach'];
     const errors=groups.map(()=>Array.from({length:7},()=>[]));
     for(const rows of sets){
-        if(!rows||rows.length%8||rows.length<24000||rows.length>128000)return {reason:'Incomplete validation'};
+        if(!rows||rows.length%8||rows.length<24000||rows.length>192000)return {reason:'Incomplete validation'};
         for(let i=0;i<rows.length;i+=8){
             const [y,live,c,h,g,n,l,mask]=rows.subarray(i,i+8);
             const blend=weight=>{
@@ -359,7 +360,7 @@ function inspect(buffer,n,q){
         const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,16)));
         if(q){q.boot=meta.boot_id;q.rate=meta.gps?.configured_rate_hz===25?25:5}
         if(q?.auto&&meta.version===1&&meta.build?.target==='esp32c3'&&meta.gps?.configured_model==='NEO-M9N'&&meta.speed23&&q.rate===25&&meta.gps.configuration_verified&&meta.imu?.model==='WT901'&&meta.boot_id&&!meta.simulated){
-            q.speed={profile:meta.speed23,n:0,rows:new Float64Array(16000*8)};
+            q.speed={profile:meta.speed23,n:0,rows:new Float64Array(24000*8)};
         }
         return result;
     }
@@ -490,7 +491,7 @@ function begin(){
     if(stopReview)return;
     if(current){finishCapture(current,'Stopped manually');return}
     const seconds=Number(el('duration').value);
-    const auto=seconds===600||seconds===300;
+    const auto=seconds===900||seconds===600||seconds===300;
     issue('');el('coverage').textContent='';
     let ws;
     try{ws=new WebSocket('ws://'+location.host+'/api/capture')}catch{issue('Recorder unavailable.');return}
