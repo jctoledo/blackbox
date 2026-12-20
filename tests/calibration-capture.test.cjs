@@ -73,3 +73,86 @@ test('aborted disk write stops the transport and allows a fresh start',async()=>
     assert.match(r.el.notice.textContent,/storage full/);
     assert.equal(r.sends.length,1);
 });
+
+function gps(seq,v,course,utc=seq*40000){
+    const b=Buffer.alloc(50);b[0]=4;
+    b.writeBigUInt64LE(BigInt(seq*40000),1);b.writeUInt32LE(seq,9);b.writeBigUInt64LE(BigInt(utc),13);
+    b[25]=3;b.writeFloatLE(v,42);b.writeFloatLE(course,46);return b;
+}
+function imu(seq){
+    const b=Buffer.alloc(34);b[0]=5;b[9]=1;b.writeBigUInt64LE(BigInt(seq*40000-10),1);return b;
+}
+test('coverage counts signed turns, ignores wrapped course jumps and splits GPS gaps',()=>{
+    const {c}=run(),q=c.coverage();q.rate=25;
+    for(let i=1;i<=40;i++)c.inspect(frame(i,0,gps(i,10+i*.05,(6.2+i*.01)%(2*Math.PI))),i,q);
+    assert.ok(q.seconds.accel>1&&q.seconds.right>1);
+    assert.equal(q.seconds.left,0);
+    const moving=q.seconds.moving;
+    c.inspect(frame(41,0,gps(48,15,0)),41,q);
+    assert.equal(q.gaps,1);assert.equal(q.seconds.moving,moving);
+    for(let i=49;i<=88;i++)c.inspect(frame(i,0,gps(i,15-(i-48)*.06,-i*.01)),i,q);
+    assert.ok(q.seconds.left>1&&q.seconds.brake>1);
+    const shadow=Buffer.alloc(56);shadow[0]=10;
+    c.inspect(frame(90,0,shadow),90,q);
+    shadow[23]=2;c.inspect(frame(91,0,shadow),91,q);
+    shadow[23]=0;shadow.writeUInt16LE(200,21);c.inspect(frame(92,0,shadow),92,q);
+    assert.equal(q.active,1);
+});
+test('Auto needs complete movement coverage and shadow evidence, manual stays open',()=>{
+    const {c}=run(),state={auto:true,start:0,limitMs:600000,progress:123,q:c.coverage(),
+        info:{rate:25,pages:5,active:3000,seconds:{moving:300,steady:46,accel:10,brake:11,left:5,right:6}}};
+    assert.equal(c.autoReason(state),'Coverage target');
+    state.info.active--;assert.equal(c.autoReason(state),'');
+    state.info.active++;state.info.drops=1;assert.equal(c.autoReason(state),'');
+    state.info.drops=0;state.info.seconds.left=4;assert.equal(c.autoReason(state),'');
+    state.info.seconds.left=6;state.info.rate=5;assert.equal(c.autoReason(state),'');
+    state.start=-600000;assert.equal(c.autoReason(state),'Time limit');
+    state.auto=false;assert.equal(c.autoReason(state),'');
+});
+test('long stop requires prior movement and continuous IMU and GPS and can be overridden',()=>{
+    const {c}=run(),q=c.coverage();q.rate=25;
+    const state={auto:true,start:0,limitMs:600000,progress:123,q,info:{rate:25,pages:2,active:0,seconds:q.seconds}};
+    function stopped(i){c.inspect(frame(i,0,Buffer.concat([imu(i),gps(i,0,0)])),i,q)}
+    stopped(1);assert.equal(q.idle,0);
+    q.seconds.moving=80;
+    for(let i=2;i<3050;i++)stopped(i);
+    assert.equal(c.autoReason(state),'Extended stop');
+    state.extended=true;assert.equal(c.autoReason(state),'');
+    state.extended=false;c.inspect(frame(3050,0,gps(3050,5,0)),3050,q);
+    assert.equal(c.autoReason(state),'');
+    q.idle=119.99;c.inspect(frame(3060,0,gps(3060,0,0)),3060,q);assert.equal(q.idle,0);
+});
+test('Auto requests stop after commit and navigates only after final page is durable',async()=>{
+    const r=run();let now=0,url='',saved='';
+    r.c.performance.now=()=>now;
+    r.c.location.replace=u=>url=u;r.c.sessionStorage={setItem:(key,v)=>saved=v};
+    r.el.duration={value:'600'};r.c.begin();r.socket.onopen();
+    const metadata=r.socket.onmessage({data:frame(0,1,Buffer.from('{"boot_id":123,"gps":{"configured_rate_hz":25}}'))});
+    r.release();await metadata;r.next();now=600001;
+    const block=r.socket.onmessage({data:frame(1,0,gps(1,10,1))});
+    assert.equal(r.sends.length,2);r.release();await block;assert.deepEqual(r.sends[2],[3]);
+    const last=r.socket.onmessage({data:frame(2,2,Buffer.alloc(0))});
+    assert.equal(url,'');r.release();await last;
+    assert.equal(r.saved[2].boot,123);assert.equal(r.saved[2].done,true);
+    assert.equal(url,'/');assert.equal(r.saved[2].reason,'Time limit');assert.match(saved,/No movement recorded/);
+});
+test('Auto never claims success or redirects after a failed terminal write',async()=>{
+    const r=run();let url='';
+    r.c.location.replace=u=>url=u;r.el.duration={value:'600'};r.c.begin();r.socket.onopen();
+    const first=r.socket.onmessage({data:frame(0,1,Buffer.from('{}'))});r.release();await first;
+    r.c.begin();r.c.commit=async()=>{throw Error('quota')};
+    await r.socket.onmessage({data:frame(1,2,Buffer.alloc(0))});
+    assert.equal(url,'');assert.equal(r.saved[0].done,false);assert.match(r.el.notice.textContent,/quota/);
+});
+
+test('local progress names only missing evidence and never promises activation',()=>{
+    const {c}=run();
+    const info={rate:25,active:3000,seconds:{moving:350,steady:61,accel:20,brake:22,left:0,right:10}};
+    assert.equal(c.coverageText(info),'Still missing · left turns');
+    info.seconds.left=5;
+    assert.equal(c.coverageText(info),'Coverage target met');
+    info.drops=1;
+    assert.equal(c.coverageText(info),'Recording has gaps');
+    info.drops=0;info.seconds.moving=0;
+    assert.equal(c.coverageText(info),'Waiting for movement');
+});
