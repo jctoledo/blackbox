@@ -134,7 +134,7 @@ test('Auto requests stop after commit and navigates only after final page is dur
     const last=r.socket.onmessage({data:frame(2,2,Buffer.alloc(0))});
     assert.equal(url,'');r.release();await last;
     assert.equal(r.saved[2].boot,123);assert.equal(r.saved[2].done,true);
-    assert.equal(url,'/');assert.match(saved,/Time limit/);assert.match(saved,/Need more evidence/);
+    assert.equal(url,'/');assert.equal(r.saved[2].reason,'Time limit');assert.match(saved,/No movement recorded/);
 });
 test('Auto never claims success or redirects after a failed terminal write',async()=>{
     const r=run();let url='';
@@ -143,4 +143,16 @@ test('Auto never claims success or redirects after a failed terminal write',asyn
     r.c.begin();r.c.commit=async()=>{throw Error('quota')};
     await r.socket.onmessage({data:frame(1,2,Buffer.alloc(0))});
     assert.equal(url,'');assert.equal(r.saved[0].done,false);assert.match(r.el.notice.textContent,/quota/);
+});
+
+test('local progress names only missing evidence and never promises activation',()=>{
+    const {c}=run();
+    const info={rate:25,active:3000,seconds:{moving:350,steady:61,accel:20,brake:22,left:0,right:10}};
+    assert.equal(c.coverageText(info),'Still missing · left turns');
+    info.seconds.left=5;
+    assert.equal(c.coverageText(info),'Coverage target met');
+    info.drops=1;
+    assert.equal(c.coverageText(info),'Recording has gaps');
+    info.drops=0;info.seconds.moving=0;
+    assert.equal(c.coverageText(info),'Waiting for movement');
 });

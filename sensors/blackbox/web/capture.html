@@ -15,6 +15,8 @@ button{font:inherit;font-weight:650;border:none;border-radius:12px;padding:12px 
 #action{margin-top:18px;width:100%;background:#caef68;color:#10141a;font-size:19px;min-height:58px}
 #action.stop{background:#ff6864}button:disabled{opacity:.5}article{padding:16px 0;border-top:1px solid #34404c}article div:first-child{width:100%}
 #notice{color:#ffca72;font-size:15px;overflow-wrap:anywhere}#status.live{color:#ff807a}small{font-size:14px}
+#coverage:not(:empty){margin-top:12px;color:#caef68;font-weight:600}
+details{width:100%}summary{cursor:pointer;padding:8px 0;color:#b7c3ca}
 #options{display:block;margin-bottom:16px}#options[hidden]{display:none}
 select{display:block;width:100%;margin-top:6px;padding:12px;font:inherit;border-radius:10px;background:#26303a;border:1px solid #46505b}
 #extend{margin-top:12px;width:100%}article small{width:100%;overflow-wrap:anywhere}
@@ -34,6 +36,7 @@ select{display:block;width:100%;margin-top:6px;padding:12px;font:inherit;border-
 <output id="elapsed" aria-live="off">00:00</output>
 <small id="count">Checking browser storage…</small>
 <div id="auto-status"></div>
+<div id="coverage"></div>
 <button id="extend" hidden>Continue to time limit</button>
 <div id="notice" role="alert"></div>
 <button id="action" disabled>Start recording</button>
@@ -52,7 +55,7 @@ const size=n=>(n/1048576).toFixed(2)+' MiB';
 const issue=message=>el('notice').textContent=message;
 // Only aggregate the records already passing through inspect. No telemetry requests.
 const goals={moving:300,steady:45,accel:10,brake:10,left:5,right:5};
-const labels={moving:'moving',steady:'steady',accel:'acceleration',brake:'braking',left:'left turns',right:'right turns'};
+const labels={moving:'moving time',steady:'steady speed',accel:'acceleration',brake:'braking',left:'left turns',right:'right turns'};
 function coverage(){
     return {history:[],seconds:{moving:0,steady:0,accel:0,brake:0,left:0,right:0},
         lastImu:0,idle:0,active:0,gaps:0,boot:null,rate:0};
@@ -114,10 +117,16 @@ function missing(info){
     if(info.drops||info.lost)m.push('loss-free recording');
     return m;
 }
+function coverageText(info){
+    if(info.drops||info.lost)return 'Recording has gaps';
+    if(!info.seconds.moving)return 'Waiting for movement';
+    const needs=missing(info);
+    return needs.length?'Still missing · '+needs.join(', '):'Coverage target met';
+}
 function autoReason(c){
     if(!c.auto||!c.info.pages||c.stop)return '';
     if(performance.now()-c.start>=c.limitMs)return 'Time limit';
-    if(!c.extended&&c.info.rate===25&&!missing(c.info).length)return 'Coverage target';
+    if(!c.extended&&c.info.rate===25&&c.info.seconds.moving>=goals.moving&&!missing(c.info).length)return 'Coverage target';
     if(!c.extended&&c.q.idle>=120&&performance.now()-c.progress<1000)return 'Extended stop';
     return '';
 }
@@ -132,8 +141,7 @@ function checkAuto(c){
     if(reason)finishCapture(c,reason);
 }
 function summary(info){
-    const gaps=missing(info);
-    return (info.reason||'Recording')+' · '+clock(info.elapsed)+' · '+(gaps.length?'Need more evidence for '+gaps.join(', '):'Coverage target met');
+    return clock(info.elapsed)+' · '+(info.seconds.moving?coverageText(info):'No movement recorded');
 }
 
 function inspect(buffer,n,q){
@@ -198,16 +206,18 @@ function library(){
         const box=el('list');box.replaceChildren();
         for(const info of req.result.reverse()){
             const item=document.createElement('article'),label=document.createElement('div');
-            label.textContent=new Date(info.id).toLocaleString()+' · '+size(info.bytes)+' · '+(info.done?'Finished':'Interrupted')+
-                ' · '+info.gps+' GPS · '+info.imu+' accel · '+info.drops+' buffer drops · '+info.lost+' acquisition losses'+(info.forecasts?' · '+info.forecasts+' shadow forecasts':'');
-            item.append(label);
+            label.textContent=new Date(info.id).toLocaleString()+' · '+size(info.bytes)+' · '+
+                (info.done?(info.seconds?summary(info):'Finished'):'Interrupted');
+            const detail=document.createElement('details'),heading=document.createElement('summary'),stats=document.createElement('small');
+            heading.textContent='Recording details';
+            stats.textContent=info.gps+' GPS · '+info.imu+' accel · '+info.drops+' buffer drops · '+info.lost+' acquisition losses'+
+                (info.forecasts?' · '+info.forecasts+' shadow forecasts':'');
             if(info.seconds){
-                const detail=document.createElement('small');
-                detail.textContent='Boot '+info.boot+' · '+(info.done?summary(info):'Partial · '+clock(info.elapsed))+
-                    ' · '+Object.keys(goals).map(k=>labels[k]+' '+Math.floor(info.seconds[k])+'s').join(' · ')+
+                stats.textContent+=' · Boot '+info.boot+' · '+(info.reason||'Recording')+
+                    ' · '+Object.keys(goals).map(k=>labels[k]+' '+Math.round(info.seconds[k])+'s').join(' · ')+
                     ' · '+info.active+' next-fix forecasts after warmup · '+info.gaps+' continuity breaks';
-                item.append(detail);
             }
+            detail.append(heading,stats);item.append(label,detail);
             for(const text of ['Binary','CSV','Delete']){
                 const button=document.createElement('button');button.textContent=text;
                 button.onclick=()=>{
@@ -230,6 +240,10 @@ function refresh(){
     const s=c.info;
     el('elapsed').textContent=clock(performance.now()-c.start);
     el('count').textContent=s.gps+' GPS · '+s.imu+' accelerometer · '+size(s.bytes)+' saved'+(s.forecasts?' · '+s.forecasts+' shadow forecasts':'');
+    if(s.seconds){
+        const text=coverageText(s);
+        if(el('coverage').textContent!==text)el('coverage').textContent=text;
+    }
     if(c.auto&&!c.stop&&s.pages){
         const waiting=!c.extended&&c.q.idle>=100;
         el('extend').hidden=!waiting;
@@ -262,7 +276,7 @@ function begin(){
     if(current){finishCapture(current,'Stopped manually');return}
     const seconds=Number(el('duration').value);
     const auto=seconds===600||seconds===300;
-    issue('');
+    issue('');el('coverage').textContent='';
     let ws;
     try{ws=new WebSocket('ws://'+location.host+'/api/capture')}catch{issue('Recorder unavailable.');return}
     const c=current={ws,auto,limitMs:seconds*1000,q:coverage(),info:{id:Date.now(),pages:0,bytes:0,gps:0,imu:0,forecasts:0,drops:0,lost:0,done:false},

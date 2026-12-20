@@ -1,4 +1,4 @@
-# Calibration recording · v0.0.9-beta.21
+# Calibration recording · v0.0.9-beta.22
 
 Capture a drive for offline estimation on a computer. The installed live estimator stays unchanged. This mode records sensor data and preserves saved accelerometer bias and mounting calibration.
 
@@ -6,8 +6,21 @@ Capture a drive for offline estimation on a computer. The installed live estimat
 
 1. While parked, connect to the C3 access point and open the dashboard. Stop ordinary recording, clear track timing and finish any mount or stationary calibration. Wait five seconds for an earlier recording lease to expire.
 2. Open **Diagnostics → Recording → Calibration mode**, or open `/capture` on the device. It replaces the dashboard. The hosted demo has no hardware recorder.
-3. Choose **Start recording**. Confirm the timer, saved size, GPS and accelerometer counts advance. Keep this tab visible and the phone awake. The file includes precise route and build information. Keep it private.
-4. After the drive, while parked, choose **Stop recording**. Wait for **Recording saved**. Download **Binary** for replay. **CSV** provides a readable event table after capture. Switch back to Dashboard when finished.
+3. Choose **Auto · up to 10 minutes** (default), **Auto · up to 5 minutes** or **Manual**. Start recording while parked. Keep the tab visible and the phone awake. Check the timer and saved counts before departure. Use normal driving. There is no need to monitor or interact with the page while driving.
+4. Auto requests a stop at the selected limit or earlier as described below. Wait for the recording to drain to local storage and Dashboard to return. In Manual, press **Stop recording** after parking and wait for **Recording saved**.
+5. After parking, reopen **Diagnostics → Recording → Calibration mode** if needed. Look under **Saved on this browser**. Review the summary and **Recording details**, then export **Binary**. The .bbc file alone is sufficient. It contains precise route and build information. Keep it private.
+
+## Auto mode
+
+The phone updates one local status line from the existing binary stream. **Waiting for movement** is normal while parked. **Still missing** lists the examples with little accumulated time. **Recording has gaps** means the recorder or acquisition reported losses. A gap prevents a coverage-based early finish. **Coverage target met** only describes the sample mix. Auto does not install a profile, reboot the C3 or promote the experimental estimator.
+
+The recording limit includes stationary time. Allow a little extra time for the final transfer and storage. Auto can finish earlier on the 25 Hz receiver after at least five moving minutes, 45 seconds steady, ten seconds each accelerating and braking, five seconds turning each way and 3,000 next-fix forecasts after warmup. A five-minute recording will normally finish on its timer. The 5 Hz receiver uses the timer or extended stop only.
+
+Coverage uses consecutive valid fixes above 2 m/s. Estimate acceleration from the speed change across 13 samples at 25 Hz or three at 5 Hz. Count acceleration above 1 m/s², braking below −1 m/s² and steady motion below 0.15 m/s² in magnitude. Count turns at or above 5 degrees/s with all speeds above 5 m/s. Turns can overlap speed categories. Interruptions restart the observation window. These approximate durations help select additional drives. They are not independent event counts or validation scores.
+
+After one minute of accumulated movement, two continuous minutes near zero speed with recent quiet IMU input can finish an Auto run. A countdown appears in the final 20 seconds. Renewed movement cancels the countdown. **Continue to time limit** disables both early finish conditions for this run. A long traffic delay can look like parking. Choose Manual to control the stop yourself.
+
+Auto returns to Dashboard only after the final batch is committed. If the connection or storage fails, check the interruption notice and recover the partial file while parked. Reopen the same address in the same browser. No recording is silently restarted. Repeating a session resets the shadow filter. For two independent boots, stop and save before restarting the device between drives.
 
 Storage is in the browser on that device origin. The recorder writes batches to IndexedDB before asking for more. A dropped link, storage failure, page exit or suspended browser can leave a partial recording. Return to the same browser and device address to export saved batches. A file with no terminal frame is incomplete. The firmware releases an abandoned session after five seconds without a request. A disconnect does not automatically resume. There is no permanent copy on the ESP32. Check the exported file before deleting a recording or clearing site data.
 
@@ -19,7 +32,7 @@ While stationary, expect no shadow forecasts. The first valid moving fix above 2
 
 ## Replay
 
-Use Python 3.10 or newer, with the standard library. Download [calibration_replay.py](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.21/tools/python/calibration_replay.py) or use the copy under tools/python in this release. From the directory containing the script run
+Use Python 3.10 or newer, with the standard library. Download [calibration_replay.py](https://raw.githubusercontent.com/jctoledo/blackbox/v0.0.9-beta.22/tools/python/calibration_replay.py) or use the copy under tools/python in this release. From the directory containing the script run
 
 ```sh
 python3 calibration_replay.py drive.bbc --output drive-review

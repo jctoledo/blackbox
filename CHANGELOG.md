@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Obsolete documentation files (RELEASE.md, IMPLEMENTATION_SUMMARY.md, release-notes.md)
 
+## [0.0.9-beta.22] - 2026-12-20
+
+### Added
+- Calibration mode defaults to Auto with a ten-minute limit. A five-minute limit and Manual are also available. The phone shows missing driving examples using the existing binary stream.
+- Auto saves and returns to Dashboard after the time limit, a sustained stop following movement or adequate M9N coverage. After parking, reopen Calibration mode to review the saved summary and export Binary. Partial writes stay marked interrupted.
+- The live speedometer and beta.21 shadow estimator are unchanged. Auto manages recording only. [Recording guide](https://github.com/jctoledo/blackbox/blob/v0.0.9-beta.22/docs/CALIBRATION_CAPTURE.md)
+
 ## [0.0.9-beta.21] - 2026-12-20
 
 ### Added
