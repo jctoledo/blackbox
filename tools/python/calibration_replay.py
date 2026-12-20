@@ -23,6 +23,8 @@ SCHEMA = {
     7: ('health', '6I', 'imu_total gps_total loops_total predicts_total heap_bytes min_heap_bytes'),
     8: ('loss', 'I', 'lost'),
     9: ('overflow', 'I', 'lost'),
+    10: ('shadow21', 'IIIHB8f', 'seq anchor_seq age_us target_ms shadow_mode candidate_mps hold_mps guard_mps '
+         'slope9_mps slope400_mps turn_rad along_m left_m'),
 }
 FORMATS = {k: struct.Struct('<Q' + spec) for k, (_, spec, _) in SCHEMA.items()}
 FACTORS = {1: 16 * 9.80665 / 32768, 2: math.radians(2000) / 32768, 3: 180 / 32768}

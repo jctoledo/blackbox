@@ -1,5 +1,6 @@
 //! Single-owner calibration recorder. No network I/O or allocation in the producer.
 use crate::gps_log::EkfSample;
+use crate::shadow21::Shadow;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
@@ -9,6 +10,7 @@ const HEADER: usize = 16;
 const LEASE_MS: u32 = 5000;
 
 struct Session {
+    shadow: Vec<Shadow>,
     owner: i32,
     serial: u32,
     drops: u32,
@@ -59,9 +61,15 @@ impl Capture {
         }
     }
 
-    pub fn start(&self, owner: i32, now: u32, metadata: &[u8]) -> Option<Vec<u8>> {
+    pub fn start(&self, owner: i32, now: u32, metadata: &[u8], trial: bool) -> Option<Vec<u8>> {
         if self.active() || metadata.len() > PAGE - HEADER {
             return None;
+        }
+        // Reserve fallibly before accepting the recording. No allocations in push.
+        let mut shadow = Vec::new();
+        if trial {
+            shadow.try_reserve_exact(1).ok()?;
+            shadow.push(Shadow::default());
         }
         let mut free = Vec::with_capacity(4);
         for _ in 0..4 {
@@ -78,6 +86,7 @@ impl Capture {
             return None;
         }
         *session = Some(Session {
+            shadow,
             owner,
             serial: 0,
             drops: 0,
@@ -125,7 +134,13 @@ impl Capture {
         }
     }
 
-    fn push(&self, kind: u8, time: u64, size: usize, write: impl FnOnce(&mut Vec<u8>)) {
+    fn push(
+        &self,
+        kind: u8,
+        time: u64,
+        size: usize,
+        write: impl FnOnce(&mut Vec<u8>, Option<&mut Shadow>),
+    ) {
         if !self.active() {
             return;
         }
@@ -135,10 +150,19 @@ impl Capture {
         let Some(s) = guard.as_mut().filter(|s| !s.stopped) else {
             return;
         };
-        let needed = 9 + size + if s.pending > 0 { 13 } else { 0 };
+        // Keep the EKF record and up to five forecast records on one page.
+        let extra = if kind == 6 && !s.shadow.is_empty() {
+            5 * 56
+        } else {
+            0
+        };
+        let needed = 9 + size + extra + if s.pending > 0 { 13 } else { 0 };
         if s.ready.back().is_none_or(|p| p.len() + needed > PAGE) {
             let Some(page) = s.free.pop() else {
                 s.drops = s.drops.saturating_add(1);
+                if let Some(trial) = s.shadow.first_mut() {
+                    trial.reset();
+                }
                 s.pending = s.pending.saturating_add(1);
                 return;
             };
@@ -154,19 +178,22 @@ impl Capture {
         p.push(kind);
         p.extend_from_slice(&time.to_le_bytes());
         let offset = p.len();
-        write(p);
-        debug_assert_eq!(p.len() - offset, size);
+        write(p, s.shadow.first_mut());
+        debug_assert!((size..=size + extra).contains(&(p.len() - offset)));
     }
 
     pub fn imu(&self, time: u64, packet: &[u8; 11], trailing: u8) {
-        self.push(packet[1] - 0x50, time, 7, |p| {
+        self.push(packet[1] - 0x50, time, 7, |p, _| {
             p.extend_from_slice(&packet[2..8]);
             p.push(trailing);
         });
     }
 
     pub fn gps(&self, t: u64, r: ublox_gps::RmcTiming, f: &ublox_gps::GpsFix) {
-        self.push(4, t, 41, |p| {
+        self.push(4, t, 41, |p, trial| {
+            if let Some(trial) = trial {
+                trial.gps(t, r, f);
+            }
             p.extend_from_slice(&r.sequence.to_le_bytes());
             p.extend_from_slice(&r.utc_us.unwrap_or(u64::MAX).to_le_bytes());
             p.extend_from_slice(&r.date_ddmmyy.unwrap_or(0).to_le_bytes());
@@ -179,7 +206,10 @@ impl Capture {
     }
 
     pub fn prediction(&self, t: u64, flags: u8, values: [f32; 6]) {
-        self.push(5, t, 25, |p| {
+        self.push(5, t, 25, |p, trial| {
+            if let Some(trial) = trial {
+                trial.predict(t, flags, values);
+            }
             p.push(flags);
             for v in values {
                 p.extend_from_slice(&v.to_le_bytes());
@@ -188,7 +218,7 @@ impl Capture {
     }
 
     pub fn fix(&self, t: u64, sequence: u32, e: &EkfSample, covariance: &[f32; 7]) {
-        self.push(6, t, 98, |p| {
+        self.push(6, t, 98, |p, trial| {
             p.extend_from_slice(&sequence.to_le_bytes());
             for value in [
                 e.ekf_pred_east_mps,
@@ -216,11 +246,29 @@ impl Capture {
             p.push(e.ekf_coasts.min(255) as u8);
             p.extend_from_slice(&e.ekf_predictions.to_le_bytes());
             p.extend_from_slice(&e.ekf_held.to_le_bytes());
+            if let Some(trial) = trial {
+                let valid = e.ekf_coasts == 0
+                    && e.ekf_gain_east.is_some_and(f32::is_finite)
+                    && e.ekf_pred_east_mps.is_finite()
+                    && e.ekf_pred_north_mps.is_finite();
+                trial.fix(t, sequence, valid, |row| {
+                    p.push(10);
+                    p.extend_from_slice(&t.to_le_bytes());
+                    p.extend_from_slice(&sequence.to_le_bytes());
+                    p.extend_from_slice(&row.anchor.to_le_bytes());
+                    p.extend_from_slice(&row.age.to_le_bytes());
+                    p.extend_from_slice(&row.target.to_le_bytes());
+                    p.push(row.flags);
+                    for v in row.values {
+                        p.extend_from_slice(&v.to_le_bytes());
+                    }
+                });
+            }
         });
     }
 
     pub fn health(&self, t: u64, values: [u32; 6]) {
-        self.push(7, t, 24, |p| {
+        self.push(7, t, 24, |p, _| {
             for v in values {
                 p.extend_from_slice(&v.to_le_bytes());
             }
@@ -228,7 +276,12 @@ impl Capture {
     }
 
     pub fn gap(&self, t: u64, lost: u32) {
-        self.push(8, t, 4, |p| p.extend_from_slice(&lost.to_le_bytes()));
+        self.push(8, t, 4, |p, trial| {
+            if let Some(trial) = trial {
+                trial.reset();
+            }
+            p.extend_from_slice(&lost.to_le_bytes())
+        });
     }
 }
 
@@ -239,10 +292,10 @@ mod tests {
     #[test]
     fn exclusive_until_stop_drains_and_expiry_is_wrap_safe() {
         let c = Capture::default();
-        let meta = c.start(4, u32::MAX - 100, b"{}").unwrap();
+        let meta = c.start(4, u32::MAX - 100, b"{}", false).unwrap();
         assert_eq!(&meta[..4], b"BBC1");
         assert_eq!(meta[14], 1);
-        assert!(c.start(5, 1, b"{}").is_none());
+        assert!(c.start(5, 1, b"{}", false).is_none());
         c.close(5);
         assert!(c.take(5, 1, true).is_none());
         c.expire(1);
@@ -259,7 +312,7 @@ mod tests {
             c.sent(4, page);
         }
         assert_eq!(bytes, 400 * 34);
-        c.start(6, 100, b"{}").unwrap();
+        c.start(6, 100, b"{}", false).unwrap();
         c.expire(5100);
         assert!(!c.active());
     }
@@ -267,7 +320,7 @@ mod tests {
     #[test]
     fn overflow_is_explicit_and_whole_records_are_preserved() {
         let c = Capture::default();
-        c.start(1, 100, b"{}").unwrap();
+        c.start(1, 100, b"{}", false).unwrap();
         for i in 0..1100 {
             c.imu(i, &[0x51; 11], 0);
         }
@@ -289,7 +342,7 @@ mod tests {
     #[test]
     fn record_sizes_match_the_reader() {
         let c = Capture::default();
-        c.start(1, 0, b"{}").unwrap();
+        c.start(1, 0, b"{}", false).unwrap();
         c.gps(1, Default::default(), &Default::default());
         c.fix(2, 3, &Default::default(), &[0.0; 7]);
         c.health(3, [0; 6]);

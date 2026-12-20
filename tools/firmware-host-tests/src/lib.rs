@@ -40,3 +40,6 @@ pub mod speed_trust;
 
 #[path = "../../../sensors/blackbox/src/capture.rs"]
 pub mod capture;
+
+#[path = "../../../sensors/blackbox/src/shadow21.rs"]
+pub mod shadow21;

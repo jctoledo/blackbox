@@ -50,12 +50,12 @@ test('malformed batches and out-of-order sequences cannot enter storage',()=>{
     const {c}=run();
     assert.throws(()=>c.inspect(frame(1,0,Buffer.from([6])),1),/Damaged/);
     assert.throws(()=>c.inspect(frame(1,0,Buffer.alloc(0)),2),/sequence/);
-    const data=Buffer.concat([16,16,16,50,34,107,33,13,13].map((n,i)=>{
+    const data=Buffer.concat([16,16,16,50,34,107,33,13,13,56].map((n,i)=>{
         const b=Buffer.alloc(n);b[0]=i+1;return b;
     }));
     const page=frame(1,2,data);
     assert.equal(c.inspect(page,1).gps,1);
-    assert.equal(c.csvPage(page).trim().split('\n').length,9);
+    assert.equal(c.csvPage(page).trim().split('\n').length,10);
 });
 test('busy response restores controls without publishing an empty run',async()=>{
     const r=run();r.c.begin();r.socket.onopen();
